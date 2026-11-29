@@ -5,6 +5,44 @@ import {
   type OfflineQueuedMutation,
 } from "./mutationQueue";
 
+export const OFFLINE_QUEUE_EVENT = "halaqah:offline-queue-updated";
+export const OFFLINE_BOOTSTRAP_CACHE_KEY = "halaqah_offline_bootstrap_v1";
+
+export function notifyOfflineQueueChanged() {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(OFFLINE_QUEUE_EVENT));
+  }
+}
+
+export async function prefetchOfflineBootstrap() {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return null;
+  try {
+    const res = await axiosClient.get("/sync/bootstrap");
+    const bootstrapData = res.data?.data;
+    if (bootstrapData && typeof localStorage !== "undefined") {
+      localStorage.setItem(OFFLINE_BOOTSTRAP_CACHE_KEY, JSON.stringify(bootstrapData));
+    }
+    return bootstrapData;
+  } catch {
+    return null;
+  }
+}
+
+export async function getOfflineStats(): Promise<{
+  pendingCount: number;
+  conflictItems: OfflineQueuedMutation[];
+}> {
+  try {
+    const all = await listOfflineMutations();
+    return {
+      pendingCount: all.filter((m) => m.status === "PENDING").length,
+      conflictItems: all.filter((m) => m.status === "NEEDS_REVIEW"),
+    };
+  } catch {
+    return { pendingCount: 0, conflictItems: [] };
+  }
+}
+
 export async function flushOfflineMutations(
   forceResolution?: { clientMutationId: string; resolution: "MERGE" | "OVERWRITE" | "DISCARD" }
 ) {
@@ -48,6 +86,6 @@ export async function flushOfflineMutations(
     }
   }
 
+  notifyOfflineQueueChanged();
   return { synced, conflicts };
 }
-

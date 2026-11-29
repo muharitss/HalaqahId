@@ -1,4 +1,5 @@
 import { useState, useCallback, useMemo } from "react";
+import { useParams } from "react-router-dom";
 import { useSantriSesi } from "../api/queries/useSantriSesi";
 import { useSetoranHistory } from "../api/queries/useSetoranHistory";
 import { useCreateSetoran } from "../api/mutations/useCreateSetoran";
@@ -6,6 +7,8 @@ import { useUpdateSetoran } from "../api/mutations/useUpdateSetoran";
 import { useDeleteSetoran } from "../api/mutations/useDeleteSetoran";
 
 export function useSetoran() {
+  const { halaqahId: paramHalaqahId } = useParams<{ halaqahId?: string }>();
+  const halaqahId = paramHalaqahId ? Number(paramHalaqahId) : undefined;
   const [selectedSantriId, setSelectedSantriId] = useState<number | null>(null);
 
   // Queries
@@ -13,7 +16,7 @@ export function useSetoran() {
     data: santriSesiData,
     isLoading: loadingSantri,
     refetch: fetchSantri,
-  } = useSantriSesi();
+  } = useSantriSesi(halaqahId);
 
   const { data: history = [] } =
     useSetoranHistory(selectedSantriId, { enabled: !!selectedSantriId });
@@ -50,5 +53,6 @@ export function useSetoran() {
     fetchSetoranBySantri,
     // State
     loading,
+    halaqahId,
   };
 }

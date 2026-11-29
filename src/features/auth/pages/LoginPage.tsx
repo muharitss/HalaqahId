@@ -3,6 +3,7 @@ import { ThemeToggle } from "@/components/custom/theme/ThemeToggle";
 import { LoginCarousel } from "../components/login-carousel";
 import { LoginHeader } from "../components/login-header";
 import { LoginFooter } from "../components/login-footer";
+import { PublicPortalButton } from "@/features/dashboard/components/PublicPortalButton";
 
 export function LoginPage() {
   return (
@@ -28,6 +29,13 @@ export function LoginPage() {
           </div>
 
           <LoginForm />
+
+          <div className="pt-2 space-y-2">
+            <p className="text-xs text-center text-muted-foreground">
+              Orang tua / Wali santri ingin memantau hafalan putra-putri?
+            </p>
+            <PublicPortalButton />
+          </div>
         </div>
 
         <LoginFooter />

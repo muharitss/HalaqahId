@@ -5,20 +5,36 @@ import { useAuth } from "@/features/auth/components/auth-provider";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/utils/error";
 
-export function useSantriSesi() {
+export function useSantriSesi(halaqahId?: number) {
   const { user } = useAuth();
 
   return useQuery({
-    queryKey: ["santri-sesi", user?.id_user],
+    queryKey: ["santri-sesi", user?.id_user, halaqahId],
     queryFn: async () => {
       try {
         const [resSantri, resSesi] = await Promise.all([
           setoranService.getSantriList(),
           sesiService.getSesiHalaqah(),
         ]);
+        const rawSantri = resSantri.data || [];
+        const rawSesi = resSesi.data || [];
+
+        const santriList = halaqahId
+          ? rawSantri.filter((s) => s.id_halaqah === halaqahId)
+          : rawSantri;
+
+        const sesiList = halaqahId
+          ? rawSesi.filter(
+              (sesi) =>
+                !sesi.halaqahs ||
+                sesi.halaqahs.length === 0 ||
+                sesi.halaqahs.some((h) => h.id_halaqah === halaqahId)
+            )
+          : rawSesi;
+
         return {
-          santriList: resSantri.data || [],
-          sesiList: resSesi.data || [],
+          santriList,
+          sesiList,
         };
       } catch (err: unknown) {
         console.error("Gagal mengambil daftar santri dan sesi:", err);

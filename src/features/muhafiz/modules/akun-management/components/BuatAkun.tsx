@@ -36,7 +36,7 @@ export function BuatAkun({ onSuccess }: BuatAkunProps) {
             Buat Akun Muhafiz Baru
           </DialogTitle>
           <DialogDescription>
-            Isi formulir di bawah ini untuk mendaftarkan akun muhafiz baru ke dalam sistem.
+            Isi formulir di bawah ini untuk mendaftarkan akun muhafiz baru. Email verifikasi akan dikirim otomatis—muhafiz wajib memverifikasi email sebelum dapat login (atau verifikasi manual dari menu Daftar Akun).
           </DialogDescription>
         </DialogHeader>
         <AkunForm onSuccess={handleSuccess} />

@@ -65,15 +65,19 @@ export function useHalaqahManagement() {
     mutationFn: async (data: {
       nama_santri: string | FormDataEntryValue | null;
       nomor_telepon?: string | FormDataEntryValue | null;
+      nomor_induk_santri?: string | null;
       id_target: number | null;
       id_halaqah: number | undefined;
     }) => {
-      const payload = {
+      const payload: any = {
         nama_santri: String(data.nama_santri),
         nomor_telepon: data.nomor_telepon ? String(data.nomor_telepon) : "",
         id_target: data.id_target,
         id_halaqah: data.id_halaqah || selectedHalaqah?.id_halaqah || 0,
       };
+      if (data.nomor_induk_santri) {
+        payload.nomor_induk_santri = data.nomor_induk_santri;
+      }
 
       if (selectedSantri?.id_santri) {
         await halaqahManagementService.updateSantri(selectedSantri.id_santri, payload);
@@ -132,6 +136,7 @@ export function useHalaqahManagement() {
     async (data: {
       nama_santri: string;
       nomor_telepon?: string | null;
+      nomor_induk_santri?: string | null;
       id_target: number | null;
       id_halaqah: number | undefined;
     }) => {

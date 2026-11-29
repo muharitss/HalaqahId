@@ -17,6 +17,7 @@ export interface GlobalUser {
   name: string;
   email: string;
   role: string;
+  status?: string;
   is_verified: boolean;
   id_sekolah: number | null;
   nomor_telepon?: string | null;

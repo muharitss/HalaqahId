@@ -1,6 +1,6 @@
 import axiosClient from "@/lib/axiosClient";
 import { getErrorMessage } from "@/utils/error";
-import { type Santri, type CreateSantriData, type UpdateSantriData } from "../../types";
+import { type Santri, type SantriWali, type HubunganWali, type CreateSantriData, type UpdateSantriData } from "../../types";
 
 export const santriService = {
   // 1. Create Santri
@@ -88,5 +88,62 @@ export const santriService = {
       console.error("Error getByHalaqahId:", error);
       return []; 
     }
+  },
+
+  // ── Wali Santri Management ──
+  async getWaliList(santriId: number): Promise<SantriWali[]> {
+    const response = await axiosClient.get(`/santri/${santriId}/wali`);
+    return response.data.data || [];
+  },
+
+  async createWali(
+    santriId: number,
+    payload: {
+      nama_wali: string;
+      hubungan: HubunganWali;
+      no_telepon?: string;
+      email?: string;
+      is_primary_contact?: boolean;
+      wa_opt_in?: boolean;
+    }
+  ): Promise<SantriWali> {
+    const response = await axiosClient.post(`/santri/${santriId}/wali`, payload);
+    return response.data.data;
+  },
+
+  async updateWali(
+    santriId: number,
+    waliId: number,
+    payload: Partial<{
+      nama_wali: string;
+      hubungan: HubunganWali;
+      no_telepon?: string;
+      email?: string;
+      is_primary_contact?: boolean;
+      wa_opt_in?: boolean;
+    }>
+  ): Promise<SantriWali> {
+    const response = await axiosClient.put(`/santri/${santriId}/wali/${waliId}`, payload);
+    return response.data.data;
+  },
+
+  async deleteWali(santriId: number, waliId: number): Promise<void> {
+    await axiosClient.delete(`/santri/${santriId}/wali/${waliId}`);
+  },
+
+  // ── Akademik & Riwayat Santri ──
+  async getRiwayatHalaqah(santriId: number): Promise<any[]> {
+    const response = await axiosClient.get(`/santri/${santriId}/riwayat-halaqah`);
+    return response.data.data || [];
+  },
+
+  async getRiwayatAkademik(santriId: number): Promise<any[]> {
+    const response = await axiosClient.get(`/santri/${santriId}/riwayat-akademik`);
+    return response.data.data || [];
+  },
+
+  async naikLevel(santriId: number, payload: { id_level_baru: number; catatan?: string }): Promise<any> {
+    const response = await axiosClient.post(`/santri/${santriId}/naik-level`, payload);
+    return response.data.data;
   },
 };

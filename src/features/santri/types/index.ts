@@ -1,4 +1,4 @@
-export type { Santri } from '@/types/domain/santri';
+export type { Santri, SantriWali, HubunganWali } from '@/types/domain/santri';
 export type { TargetSekolah } from '@/types/domain/target';
 
 export interface ProgresSantri {
@@ -37,7 +37,9 @@ export interface ProgresResponse {
 export interface CreateSantriData {
   nama_santri: string;
   nomor_telepon: string;
+  nomor_induk_santri?: string | null;
   id_target?: number | null;
+  id_level?: number | null;
   id_halaqah: number;
 }
 

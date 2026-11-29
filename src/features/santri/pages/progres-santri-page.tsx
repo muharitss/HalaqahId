@@ -2,7 +2,10 @@ import { useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { SnapshotChartSection } from "@/features/akademik/components/SnapshotChartSection";
+import { kurikulumService } from "@/features/akademik/api/kurikulumService";
+import { isKepalaRole } from "@/types/domain/enums";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -229,6 +232,7 @@ function SantriProgresCollapsibleDetail({ santri, isOpen, filters }: SantriProgr
           </Table>
         </div>
       )}
+      <SnapshotChartSection santriId={santri.id_santri} enabled={isOpen} />
     </div>
   );
 }
@@ -258,6 +262,19 @@ export function ProgresSantriPage() {
   const [openSantriId, setOpenSantriId] = useState<string | undefined>(undefined);
   const { user } = useAuth();
   const { halaqahId } = useParams<{ halaqahId?: string }>();
+  const queryClient = useQueryClient();
+  const canGenerateSnapshot = user?.role ? isKepalaRole(user.role) : false;
+
+  const snapshotMutation = useMutation({
+    mutationFn: () => kurikulumService.generateDailySnapshot(),
+    onSuccess: (res) => {
+      toast.success(`Snapshot harian tersimpan (${res.generated_count} santri)`);
+      void queryClient.invalidateQueries({ queryKey: ["santri-snapshots-chart"] });
+    },
+    onError: () => {
+      toast.error("Gagal generate snapshot harian");
+    },
+  });
   const { progresData, loading: loadingProgres, fetchProgres } = useProgres(scope);
   const { getPdfDocument } = useProgresPdf();
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -593,6 +610,17 @@ export function ProgresSantriPage() {
         </div>
 
         <div className="flex items-center gap-2" data-tour="progres-refresh-pdf-actions">
+          {canGenerateSnapshot && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => snapshotMutation.mutate()}
+              disabled={snapshotMutation.isPending}
+            >
+              {snapshotMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Snapshot Harian
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"

@@ -1,4 +1,4 @@
-import { Info, Trash2, ChevronLeft, LogOut, ArrowLeft, Bot, Link as LinkIcon, Building2, Layers, Target, GraduationCap, Sliders, UserCircle } from "lucide-react";
+import { Info, Trash2, ChevronLeft, LogOut, ArrowLeft, Bot, Link as LinkIcon, Building2, Layers, Target, GraduationCap, Sliders, UserCircle, Tv } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SettingItem } from "../components/SettingItem";
@@ -16,6 +16,7 @@ export default function SettingsPage() {
     dashboardPath,
     handleBackToSuperadmin,
     handleCopyDisplayLink,
+    handleCopyPortalWaliLink,
   } = useSettingsPage();
 
   return (
@@ -104,10 +105,16 @@ export default function SettingsPage() {
             {isKepala && (
               <>
                 <SettingItem 
-                  icon={<LinkIcon size={18} className="text-emerald-500" />}
-                  title="Salin Link Portal Publik"
-                  description="Bagikan akses ke wali santri"
+                  icon={<Tv size={18} className="text-blue-500" />}
+                  title="Salin Link Display Layar Kelas (Smart TV)"
+                  description="Tautan ber-token untuk tampilan layar TV / proyektor kelas"
                   onClick={handleCopyDisplayLink}
+                />
+                <SettingItem 
+                  icon={<LinkIcon size={18} className="text-emerald-500" />}
+                  title="Salin Link Portal Wali Santri"
+                  description="Bagikan ke orang tua / wali santri (login via NIS & OTP WhatsApp)"
+                  onClick={handleCopyPortalWaliLink}
                 />
                 <SettingItem 
                   icon={<Trash2 size={18} className="text-destructive" />}

@@ -13,7 +13,7 @@ export const PublicPortalButton = () => {
       onClick={() => navigate("/portal")}
     >
       <FontAwesomeIcon icon={faUsersViewfinder} className="text-primary" />
-      Portal Informasi Santri 
+      Masuk Portal Wali Santri
     </Button>
   );
 };

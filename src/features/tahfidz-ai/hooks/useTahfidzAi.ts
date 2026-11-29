@@ -1,34 +1,42 @@
 import { useEffect, useRef, useState } from "react";
 import { useReactMediaRecorder } from "react-media-recorder";
 import Fuse from "fuse.js";
-import { 
-  type Ayah, 
-  type DetectedAyahState, 
-  type AlQuranCloudResponse, 
-  type AlQuranCloudSurah, 
-  type AlQuranCloudAyah, 
-  type ISpeechRecognition, 
-  type ISpeechRecognitionEvent, 
-  type GroqResponse 
+import { toast } from "sonner";
+import {
+  type Ayah,
+  type DetectedAyahState,
+  type AlQuranCloudResponse,
+  type AlQuranCloudSurah,
+  type AlQuranCloudAyah,
+  type ISpeechRecognition,
+  type ISpeechRecognitionEvent,
 } from "../types";
 import axiosClient from "@/lib/axiosClient";
 import { normalizeArabic } from "../utils/normalize";
+import { surahNumberToName } from "@/utils/mushafUtils";
+import { getErrorMessage } from "@/utils/error";
 
-const GROQ_API_KEY = import.meta.env.VITE_GROQ_API_KEY;
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
 
 export function useTahfidzAi() {
   const [liveTranscript, setLiveTranscript] = useState<string>("");
   const [detectedAyah, setDetectedAyah] = useState<DetectedAyahState | null | "not_found">(null);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [isDataLoaded, setIsDataLoaded] = useState<boolean>(false);
-  
+
   const recognitionRef = useRef<ISpeechRecognition | null>(null);
   const fuseRef = useRef<Fuse<Ayah> | null>(null);
 
-  // Inisialisasi Data & Speech Recognition
   useEffect(() => {
     const initQuranData = async () => {
-      const CACHE_KEY = "quran_data_v1";
+      const CACHE_KEY = "quran_data_v2";
       const cached = localStorage.getItem(CACHE_KEY);
       let allAyahs: Ayah[] = [];
 
@@ -39,14 +47,17 @@ export function useTahfidzAi() {
           const res = await axiosClient.get<AlQuranCloudResponse>("/quran/ayahs");
           const data = res.data;
           const surahs = (data as any)?.data?.surahs || [];
-          allAyahs = surahs.flatMap((s: AlQuranCloudSurah) => 
-            s.ayahs.map((a: AlQuranCloudAyah) => ({ 
+          allAyahs = surahs.flatMap((s: AlQuranCloudSurah, idx: number) => {
+            const surahNum = s.number || idx + 1;
+            const cleanName = surahNumberToName(surahNum);
+            return s.ayahs.map((a: AlQuranCloudAyah) => ({
               text: a.text,
-              surahName: s.englishName,
+              surahNumber: surahNum,
+              surahName: cleanName || s.englishName,
               numberInSurah: a.numberInSurah,
-              normalizedText: normalizeArabic(a.text) 
-            }))
-          );
+              normalizedText: normalizeArabic(a.text),
+            }));
+          });
           localStorage.setItem(CACHE_KEY, JSON.stringify(allAyahs));
         } catch (err) {
           console.error("Gagal memuat Al-Quran:", err);
@@ -58,26 +69,23 @@ export function useTahfidzAi() {
         keys: ["normalizedText"],
         threshold: 0.4,
         includeScore: true,
-        ignoreLocation: true 
+        ignoreLocation: true,
       });
       setIsDataLoaded(true);
     };
 
     initQuranData();
 
-    // Browser Speech API Setup
-    const SpeechRecognitionClass = (window as unknown as {
-      SpeechRecognition?: new () => ISpeechRecognition;
-      webkitSpeechRecognition?: new () => ISpeechRecognition;
-    }).SpeechRecognition || (window as unknown as {
-      webkitSpeechRecognition?: new () => ISpeechRecognition;
-    }).webkitSpeechRecognition;
+    const SpeechRecognitionClass =
+      (window as unknown as { SpeechRecognition?: new () => ISpeechRecognition }).SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => ISpeechRecognition }).webkitSpeechRecognition;
+
     if (SpeechRecognitionClass) {
       recognitionRef.current = new SpeechRecognitionClass();
       recognitionRef.current.continuous = true;
       recognitionRef.current.interimResults = true;
       recognitionRef.current.lang = "ar-SA";
-      
+
       recognitionRef.current.onresult = (event: ISpeechRecognitionEvent) => {
         const transcript = Array.from(event.results)
           .map((result) => result[0].transcript)
@@ -91,26 +99,19 @@ export function useTahfidzAi() {
     };
   }, []);
 
-  // Logika Pemrosesan AI (Whisper + Fuse + Llama)
+  // Backend AI Proxy processing (Whisper + Fuse + Llama)
   const handleFinalProcess = async (audioBlob: Blob) => {
-    if (audioBlob.size < 2000) return; 
+    if (audioBlob.size < 2000) return;
     setIsProcessing(true);
-    
-    try {
-      const formData = new FormData();
-      formData.append("file", audioBlob, "audio.wav");
-      formData.append("model", "whisper-large-v3");
-      formData.append("language", "ar");
 
-      const resWhisper = await fetch("https://api.groq.com/openai/v1/audio/transcriptions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${GROQ_API_KEY}` },
-        body: formData,
+    try {
+      const audioBase64 = await blobToBase64(audioBlob);
+      const transRes = await axiosClient.post("/setoran/ai/transcribe", {
+        audio_base64: audioBase64,
+        mime_type: audioBlob.type || "audio/wav",
       });
 
-      const whisperData = await resWhisper.json();
-      const whisperText = whisperData.text;
-      
+      const whisperText = transRes.data?.data?.text;
       if (!whisperText) throw new Error("Transcription empty");
       setLiveTranscript(whisperText);
 
@@ -122,40 +123,27 @@ export function useTahfidzAi() {
             index: idx,
             text: r.item.text,
             surah: r.item.surahName,
-            ayah: r.item.numberInSurah
+            ayah: r.item.numberInSurah,
           }));
 
-          const resAi = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: "POST",
-            headers: { 
-              "Authorization": `Bearer ${GROQ_API_KEY}`,
-              "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-              model: "llama-3.3-70b-versatile",
-              messages: [
-                {
-                  role: "system",
-                  content: "You are a Quran expert. Return JSON ONLY: {\"bestIndex\": number}"
-                },
-                {
-                  role: "user",
-                  content: `Input: "${whisperText}"\nCandidates: ${JSON.stringify(candidates)}`
-                }
-              ],
-              response_format: { type: "json_object" },
-              temperature: 0
-            })
-          });
+          let bestIndex = 0;
+          try {
+            const matchRes = await axiosClient.post("/setoran/ai/match", {
+              text: whisperText,
+              candidates,
+            });
+            if (typeof matchRes.data?.data?.bestIndex === "number") {
+              bestIndex = matchRes.data.data.bestIndex;
+            }
+          } catch {
+            bestIndex = 0;
+          }
 
-          const aiData: GroqResponse = await resAi.json();
-          const { bestIndex } = JSON.parse(aiData.choices[0].message.content);
-          
           const primaryMatch = searchResults[bestIndex]?.item || searchResults[0].item;
           const otherMatches = searchResults
-              .filter((_, idx) => idx !== (bestIndex ?? 0))
-              .map(r => r.item)
-              .slice(0, 3);
+            .filter((_, i) => i !== bestIndex)
+            .slice(0, 3)
+            .map((r) => r.item);
 
           setDetectedAyah({ primary: primaryMatch, others: otherMatches });
         } else {
@@ -163,34 +151,39 @@ export function useTahfidzAi() {
         }
       }
     } catch (err) {
-      console.error("Processing Error:", err);
-      setDetectedAyah("not_found");
+      console.error("Gagal proses AI:", err);
+      toast.error(getErrorMessage(err, "Gagal memproses suara AI"));
     } finally {
       setIsProcessing(false);
     }
   };
 
-  const { status, startRecording, stopRecording, clearBlobUrl } = useReactMediaRecorder({
+  const { status, startRecording, stopRecording } = useReactMediaRecorder({
     audio: true,
-    onStop: (_, blob) => handleFinalProcess(blob),
+    onStop: (_url, blob) => {
+      handleFinalProcess(blob);
+    },
   });
 
   const onStart = () => {
-    setLiveTranscript("");
     setDetectedAyah(null);
-    clearBlobUrl();
+    setLiveTranscript("");
     startRecording();
-    try { recognitionRef.current?.start(); } catch (e) { console.warn("Recognition start failed", e); }
+    try {
+      recognitionRef.current?.start();
+    } catch {}
   };
 
   const onStop = () => {
     stopRecording();
-    try { recognitionRef.current?.stop(); } catch (e) { console.warn("Recognition stop failed", e); }
+    try {
+      recognitionRef.current?.stop();
+    } catch {}
   };
 
   const resetSession = () => {
-    setLiveTranscript("");
     setDetectedAyah(null);
+    setLiveTranscript("");
   };
 
   return {

@@ -1,5 +1,6 @@
 export interface Ayah {
   text: string;
+  surahNumber?: number;
   surahName: string;
   numberInSurah: number;
   normalizedText: string;
@@ -10,20 +11,13 @@ export interface DetectedAyahState {
   others: Ayah[];
 }
 
-export interface GroqResponse {
-  choices: {
-    message: {
-      content: string;
-    };
-  }[];
-}
-
 export interface AlQuranCloudAyah {
   text: string;
   numberInSurah: number;
 }
 
 export interface AlQuranCloudSurah {
+  number?: number;
   englishName: string;
   ayahs: AlQuranCloudAyah[];
 }

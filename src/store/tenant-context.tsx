@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { tenantApi } from "@/lib/api/tenant.api";
+import { extractHostSubdomain } from "@/lib/axiosClient";
 import type { Tenant, TenantBrand, TenantTerminology, TenantFeature } from "@/types";
 
 interface TenantContextType {
@@ -21,16 +22,15 @@ export const getTenantSlugFromUrl = (): string => {
     return import.meta.env.VITE_DEFAULT_TENANT_SLUG || "default";
   }
 
-  const hostname = window.location.hostname;
-  const parts = hostname.split(".");
-
-  // Handle subdomain resolving (e.g., tenant-a.halaqah.id or tenant-a.localhost)
-  if (parts.length > 2) {
-    const subdomain = parts[0];
-    if (subdomain !== "www" && subdomain !== "app" && subdomain !== "admin") {
-      return subdomain;
-    }
+  const subdomain = extractHostSubdomain(window.location.hostname);
+  if (subdomain) {
+    return subdomain;
   }
+
+  try {
+    const stored = localStorage.getItem("tenant_slug");
+    if (stored) return stored;
+  } catch {}
 
   // Fallback to configured default
   return import.meta.env.VITE_DEFAULT_TENANT_SLUG || "default";

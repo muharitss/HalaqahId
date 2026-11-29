@@ -1,11 +1,14 @@
-import { 
-  BookOpen, 
-  Mic, 
-  RefreshCw, 
-  Search, 
-  Square, 
+import { useNavigate } from "react-router-dom";
+import { isKepalaRole } from "@/types/domain/enums";
+import {
+  BookOpen,
+  Mic,
+  RefreshCw,
+  Search,
+  Square,
   ChevronRight,
-  HelpCircle
+  HelpCircle,
+  ArrowRight,
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -18,6 +21,13 @@ import { type DriveStep } from "driver.js";
 
 export const TahfidzAi = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const basePath = user && isKepalaRole(user.role) ? "/kepala-muhafidz" : "/muhafidz";
+  const handleSendToSetoran = (surahName: string, ayat: number) => {
+    navigate(
+      `${basePath}/setoran?surah=${encodeURIComponent(surahName)}&ayat=${ayat}`
+    );
+  };
   const {
     liveTranscript,
     detectedAyah,
@@ -135,6 +145,20 @@ export const TahfidzAi = () => {
                     <p className="text-4xl font-serif text-right leading-[1.6]" dir="rtl">
                       {detectedAyah.primary.text}
                     </p>
+                    <div className="pt-2 flex justify-end">
+                      <Button
+                        size="sm"
+                        className="gap-1.5"
+                        onClick={() =>
+                          handleSendToSetoran(
+                            detectedAyah.primary.surahName,
+                            detectedAyah.primary.numberInSurah
+                          )
+                        }
+                      >
+                        Gunakan ke Input Setoran <ArrowRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </div>
 
                   {/* Others (Mutasyabihat) */}

@@ -15,6 +15,7 @@ export const Header: React.FC = () => {
     { name: "Tentang Kami", href: "/about" },
     { name: "Tanya Jawab", href: "/faq" },
     { name: "Blog", href: "/blog" },
+    { name: "Portal Wali", href: "/portal" },
     { name: "Kontak", href: "/contact" },
   ];
 

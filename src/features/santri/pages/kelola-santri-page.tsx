@@ -13,6 +13,8 @@ import { useTour } from "@/hooks/useTour";
 import { type DriveStep } from "driver.js";
 import { HelpCircle } from "lucide-react";
 
+import { useQuery } from "@tanstack/react-query";
+import { halaqahManagementService } from "@/features/halaqah/api/halaqahManagementService";
 import { KelolaSantri } from "@/components/custom/typed-text";
 
 export function KelolaSantriPage() {
@@ -20,6 +22,11 @@ export function KelolaSantriPage() {
   const isAdmin = user?.role === Role.SUPERADMIN || user?.role === Role.ADMIN || user?.role === Role.KOORDINATOR_TAHFIZ;
   
   const { santriList, isLoading, createSantri, updateSantri, deleteSantri } = useSantri();
+  const { data: halaqahList = [] } = useQuery({
+    queryKey: ["halaqah-list-for-santri", user?.id_user],
+    queryFn: () => halaqahManagementService.getAllHalaqah(),
+    enabled: isAdmin && !!user?.id_user,
+  });
   
   const [searchTerm, setSearchTerm] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -84,7 +91,8 @@ export function KelolaSantriPage() {
   const filteredSantri = useMemo(
     () =>
       santriList.filter((s: Santri) =>
-        s.nama_santri.toLowerCase().includes(searchTerm.toLowerCase())
+        s.nama_santri.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (s.nomor_induk_santri && s.nomor_induk_santri.toLowerCase().includes(searchTerm.toLowerCase()))
       ),
     [santriList, searchTerm]
   );
@@ -119,15 +127,19 @@ export function KelolaSantriPage() {
   const handleSave = async (data: {
     nama_santri: string;
     nomor_telepon?: string | null;
+    nomor_induk_santri?: string | null;
     id_target: number | null;
     id_halaqah: number | undefined;
   }) => {
-    const payload = {
+    const payload: any = {
       nama_santri: data.nama_santri,
       nomor_telepon: data.nomor_telepon || "",
       id_target: data.id_target,
       id_halaqah: data.id_halaqah || 0,
     };
+    if (data.nomor_induk_santri) {
+      payload.nomor_induk_santri = data.nomor_induk_santri;
+    }
     if (selectedSantri) {
       await updateSantri(selectedSantri.id_santri, payload as UpdateSantriData);
     } else {
@@ -185,7 +197,7 @@ export function KelolaSantriPage() {
             data={displayedSantri}
             searchTerm={searchTerm}
             isAdmin={isAdmin}
-            halaqahList={[]} 
+            halaqahList={halaqahList} 
             onEdit={handleEdit}
             onDelete={handleDelete}
           />
@@ -254,7 +266,7 @@ export function KelolaSantriPage() {
         onSave={handleSave}
         selectedSantri={selectedSantri}
         isAdmin={isAdmin}
-        halaqahList={[]}
+        halaqahList={halaqahList}
         isSubmitting={isLoading}
       />
     </div>

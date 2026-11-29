@@ -3,6 +3,8 @@ import { type LoginFormValues, type RegisterFormValues } from "@/features/auth/v
 import { 
   type AuthResponse, 
   type RegisterAdminResponse, 
+  type RegisterTenantRequest,
+  type RegisterTenantResponse,
   type VerifyEmailResponse, 
 } from "@/types/domain/auth";
 import { type GlobalResponse, type GlobalResponseWithPagination } from "@/types/api/response";
@@ -35,6 +37,53 @@ export const authService = {
     const response = await axiosClient.post<GlobalResponse<RegisterAdminResponse>>(
       "/halaqah/auth/register-admin",
       data
+    );
+    return response.data;
+  },
+
+  registerTenant: async (
+    data: RegisterTenantRequest
+  ): Promise<GlobalResponse<RegisterTenantResponse>> => {
+    const response = await axiosClient.post<GlobalResponse<RegisterTenantResponse>>(
+      "/onboarding/register",
+      data
+    );
+    return response.data;
+  },
+
+  checkSlugAvailability: async (
+    slug: string
+  ): Promise<GlobalResponse<{ slug: string; available: boolean }>> => {
+    const response = await axiosClient.get<GlobalResponse<{ slug: string; available: boolean }>>(
+      `/onboarding/check-slug/${encodeURIComponent(slug)}`
+    );
+    return response.data;
+  },
+
+  checkEmailAvailability: async (
+    email: string
+  ): Promise<GlobalResponse<{ email: string; available: boolean }>> => {
+    const response = await axiosClient.get<GlobalResponse<{ email: string; available: boolean }>>(
+      `/onboarding/check-email/${encodeURIComponent(email)}`
+    );
+    return response.data;
+  },
+
+  forgotPassword: async (email: string): Promise<GlobalResponse<null>> => {
+    const response = await axiosClient.post<GlobalResponse<null>>(
+      "/halaqah/auth/forgot-password",
+      { email }
+    );
+    return response.data;
+  },
+
+  resetPasswordPublic: async (
+    token: string,
+    password_baru: string
+  ): Promise<GlobalResponse<null>> => {
+    const response = await axiosClient.post<GlobalResponse<null>>(
+      "/halaqah/auth/reset-password",
+      { token, password_baru }
     );
     return response.data;
   },

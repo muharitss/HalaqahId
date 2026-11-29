@@ -19,6 +19,6 @@ export function useSantriList(slug: string | undefined, token?: string | null) {
         throw err;
       }
     },
-    enabled: !!slug,
+    enabled: !!slug && !!token,
   });
 }

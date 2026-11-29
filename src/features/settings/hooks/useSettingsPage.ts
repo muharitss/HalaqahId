@@ -40,7 +40,26 @@ export function useSettingsPage() {
         ? `${window.location.origin}/display/${slug}?token=${token}`
         : `${window.location.origin}/display/${slug}`;
       await navigator.clipboard.writeText(publicLink);
-      toast.success("Link portal publik berhasil disalin ke clipboard!");
+      toast.success("Link Display Layar Kelas (Smart TV) berhasil disalin!");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Terjadi kesalahan";
+      toast.error(`Terjadi kesalahan saat menyalin link: ${message}`);
+    }
+  };
+
+  const handleCopyPortalWaliLink = async () => {
+    try {
+      const profile = await sekolahService.getProfile();
+      const slug = profile.data?.slug;
+
+      if (!slug) {
+        toast.error("Slug belum diatur. Perbarui profil sekolah terlebih dahulu.");
+        return;
+      }
+
+      const portalLink = `${window.location.origin}/portal/${slug}`;
+      await navigator.clipboard.writeText(portalLink);
+      toast.success("Link Portal Wali Santri berhasil disalin!");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Terjadi kesalahan";
       toast.error(`Terjadi kesalahan saat menyalin link: ${message}`);
@@ -57,5 +76,6 @@ export function useSettingsPage() {
     dashboardPath,
     handleBackToSuperadmin,
     handleCopyDisplayLink,
+    handleCopyPortalWaliLink,
   };
 }

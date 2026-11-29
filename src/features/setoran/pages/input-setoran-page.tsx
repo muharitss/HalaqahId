@@ -33,6 +33,7 @@ export function InputSetoranPage({
     loading,
     fetchSantri,
     addSetoran,
+    halaqahId,
   } = useSetoran();
 
   const [isFormValid, setIsFormValid] = useState(true);
@@ -105,6 +106,11 @@ export function InputSetoranPage({
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <Setoran />
+              {halaqahId && (
+                <span className="inline-flex items-center rounded-md bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary border border-primary/20">
+                  Filter Halaqah #{halaqahId}
+                </span>
+              )}
               <Button
                 onClick={restartTour}
                 variant="ghost"

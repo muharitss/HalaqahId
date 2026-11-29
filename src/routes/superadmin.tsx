@@ -22,6 +22,8 @@ const TrashPage = lazy(() =>
 const KelolaBlogPage = lazy(() =>
   import("@/features/blog/pages/KelolaBlogPage")
 );
+const RolesPage = lazy(() => import("@/features/ekosistem/pages/RolesPage"));
+const DeveloperPage = lazy(() => import("@/features/ekosistem/pages/DeveloperPage"));
 
 export const superadminRoutes: RouteObject[] = [
   { path: "/superadmin", element: <SuperadminDashboard /> },
@@ -31,4 +33,6 @@ export const superadminRoutes: RouteObject[] = [
   { path: "/superadmin/settings", element: <SuperadminSettingsPage /> },
   { path: "/superadmin/settings/trash", element: <TrashPage /> },
   { path: "/superadmin/blog", element: <KelolaBlogPage /> },
+  { path: "/superadmin/roles", element: <RolesPage /> },
+  { path: "/superadmin/developer", element: <DeveloperPage /> },
 ];

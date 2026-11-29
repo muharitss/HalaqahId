@@ -7,6 +7,7 @@ import { queryClient } from "@/lib/react-query";
 import {
   clearAuthData,
   getInMemoryAccessToken,
+  isApexDomain,
   setInMemoryAccessToken,
 } from "@/lib/axiosClient";
 
@@ -15,7 +16,7 @@ interface AuthState {
   isLoading: boolean;
   isImpersonating: boolean;
   login: (values: LoginFormValues) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
   impersonate: (impersonatedUser: AuthUser, originalUser: AuthUser) => Promise<void>;
   stopImpersonating: () => Promise<void>;
@@ -42,6 +43,18 @@ const purgeLegacyTokenStorage = () => {
   } catch {}
 };
 
+const syncTenantSlugStorage = (tenantSlug?: string | null) => {
+  if (!tenantSlug || !isApexDomain()) return;
+  try {
+    localStorage.setItem("tenant_slug", tenantSlug);
+    queryClient.invalidateQueries({ queryKey: ["tenant"] });
+  } catch {}
+};
+
+// Deduplicate concurrent refreshUser() calls (e.g. React StrictMode double mount)
+// so single-use refresh token rotation never races against itself.
+let refreshUserInFlight: Promise<void> | null = null;
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   isLoading: true,
@@ -51,6 +64,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   isKepala: () => (get().user ? isKepalaRole(get().user!.role) : false),
 
   login: async (values: LoginFormValues) => {
+    refreshUserInFlight = null;
     const response = await authService.login(values);
 
     if (!response.success) {
@@ -60,73 +74,107 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     queryClient.clear();
     setInMemoryAccessToken(response.data.token);
     purgeLegacyTokenStorage();
+    syncTenantSlugStorage(response.data.user.tenant_slug);
 
     const userData: AuthUser = {
       ...response.data.user,
       name: response.data.user.name || "User",
       isImpersonating: false,
+      originalUser: response.data.user.originalUser ?? undefined,
     };
 
     set({ user: userData, isImpersonating: false });
   },
 
-  logout: () => {
-    set({ user: null, isLoading: false, isImpersonating: false });
-    clearAuthData();
-    queryClient.clear();
-  },
-
-  refreshUser: async () => {
-    purgeLegacyTokenStorage();
-
+  logout: async () => {
+    refreshUserInFlight = null;
     try {
-      let activeToken = getInMemoryAccessToken();
-
-      if (!activeToken) {
-        try {
-          const refreshRes = await authService.refreshSession();
-          const refreshedToken = refreshRes?.data?.token || (refreshRes as any)?.token;
-          if (refreshedToken) {
-            setInMemoryAccessToken(refreshedToken);
-            activeToken = refreshedToken;
-          }
-        } catch {
-          // Silent refresh failed (no active cookie session)
-        }
-      }
-
-      if (!activeToken) {
-        set({ user: null, isLoading: false });
-        return;
-      }
-
-      const response = await authService.getCurrentUser();
-      const userData = response.data?.user || response.data;
-
-      if (!userData) {
-        throw new Error("No user data received from API");
-      }
-
-      const fullUser: AuthUser = {
-        ...userData,
-        name: userData.name || "User",
-        isImpersonating: Boolean(get().isImpersonating),
-      };
-
-      set({ user: fullUser, isImpersonating: Boolean(fullUser.isImpersonating) });
-      purgeLegacyTokenStorage();
-    } catch (error: any) {
-      if (error?.response?.status === 401) {
-        get().logout();
-      } else {
-        set({ user: null, isImpersonating: false });
-      }
+      await authService.logout();
+    } catch {
+      // Non-blocking fallback
     } finally {
-      set({ isLoading: false });
+      clearAuthData();
+      set({ user: null, isLoading: false, isImpersonating: false });
+      queryClient.clear();
     }
   },
 
-  impersonate: async (impersonatedUser: AuthUser, _originalUser: AuthUser) => {
+  refreshUser: async () => {
+    if (refreshUserInFlight) {
+      return refreshUserInFlight;
+    }
+
+    refreshUserInFlight = (async () => {
+      purgeLegacyTokenStorage();
+
+      try {
+        let activeToken = getInMemoryAccessToken();
+        let restoredImpersonating = false;
+
+        if (!activeToken) {
+          try {
+            const refreshRes = await authService.refreshSession();
+            const refreshedToken = refreshRes?.data?.token || (refreshRes as any)?.token;
+            if ((refreshRes?.data as any)?.isImpersonating) {
+              restoredImpersonating = true;
+            }
+            if (refreshedToken) {
+              setInMemoryAccessToken(refreshedToken);
+              activeToken = refreshedToken;
+            }
+          } catch {
+            // Silent refresh failed (no active cookie session)
+          }
+        }
+
+        if (!activeToken) {
+          set({ user: null, isLoading: false, isImpersonating: false });
+          return;
+        }
+
+        const response = await authService.getCurrentUser();
+        const userData = response.data?.user || response.data;
+
+        if (!userData) {
+          throw new Error("No user data received from API");
+        }
+
+        syncTenantSlugStorage((userData as any).tenant_slug);
+
+        const isImp = Boolean(
+          restoredImpersonating ||
+            (userData as any).isImpersonating ||
+            (userData as any).originalUser ||
+            get().isImpersonating
+        );
+
+        const currentOriginal = get().user?.originalUser;
+        const fullUser: AuthUser = {
+          ...userData,
+          name: userData.name || "User",
+          isImpersonating: isImp,
+          originalUser: (userData as any).originalUser || currentOriginal || undefined,
+        };
+
+        set({ user: fullUser, isImpersonating: isImp });
+        purgeLegacyTokenStorage();
+      } catch (error: any) {
+        if (error?.response?.status === 401) {
+          clearAuthData();
+          set({ user: null, isLoading: false, isImpersonating: false });
+        } else {
+          set({ user: null, isImpersonating: false });
+        }
+      } finally {
+        set({ isLoading: false });
+        refreshUserInFlight = null;
+      }
+    })();
+
+    return refreshUserInFlight;
+  },
+
+  impersonate: async (impersonatedUser: AuthUser, originalUser: AuthUser) => {
     queryClient.clear();
 
     if (impersonatedUser.token) {
@@ -139,6 +187,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       token: undefined,
       refresh_token: undefined,
       isImpersonating: true,
+      originalUser: originalUser
+        ? {
+            id_user: originalUser.id_user,
+            name: originalUser.name,
+            role: originalUser.role,
+          }
+        : undefined,
     };
 
     set({ user: userData, isImpersonating: true });
@@ -157,6 +212,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           setInMemoryAccessToken(restored.token);
         }
         if (restored?.user) {
+          syncTenantSlugStorage(restored.user.tenant_slug);
           set({
             user: {
               ...restored.user,
@@ -169,10 +225,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         }
       }
 
-      await get().refreshUser();
       set({ isImpersonating: false });
+      await get().refreshUser();
     } catch {
-      get().logout();
+      await get().logout();
     }
   },
 }));

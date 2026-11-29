@@ -75,7 +75,7 @@ const PublicDisplay = () => {
           <div className="text-center space-y-3 pt-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold mb-2">
               <GraduationCap className="h-3.5 w-3.5" />
-              Portal Publik
+              Display Layar Kelas
             </div>
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-foreground">
               Daftar Santri

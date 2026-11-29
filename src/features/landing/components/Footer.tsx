@@ -108,6 +108,11 @@ export const Footer: React.FC = () => {
                   </Link>
                 </li>
                 <li>
+                  <Link to="/portal" className="text-xs sm:text-sm text-muted-foreground hover:text-foreground transition-colors">
+                    Portal Wali Santri
+                  </Link>
+                </li>
+                <li>
                   <Link to="/faq" className="text-xs sm:text-sm text-muted-foreground hover:text-foreground transition-colors">
                     Pusat Bantuan (FAQ)
                   </Link>

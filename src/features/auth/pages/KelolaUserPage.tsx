@@ -16,7 +16,11 @@ import {
 } from "lucide-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { UserManagementAccessDialog } from "../components/UserManagementAccessDialog";
 import { useKelolaUser } from "../hooks/useKelolaUser";
+import { type GlobalUser } from "../types";
 import {
   Dialog,
   DialogContent,
@@ -89,6 +93,9 @@ export default function KelolaUserPage() {
     handleResetPassword,
     handleDeleteSubmit,
   } = useKelolaUser();
+
+  const queryClient = useQueryClient();
+  const [accessUser, setAccessUser] = useState<GlobalUser | null>(null);
 
   return (
     <div className="space-y-6">
@@ -233,15 +240,22 @@ export default function KelolaUserPage() {
                       )}
                     </TableCell>
                     <TableCell>
-                      {u.is_verified ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600">
-                          Terverifikasi
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600">
-                          Belum Verifikasi
-                        </span>
-                      )}
+                      <div className="flex flex-wrap gap-1">
+                        {u.is_verified ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600">
+                            Terverifikasi
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600">
+                            Belum Verifikasi
+                          </span>
+                        )}
+                        {u.status && u.status !== "ACTIVE" && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-destructive/10 text-destructive">
+                            {u.status}
+                          </span>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
@@ -279,6 +293,13 @@ export default function KelolaUserPage() {
                           >
                             <Key className="mr-2 h-4 w-4" />
                             Reset Password
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => setAccessUser(u)}
+                            className="cursor-pointer"
+                          >
+                            <Building className="mr-2 h-4 w-4" />
+                            Kelola Akses &amp; Sekolah
                           </DropdownMenuItem>
                           {u.id_user !== currentUser?.id_user && u.role !== "SUPERADMIN" && (
                             <>
@@ -466,6 +487,14 @@ export default function KelolaUserPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <UserManagementAccessDialog
+        open={Boolean(accessUser)}
+        onOpenChange={(o) => !o && setAccessUser(null)}
+        user={accessUser}
+        schools={schools}
+        onUserUpdated={() => void queryClient.invalidateQueries()}
+      />
     </div>
   );
 }

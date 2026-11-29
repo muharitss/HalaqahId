@@ -39,6 +39,22 @@ const FormSetoranSettingsPage = lazy(() => import("@/features/settings/pages/For
 const ProgresSantriPage = lazy(() =>
   import("@/features/santri/pages/progres-santri-page").then((m) => ({ default: m.ProgresSantriPage }))
 );
+const ProgramPage = lazy(() => import("@/features/akademik/pages/ProgramPage"));
+const TahunAjaranPage = lazy(() => import("@/features/akademik/pages/TahunAjaranPage"));
+const RubrikPage = lazy(() => import("@/features/akademik/pages/RubrikPage"));
+const MurajaahPage = lazy(() => import("@/features/evaluasi/pages/MurajaahPage"));
+const RaporPage = lazy(() => import("@/features/evaluasi/pages/RaporPage"));
+const IjazahPage = lazy(() => import("@/features/evaluasi/pages/IjazahPage"));
+const SanadPage = lazy(() => import("@/features/evaluasi/pages/SanadPage"));
+const PengumumanPage = lazy(() => import("@/features/ekosistem/pages/PengumumanPage"));
+const IzinPage = lazy(() => import("@/features/ekosistem/pages/IzinPage"));
+const EventPage = lazy(() => import("@/features/ekosistem/pages/EventPage"));
+const DokumenPage = lazy(() => import("@/features/ekosistem/pages/DokumenPage"));
+const ApprovalsPage = lazy(() => import("@/features/ekosistem/pages/ApprovalsPage"));
+const SubscriptionPage = lazy(() => import("@/features/ekosistem/pages/SubscriptionPage"));
+const RolesPage = lazy(() => import("@/features/ekosistem/pages/RolesPage"));
+const DeveloperPage = lazy(() => import("@/features/ekosistem/pages/DeveloperPage"));
+const PrivacyPage = lazy(() => import("@/features/ekosistem/pages/PrivacyPage"));
 
 export const kepalaRoutes: RouteObject[] = [
   {
@@ -131,4 +147,22 @@ export const kepalaRoutes: RouteObject[] = [
     path: "/kepala-muhafidz/halaqah/:halaqahId/progres",
     element: <ProgresSantriPage />,
   },
+  // Akademik, Evaluasi & Sertifikasi
+  { path: "/kepala-muhafidz/program", element: <ProgramPage /> },
+  { path: "/kepala-muhafidz/tahun-ajaran", element: <TahunAjaranPage /> },
+  { path: "/kepala-muhafidz/rubrik", element: <RubrikPage /> },
+  { path: "/kepala-muhafidz/murajaah", element: <MurajaahPage /> },
+  { path: "/kepala-muhafidz/rapor", element: <RaporPage /> },
+  { path: "/kepala-muhafidz/ijazah", element: <IjazahPage /> },
+  { path: "/kepala-muhafidz/sanad", element: <SanadPage /> },
+  // Komunikasi, SaaS, RBAC & Privasi
+  { path: "/kepala-muhafidz/pengumuman", element: <PengumumanPage /> },
+  { path: "/kepala-muhafidz/izin", element: <IzinPage /> },
+  { path: "/kepala-muhafidz/events", element: <EventPage /> },
+  { path: "/kepala-muhafidz/dokumen", element: <DokumenPage /> },
+  { path: "/kepala-muhafidz/approvals", element: <ApprovalsPage /> },
+  { path: "/kepala-muhafidz/subscription", element: <SubscriptionPage /> },
+  { path: "/kepala-muhafidz/roles", element: <RolesPage /> },
+  { path: "/kepala-muhafidz/developer", element: <DeveloperPage /> },
+  { path: "/kepala-muhafidz/privacy", element: <PrivacyPage /> },
 ];

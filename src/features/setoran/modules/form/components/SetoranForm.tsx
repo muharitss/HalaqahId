@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Form } from "@/components/ui/form";
 import { type Santri } from "@/features/santri/types";
@@ -55,6 +56,27 @@ export function SetoranForm({
   const smartMode = useSmartSetoranMode();
   const { customFields } = useDynamicSchema();
   const { form } = useFormInit(customFields);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Pre-fill dari Tahfidz AI (?surah=...&ayat=...)
+  useEffect(() => {
+    const surahParam = searchParams.get("surah");
+    const ayatParam = searchParams.get("ayat");
+    if (surahParam && ayatParam) {
+      const parsedAyat = Number(ayatParam);
+      form.setValue("surat_mulai", surahParam);
+      form.setValue("surat_selesai", surahParam);
+      if (!isNaN(parsedAyat) && parsedAyat > 0) {
+        form.setValue("ayat_mulai", parsedAyat);
+        form.setValue("ayat_selesai", parsedAyat);
+      }
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete("surah");
+      nextParams.delete("ayat");
+      setSearchParams(nextParams, { replace: true });
+      toast.info(`Ayat dari Tahfidz AI dimuat: ${surahParam} : ${ayatParam}`);
+    }
+  }, [searchParams, setSearchParams, form]);
 
   const isRestoringDraft = useRef(
     typeof window !== "undefined"

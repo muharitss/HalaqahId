@@ -13,6 +13,9 @@ import { PortalWaliPage } from "@/features/portal/pages/PortalWaliPage";
 
 const PublicDisplay = lazy(() => import("@/features/display/pages/PublicDisplay"));
 const SantriDetail = lazy(() => import("@/features/display/pages/SantriDetail"));
+const VerifyIjazahPage = lazy(() => import("@/features/evaluasi/pages/VerifyIjazahPage"));
+const SubscriptionPage = lazy(() => import("@/features/ekosistem/pages/SubscriptionPage"));
+const PrivacyPage = lazy(() => import("@/features/ekosistem/pages/PrivacyPage"));
 
 export const publicRoutes: RouteObject[] = [
   // ── Public: Display Portal (wajib x-display-token) ──────────────────────
@@ -41,6 +44,26 @@ export const publicRoutes: RouteObject[] = [
   {
     path: "/portal",
     element: <PortalWaliPage />,
+  },
+  {
+    path: "/portal/:slug",
+    element: <PortalWaliPage />,
+  },
+  {
+    path: "/ijazah/verify",
+    element: <VerifyIjazahPage />,
+  },
+  {
+    path: "/ijazah/verify/:nomor",
+    element: <VerifyIjazahPage />,
+  },
+  {
+    path: "/plans",
+    element: <SubscriptionPage publicMode />,
+  },
+  {
+    path: "/privacy-policy",
+    element: <PrivacyPage publicMode />,
   },
 
   // ── Public: Landing & SEO Pages (tidak butuh login) ──────────────────────

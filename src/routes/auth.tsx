@@ -11,6 +11,12 @@ const RegisterPage = lazy(() =>
 const VerifyEmailPage = lazy(() =>
   import("@/features/auth/pages/VerifyEmailPage").then((m) => ({ default: m.VerifyEmailPage }))
 );
+const ForgotPasswordPage = lazy(() =>
+  import("@/features/auth/pages/ForgotPasswordPage").then((m) => ({ default: m.ForgotPasswordPage }))
+);
+const ResetPasswordPage = lazy(() =>
+  import("@/features/auth/pages/ResetPasswordPage").then((m) => ({ default: m.ResetPasswordPage }))
+);
 
 export const authRoutes: RouteObject[] = [
   {
@@ -38,6 +44,24 @@ export const authRoutes: RouteObject[] = [
     element: (
       <Suspense fallback={<LoadingScreen />}>
         <VerifyEmailPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: "/forgot-password",
+    element: (
+      <GuestRoute>
+        <Suspense fallback={<LoadingScreen />}>
+          <ForgotPasswordPage />
+        </Suspense>
+      </GuestRoute>
+    ),
+  },
+  {
+    path: "/reset-password",
+    element: (
+      <Suspense fallback={<LoadingScreen />}>
+        <ResetPasswordPage />
       </Suspense>
     ),
   },

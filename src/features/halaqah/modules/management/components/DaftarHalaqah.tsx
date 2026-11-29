@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faUsers, faUserTie, faSearch } from "@fortawesome/free-solid-svg-icons"; // Import icon tambahan
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
-import { MoreVertical, Edit2, Trash2, ArrowRightLeft, UserPlus } from "lucide-react"; 
+import { MoreVertical, Edit2, Trash2, ArrowRightLeft, UserPlus, CalendarCheck, BookOpen, BarChart3 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { 
   Accordion, 
@@ -100,10 +101,27 @@ function HalaqahItem({
       </AccordionTrigger>
       
       <AccordionContent className="px-0 pt-0 pb-4">
-        <div className="flex justify-between items-center py-3 border-t border-dashed mb-2 px-1">
-          <h4 className="text-[10px] md:text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            Daftar Anggota
-          </h4>
+        <div className="flex flex-wrap justify-between items-center gap-2 py-3 border-t border-dashed mb-2 px-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="text-[10px] md:text-xs font-bold uppercase tracking-wider text-muted-foreground mr-1">
+              Daftar Anggota
+            </h4>
+            <Button variant="outline" size="sm" className="h-7 text-xs gap-1" asChild>
+              <Link to={`/kepala-muhafidz/halaqah/${h.id_halaqah}/absensi`}>
+                <CalendarCheck className="h-3.5 w-3.5 text-primary" /> Absensi
+              </Link>
+            </Button>
+            <Button variant="outline" size="sm" className="h-7 text-xs gap-1" asChild>
+              <Link to={`/kepala-muhafidz/halaqah/${h.id_halaqah}/setoran`}>
+                <BookOpen className="h-3.5 w-3.5 text-emerald-600" /> Setoran
+              </Link>
+            </Button>
+            <Button variant="outline" size="sm" className="h-7 text-xs gap-1" asChild>
+              <Link to={`/kepala-muhafidz/halaqah/${h.id_halaqah}/progres`}>
+                <BarChart3 className="h-3.5 w-3.5 text-blue-600" /> Progres
+              </Link>
+            </Button>
+          </div>
           
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -118,6 +136,25 @@ function HalaqahItem({
                 <UserPlus className="mr-2 h-4 w-4" /> 
                 <span>Tambah Santri</span>
               </DropdownMenuItem>
+              <DropdownMenuItem asChild className="cursor-pointer">
+                <Link to={`/kepala-muhafidz/halaqah/${h.id_halaqah}/absensi`}>
+                  <CalendarCheck className="mr-2 h-4 w-4" />
+                  <span>Absensi Halaqah</span>
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="cursor-pointer">
+                <Link to={`/kepala-muhafidz/halaqah/${h.id_halaqah}/setoran`}>
+                  <BookOpen className="mr-2 h-4 w-4" />
+                  <span>Input Setoran</span>
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="cursor-pointer">
+                <Link to={`/kepala-muhafidz/halaqah/${h.id_halaqah}/progres`}>
+                  <BarChart3 className="mr-2 h-4 w-4" />
+                  <span>Progres Santri</span>
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => onEdit(h)} className="cursor-pointer">
                 <Edit2 className="mr-2 h-4 w-4" />
                 <span>Edit Data</span>
@@ -137,8 +174,8 @@ function HalaqahItem({
           <Table>
             <TableHeader>
               <TableRow className="hover:bg-transparent">
-                <TableHead className="h-9 px-2 text-xs font-bold">Nama Santri</TableHead>
-                <TableHead>Kontak</TableHead>
+                <TableHead className="h-9 px-2 text-xs font-bold">Nama &amp; NIS</TableHead>
+                <TableHead>Kontak &amp; Wali</TableHead>
                 <TableHead>Target</TableHead>
                 <TableHead className="text-right w-25">Aksi</TableHead>
               </TableRow>
@@ -148,18 +185,34 @@ function HalaqahItem({
                 displayedSantri.map((s) => (
                   <TableRow key={s.id_santri}>
                     <TableCell className="font-medium">
-                      {s.nama_santri}
+                      <div>{s.nama_santri}</div>
+                      {s.nomor_induk_santri && (
+                        <div className="text-[11px] font-mono text-muted-foreground">
+                          NIS: {s.nomor_induk_santri}
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell>
-                      <a 
-                        href={formatWhatsApp(s.nomor_telepon)} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 text-primary hover:text-primary-dark hover:underline transition-all"
-                      >
-                        <FontAwesomeIcon icon={faWhatsapp} />
-                        {s.nomor_telepon}
-                      </a>
+                      <div className="space-y-1">
+                        {s.nomor_telepon ? (
+                          <a 
+                            href={formatWhatsApp(s.nomor_telepon)} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-2 text-primary hover:text-primary-dark hover:underline transition-all"
+                          >
+                            <FontAwesomeIcon icon={faWhatsapp} />
+                            {s.nomor_telepon}
+                          </a>
+                        ) : (
+                          <span className="text-xs text-muted-foreground italic">-</span>
+                        )}
+                        <div>
+                          <Badge variant="outline" className="text-[10px] font-normal">
+                            Wali: {s.wali?.length || 0}
+                          </Badge>
+                        </div>
+                      </div>
                     </TableCell>
                     <TableCell className="py-2 px-2">
                       {s.target ? (

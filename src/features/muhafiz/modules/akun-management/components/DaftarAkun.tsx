@@ -27,12 +27,14 @@ import {
   faPlus,
   faSignInAlt,
   faEllipsisH,
+  faCheckCircle,
 } from "@fortawesome/free-solid-svg-icons";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import type { MuhafizTableProps, AbsensiStatus } from "@/features/muhafiz/types";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { authService } from "@/features/auth/api/services/authService";
+import { useQueryClient } from "@tanstack/react-query";
 import { getErrorMessage } from "@/utils/error";
 
 const formatWhatsApp = (phone: string | null | undefined) => {
@@ -55,13 +57,28 @@ export function DaftarAkun({
   activeMuhafizIds?: Set<number>;
   onAbsenMuhafiz: (userId: number, status: AbsensiStatus) => void;
 }) {
-  
+  const queryClient = useQueryClient();
+
   const handleResendVerification = (email: string) => {
     toast.promise(authService.resendVerification(email), {
       loading: 'Mengirim email verifikasi...',
       success: 'Email verifikasi berhasil dikirim ulang!',
       error: (err) => getErrorMessage(err, 'Gagal mengirim ulang email verifikasi.'),
     });
+  };
+
+  const handleManualVerify = (userId: number, name: string) => {
+    toast.promise(
+      authService.verifyUser(userId).then((res) => {
+        queryClient.invalidateQueries({ queryKey: ["muhafiz-init"] });
+        return res;
+      }),
+      {
+        loading: `Memverifikasi akun ${name}...`,
+        success: `Akun ${name} berhasil diverifikasi secara manual!`,
+        error: (err) => getErrorMessage(err, 'Gagal memverifikasi akun secara manual.'),
+      }
+    );
   };
 
   if (isLoading) {
@@ -192,10 +209,16 @@ export function DaftarAkun({
                           <span className="text-sm">Login Sebagai</span>
                         </DropdownMenuItem>
                         {!muhafiz.is_verified && (
-                          <DropdownMenuItem onClick={() => handleResendVerification(muhafiz.email)} className="cursor-pointer">
-                            <FontAwesomeIcon icon={faEnvelope} className="mr-3 h-3.5 w-3.5 text-primary" />
-                            <span className="text-sm">Kirim Ulang Verifikasi</span>
-                          </DropdownMenuItem>
+                          <>
+                            <DropdownMenuItem onClick={() => handleManualVerify(muhafiz.id_user, muhafiz.name)} className="cursor-pointer">
+                              <FontAwesomeIcon icon={faCheckCircle} className="mr-3 h-3.5 w-3.5 text-emerald-600" />
+                              <span className="text-sm">Verifikasi Manual</span>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => handleResendVerification(muhafiz.email)} className="cursor-pointer">
+                              <FontAwesomeIcon icon={faEnvelope} className="mr-3 h-3.5 w-3.5 text-primary" />
+                              <span className="text-sm">Kirim Ulang Verifikasi</span>
+                            </DropdownMenuItem>
+                          </>
                         )}
                         <DropdownMenuItem onClick={() => onEditClick(muhafiz)} className="cursor-pointer">
                           <FontAwesomeIcon icon={faEdit} className="mr-3 h-3.5 w-3.5 text-primary" />

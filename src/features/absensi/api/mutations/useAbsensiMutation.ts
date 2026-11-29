@@ -5,6 +5,14 @@ import { type CreateAbsensiSantriRequest as AbsensiPayload } from "@/types/domai
 import { getErrorMessage } from "@/utils/error";
 import { absensiKeys } from "../queries/queryKeys";
 import { useAuth } from "@/features/auth";
+import { enqueueOfflineMutation } from "@/lib/offline/mutationQueue";
+import { notifyOfflineQueueChanged } from "@/lib/offline/syncEngine";
+
+function isOfflineOrNetworkError(error: unknown): boolean {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return true;
+  const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  return msg.includes("network") || msg.includes("failed to fetch") || msg.includes("timeout");
+}
 
 export const useAbsensiMutation = () => {
   const queryClient = useQueryClient();
@@ -12,6 +20,9 @@ export const useAbsensiMutation = () => {
 
   const mutation = useMutation({
     mutationFn: async (payloads: AbsensiPayload[]) => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        throw new Error("OFFLINE_MODE");
+      }
       await Promise.all(payloads.map((p) => absensiService.catatAbsensi(p)));
     },
     onSuccess: (_, variables) => {
@@ -26,7 +37,24 @@ export const useAbsensiMutation = () => {
         });
       }
     },
-    onError: (err) => {
+    onError: async (err, variables) => {
+      if (isOfflineOrNetworkError(err)) {
+        try {
+          for (const item of variables) {
+            await enqueueOfflineMutation({
+              client_mutation_id: crypto.randomUUID(),
+              type: "ABSENSI_UPSERT",
+              client_recorded_at: new Date().toISOString(),
+              payload: item as unknown as Record<string, unknown>,
+            });
+          }
+          notifyOfflineQueueChanged();
+          toast.info("Mode offline: absensi tersimpan lokal & siap disinkronkan saat terhubung kembali.");
+          return;
+        } catch {
+          // Fall through
+        }
+      }
       toast.error(getErrorMessage(err, "Gagal menyimpan absensi"));
     },
   });

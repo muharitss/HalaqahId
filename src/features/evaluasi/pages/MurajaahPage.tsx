@@ -1,0 +1,298 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { format } from "date-fns";
+import { Repeat, Search, Mic, Sparkles, Clock, Loader2, ShieldCheck } from "lucide-react";
+import { evaluasiService } from "../api/evaluasiService";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+
+export default function MurajaahPage() {
+  const [srsInput, setSrsInput] = useState({
+    interval: "3",
+    ease: "2.5",
+    taqwim: "85",
+    mistakes: "1",
+  });
+  const [mutasyabihatQuery, setMutasyabihatQuery] = useState("");
+  const [searchSubmitted, setSearchSubmitted] = useState("");
+  const [audioFileName, setAudioFileName] = useState("rekaman-murajaah.webm");
+
+  const { data: srsResult, isLoading: loadingSrs, refetch: recalcSrs } = useQuery({
+    queryKey: ["murajaah-srs", srsInput],
+    queryFn: () =>
+      evaluasiService.simulateSrsQueue({
+        interval: Number(srsInput.interval) || 1,
+        ease: Number(srsInput.ease) || 2.5,
+        taqwim: Number(srsInput.taqwim) || 0,
+        mistakes: Number(srsInput.mistakes) || 0,
+      }),
+  });
+
+  const { data: mutasyabihatResults = [], isFetching: searchingMutasyabihat } = useQuery({
+    queryKey: ["murajaah-mutasyabihat", searchSubmitted],
+    queryFn: () => evaluasiService.searchMutasyabihat(searchSubmitted),
+  });
+
+  const presignMutation = useMutation({
+    mutationFn: () =>
+      evaluasiService.presignAudioSetoran({
+        file_name: audioFileName.trim() || "setoran.webm",
+        content_type: "audio/webm",
+      }),
+    onSuccess: () => {
+      toast.success("URL unggah audio terenkripsi berhasil disiapkan");
+    },
+    onError: (err: unknown) => {
+      toast.error(
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          "Gagal membuat pre-signed URL audio"
+      );
+    },
+  });
+
+  const priorityColor = (priority?: string) => {
+    if (priority === "HIGH") return "destructive";
+    if (priority === "MEDIUM") return "secondary";
+    return "default";
+  };
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-300">
+      <div className="border-b pb-5">
+        <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+          <Repeat className="h-6 w-6 text-primary" />
+          Murajaah SRS &amp; Mutasyabihat
+        </h1>
+        <p className="text-sm text-muted-foreground mt-1">
+          Kalkulator jadwal pengulangan hafalan (SM-2 Spaced Repetition), pencarian ayat serupa, dan unggah audio setoran.
+        </p>
+      </div>
+
+      <Tabs defaultValue="srs" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="srs">Kalkulator Jadwal SRS</TabsTrigger>
+          <TabsTrigger value="mutasyabihat">Ayat Mutasyabihat</TabsTrigger>
+          <TabsTrigger value="audio">Audio Setoran Terenkripsi</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="srs">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <Card className="lg:col-span-5">
+              <CardHeader>
+                <CardTitle className="text-base">Parameter Evaluasi Setoran</CardTitle>
+                <CardDescription className="text-xs">
+                  Sesuaikan nilai taqwim dan jumlah kesalahan ayat untuk menghitung jadwal murajaah berikutnya.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Interval Sebelumnya (hari)</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={srsInput.interval}
+                      onChange={(e) => setSrsInput((p) => ({ ...p, interval: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Ease Factor (min 1.3)</Label>
+                    <Input
+                      type="number"
+                      step="0.1"
+                      min={1.3}
+                      max={3.0}
+                      value={srsInput.ease}
+                      onChange={(e) => setSrsInput((p) => ({ ...p, ease: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Skor Taqwim (0 - 100)</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={srsInput.taqwim}
+                      onChange={(e) => setSrsInput((p) => ({ ...p, taqwim: e.target.value }))}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">Jumlah Kesalahan</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      value={srsInput.mistakes}
+                      onChange={(e) => setSrsInput((p) => ({ ...p, mistakes: e.target.value }))}
+                    />
+                  </div>
+                </div>
+                <Button onClick={() => recalcSrs()} className="w-full" size="sm">
+                  <Sparkles className="h-4 w-4 mr-2" /> Hitung Ulang Jadwal Murajaah
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-7">
+              <CardHeader>
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-primary" />
+                  Rekomendasi Jadwal Murajaah
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {loadingSrs ? (
+                  <div className="py-10 flex items-center justify-center gap-2 text-muted-foreground text-sm">
+                    <Loader2 className="h-4 w-4 animate-spin" /> Menghitung algoritma SM-2...
+                  </div>
+                ) : srsResult ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="rounded-lg border p-4 bg-muted/20">
+                      <p className="text-xs text-muted-foreground">Interval Berikutnya</p>
+                      <p className="text-2xl font-bold text-primary mt-1">
+                        {srsResult.nextIntervalDays} Hari
+                      </p>
+                    </div>
+                    <div className="rounded-lg border p-4 bg-muted/20">
+                      <p className="text-xs text-muted-foreground">Prioritas Pengulangan</p>
+                      <div className="mt-2">
+                        <Badge variant={priorityColor(srsResult.priority)}>
+                          {srsResult.priority}
+                        </Badge>
+                      </div>
+                    </div>
+                    <div className="rounded-lg border p-4 bg-muted/20">
+                      <p className="text-xs text-muted-foreground">Ease Factor Baru</p>
+                      <p className="text-xl font-semibold mt-1">{srsResult.nextEaseFactor}</p>
+                    </div>
+                    <div className="rounded-lg border p-4 bg-muted/20">
+                      <p className="text-xs text-muted-foreground">Jatuh Tempo Murajaah</p>
+                      <p className="text-sm font-semibold mt-1">
+                        {format(new Date(srsResult.nextMurajaahDue), "dd MMM yyyy, HH:mm")}
+                      </p>
+                    </div>
+                  </div>
+                ) : null}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="mutasyabihat">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Detektor Ayat Mutasyabihat (Serupa)</CardTitle>
+              <CardDescription className="text-xs">
+                Cari potongan ayat Arab atau kata kunci surah untuk mengantisipasi ayat yang sering tertukar saat murajaah.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setSearchSubmitted(mutasyabihatQuery.trim());
+                }}
+                className="flex flex-col sm:flex-row gap-2"
+              >
+                <Input
+                  value={mutasyabihatQuery}
+                  onChange={(e) => setMutasyabihatQuery(e.target.value)}
+                  placeholder="Ketik kata/potongan ayat atau nama surah (contoh: أولئك على هدى)..."
+                  dir="auto"
+                />
+                <Button type="submit" disabled={searchingMutasyabihat}>
+                  <Search className="h-4 w-4 mr-2" /> Cari
+                </Button>
+              </form>
+
+              {searchingMutasyabihat ? (
+                <div className="py-8 text-center text-sm text-muted-foreground">Mencari ayat mutasyabihat...</div>
+              ) : mutasyabihatResults.length === 0 ? (
+                <div className="py-8 text-center text-xs text-muted-foreground border rounded-md border-dashed">
+                  Belum ada pasangan mutasyabihat yang cocok. Coba kata kunci atau potongan ayat lain.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {mutasyabihatResults.map((item, idx) => (
+                    <div key={item.id_mutasyabihat ?? idx} className="rounded-lg border p-4 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="font-semibold text-sm">
+                          {item.surat_a} ({item.ayat_a}) ↔ {item.surat_b} ({item.ayat_b})
+                        </span>
+                        {item.similarity_score != null && (
+                          <Badge variant="outline" className="text-xs">
+                            Kemiripan {Math.round(item.similarity_score * 100)}%
+                          </Badge>
+                        )}
+                      </div>
+                      {item.teks_arab && (
+                        <p className="text-lg font-arabic text-right leading-loose" dir="rtl">
+                          {item.teks_arab}
+                        </p>
+                      )}
+                      {item.catatan && (
+                        <p className="text-xs text-muted-foreground">{item.catatan}</p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="audio">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base flex items-center gap-2">
+                <Mic className="h-4 w-4 text-primary" />
+                Pre-Signed Upload Rekaman Audio Setoran
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Menyiapkan URL unggah object storage terenkripsi (AES-256 at rest) untuk arsip audio murajaah.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-col sm:flex-row gap-2">
+                <Input
+                  value={audioFileName}
+                  onChange={(e) => setAudioFileName(e.target.value)}
+                  placeholder="rekaman-murajaah.webm"
+                />
+                <Button onClick={() => presignMutation.mutate()} disabled={presignMutation.isPending}>
+                  {presignMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                  Generate URL Unggah
+                </Button>
+              </div>
+
+              {presignMutation.data && (
+                <div className="rounded-lg border p-4 bg-muted/20 space-y-2 text-xs">
+                  <div className="flex items-center gap-2 font-semibold text-emerald-600 dark:text-emerald-400">
+                    <ShieldCheck className="h-4 w-4" />
+                    Storage Key &amp; Signed URL Siap
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Storage Key: </span>
+                    <code className="break-all bg-background px-1.5 py-0.5 rounded border">
+                      {presignMutation.data.storageKey}
+                    </code>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Upload URL: </span>
+                    <code className="break-all bg-background px-1.5 py-0.5 rounded border">
+                      {presignMutation.data.uploadUrl}
+                    </code>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

@@ -39,20 +39,45 @@ export function getInMemoryAccessToken(): string | null {
   return null;
 }
 
-// Helper untuk deteksi tenant slug dari URL / host jika belum tersimpan
-function resolveTenantSlug(): string {
+/**
+ * Extract tenant subdomain from both custom domains (tenant.halaqah.id)
+ * and local dev hosts (tenant.localhost).
+ */
+export function extractHostSubdomain(hostname: string): string | null {
   try {
-    const stored = localStorage.getItem("tenant_slug");
-    if (stored) return stored;
-
-    const hostname = window.location.hostname;
-    const parts = hostname.split(".");
+    const cleanHost = hostname.split(":")[0].toLowerCase();
+    if (!cleanHost || /^\d+\.\d+\.\d+\.\d+$/.test(cleanHost)) return null;
+    const parts = cleanHost.split(".");
+    if (parts.length === 2 && parts[1] === "localhost") {
+      const subdomain = parts[0];
+      if (subdomain && subdomain !== "www" && subdomain !== "app" && subdomain !== "admin") {
+        return subdomain;
+      }
+      return null;
+    }
     if (parts.length > 2) {
       const subdomain = parts[0];
-      if (subdomain !== "www" && subdomain !== "app" && subdomain !== "admin") {
+      if (subdomain && subdomain !== "www" && subdomain !== "app" && subdomain !== "admin") {
         return subdomain;
       }
     }
+  } catch {}
+  return null;
+}
+
+export function isApexDomain(): boolean {
+  if (typeof window === "undefined") return true;
+  return !extractHostSubdomain(window.location.hostname);
+}
+
+// Helper untuk deteksi tenant slug dari host / localStorage / default
+export function resolveTenantSlug(): string {
+  try {
+    const hostSubdomain = extractHostSubdomain(window.location.hostname);
+    if (hostSubdomain) return hostSubdomain;
+
+    const stored = localStorage.getItem("tenant_slug");
+    if (stored) return stored;
   } catch {}
   return (import.meta.env.VITE_DEFAULT_TENANT_SLUG as string) || "default";
 }
@@ -65,8 +90,44 @@ export function clearAuthData() {
     localStorage.removeItem("token");
     localStorage.removeItem("refresh_token");
     localStorage.removeItem("halaqah_refresh");
+    if (isApexDomain()) {
+      localStorage.removeItem("tenant_slug");
+    }
     sessionStorage.clear();
   } catch {}
+}
+
+const PUBLIC_PAGE_PREFIXES = [
+  "/",
+  "/about",
+  "/features",
+  "/contact",
+  "/faq",
+  "/blog",
+  "/login",
+  "/register",
+  "/verify-email",
+  "/forgot-password",
+  "/reset-password",
+  "/display",
+  "/portal",
+  "/ijazah/verify",
+  "/privacy-policy",
+  "/aplikasi-halaqah",
+  "/aplikasi-tahfidz",
+  "/aplikasi-rumah-tahfidz",
+  "/aplikasi-pondok-pesantren",
+  "/aplikasi-tpq",
+  "/aplikasi-setoran-hafalan",
+  "/administrasi-tahfidz",
+  "/monitoring-hafalan-santri",
+];
+
+function isPublicPathname(pathname: string): boolean {
+  if (pathname === "/") return true;
+  return PUBLIC_PAGE_PREFIXES.some(
+    (prefix) => prefix !== "/" && (pathname === prefix || pathname.startsWith(`${prefix}/`))
+  );
 }
 
 // Request interceptor untuk menambahkan token dan header tenant
@@ -75,6 +136,10 @@ axiosClient.interceptors.request.use(
     const tenantSlug = resolveTenantSlug();
     if (tenantSlug) {
       config.headers["x-tenant-slug"] = tenantSlug;
+    }
+
+    if (isApexDomain() && config.url?.includes("/halaqah/auth/login")) {
+      config.headers["x-tenant-mode"] = "apex";
     }
 
     const displayToken = sessionStorage.getItem("display_token") || localStorage.getItem("display_token");
@@ -112,28 +177,37 @@ const processQueue = (error: any, token: string | null = null) => {
   failedQueue = [];
 };
 
-// Response interceptor untuk handle token refresh via HttpOnly cookie dan 401 error
+// Response interceptor untuk handle token refresh via HttpOnly cookie, 401 public routes, dan 402 subscription paywall
 axiosClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config as AxiosRequestConfig & { _retry?: boolean };
 
+    if (error.response?.status === 402 && typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("halaqah:subscription-required", {
+          detail: error.response?.data || {},
+        })
+      );
+      return Promise.reject(error);
+    }
+
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
       const pathname = window.location.pathname;
-      const isPublicPage =
-        pathname === "/login" ||
-        pathname.startsWith("/login/") ||
-        pathname === "/register" ||
-        pathname.startsWith("/register/") ||
-        pathname === "/verify-email" ||
-        pathname.startsWith("/verify-email/");
+      const isPublicPage = isPublicPathname(pathname);
 
-      const isAuthAction =
-        originalRequest.url?.includes("/login") ||
-        originalRequest.url?.includes("/refresh") ||
-        originalRequest.url?.includes("/register");
+      const url = originalRequest.url || "";
+      const isAuthOrPublicApi =
+        url.includes("/login") ||
+        url.includes("/refresh") ||
+        url.includes("/register") ||
+        url.includes("/forgot-password") ||
+        url.includes("/reset-password") ||
+        url.includes("/onboarding/") ||
+        url.includes("/display/") ||
+        url.includes("/portal/");
 
-      if (isAuthAction || isPublicPage) {
+      if (isAuthOrPublicApi || isPublicPage) {
         return Promise.reject(error);
       }
 

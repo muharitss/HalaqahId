@@ -7,6 +7,8 @@ import {
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Copy } from "lucide-react";
+import { toast } from "sonner";
 import {
   Table,
   TableBody,
@@ -75,13 +77,13 @@ export function SantriTable({
     <Table>
       <TableHeader>
         <TableRow className="bg-muted/50 hover:bg-muted/50">
-          <TableHead className="font-bold text-foreground w-[30%] min-w-[150px]">
-            Nama Santri
+          <TableHead className="font-bold text-foreground w-[25%] min-w-[150px]">
+            Nama &amp; NIS
           </TableHead>
           <TableHead className="font-bold text-foreground w-[20%] min-w-[140px]">
-            Nomor Telepon
+            Kontak &amp; Wali
           </TableHead>
-          <TableHead className="font-bold text-foreground w-[20%] min-w-[120px]">Target</TableHead>
+          <TableHead className="font-bold text-foreground w-[18%] min-w-[120px]">Target</TableHead>
           {isAdmin && (
             <TableHead className="font-bold text-foreground w-[20%] min-w-[120px]">Halaqah</TableHead>
           )}
@@ -114,22 +116,44 @@ export function SantriTable({
               className="hover:bg-muted/30 transition-colors"
             >
               <TableCell className="font-medium">
-                {santri.nama_santri}
+                <div className="space-y-1">
+                  <div>{santri.nama_santri}</div>
+                  {santri.nomor_induk_santri && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard.writeText(santri.nomor_induk_santri!);
+                        toast.success(`NIS ${santri.nomor_induk_santri} disalin`);
+                      }}
+                      className="inline-flex items-center gap-1 text-[11px] font-mono text-muted-foreground hover:text-primary transition-colors"
+                      title="Salin NIS"
+                    >
+                      NIS: {santri.nomor_induk_santri} <Copy className="h-2.5 w-2.5" />
+                    </button>
+                  )}
+                </div>
               </TableCell>
               <TableCell>
-                {santri.nomor_telepon ? (
-                  <a
-                    href={formatWhatsApp(santri.nomor_telepon)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-primary hover:text-primary-dark hover:underline transition-all text-xs md:text-sm"
-                  >
-                    <FontAwesomeIcon icon={faWhatsapp} />
-                    {santri.nomor_telepon}
-                  </a>
-                ) : (
-                  <span className="text-xs md:text-sm text-muted-foreground italic">-</span>
-                )}
+                <div className="space-y-1">
+                  {santri.nomor_telepon ? (
+                    <a
+                      href={formatWhatsApp(santri.nomor_telepon)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 text-primary hover:text-primary-dark hover:underline transition-all text-xs md:text-sm"
+                    >
+                      <FontAwesomeIcon icon={faWhatsapp} />
+                      {santri.nomor_telepon}
+                    </a>
+                  ) : (
+                    <span className="text-xs md:text-sm text-muted-foreground italic">-</span>
+                  )}
+                  <div>
+                    <Badge variant="outline" className="text-[10px] font-normal">
+                      Wali: {santri.wali?.length || 0}
+                    </Badge>
+                  </div>
+                </div>
               </TableCell>
               <TableCell>{renderTargetBadge(santri.target)}</TableCell>
               {isAdmin && (

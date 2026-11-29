@@ -1,6 +1,10 @@
 import { Suspense } from "react";
 import { AppSidebar } from "@/components/custom/layout/AppSidebar";
 import { MobileDock } from "@/components/custom/layout/MobileDock";
+import { OfflineSyncIndicator } from "@/components/custom/layout/OfflineSyncIndicator";
+import { NotificationBell } from "@/components/custom/layout/NotificationBell";
+import { SchoolSwitcher } from "@/components/custom/layout/SchoolSwitcher";
+import { SubscriptionRequiredModal } from "@/components/custom/SubscriptionRequiredModal";
 import { ThemeToggle } from "@/components/custom/theme/ThemeToggle";
 import { useAuth } from "@/features/auth/components/auth-provider";
 import { Outlet, useNavigate } from "react-router-dom";
@@ -71,7 +75,10 @@ export default function DashboardLayout() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-3">
+          <div className="flex items-center gap-1 sm:gap-2.5">
+            <SchoolSwitcher />
+            <OfflineSyncIndicator enabled={!!user} />
+            <NotificationBell enabled={!!user} />
             <ThemeToggle />
 
             <button
@@ -121,6 +128,7 @@ export default function DashboardLayout() {
               <Outlet />
             </Suspense>
           </div>
+          <SubscriptionRequiredModal />
         </main>
 
         {isMobile && <MobileDock />}

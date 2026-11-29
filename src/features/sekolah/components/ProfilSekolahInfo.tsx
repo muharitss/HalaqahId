@@ -262,6 +262,36 @@ export const ProfilSekolahInfo = ({ sekolah }: ProfilSekolahInfoProps) => {
                 </div>
               </div>
 
+              {/* Card: Portal Wali Santri Notice */}
+              <div className="space-y-1.5 pt-2 border-t">
+                <label className="text-xs font-medium text-muted-foreground">Link Portal Wali Santri (Login NIS & OTP WhatsApp)</label>
+                <div className="flex items-center gap-2">
+                  <div className="flex-1 bg-muted/50 p-2.5 rounded-md font-mono text-xs border truncate">
+                    {`${window.location.origin}/portal/${sekolah.slug}`}
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(`${window.location.origin}/portal/${sekolah.slug}`);
+                      toast.success("Link Portal Wali Santri berhasil disalin!");
+                    }}
+                  >
+                    <Copy className="w-3.5 h-3.5 mr-1" /> Salin Link Portal
+                  </Button>
+                  <Button type="button" variant="secondary" size="sm" asChild>
+                    <a
+                      href={`/portal/${sekolah.slug}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 mr-1" /> Buka
+                    </a>
+                  </Button>
+                </div>
+              </div>
+
               {/* Display Token & Rotation */}
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-2 border-t">
                 <div className="space-y-0.5">
