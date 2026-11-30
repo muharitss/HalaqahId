@@ -115,6 +115,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
           try {
             const refreshRes = await authService.refreshSession();
             const refreshedToken = refreshRes?.data?.token || (refreshRes as any)?.token;
+            const refreshedTenantSlug =
+              (refreshRes?.data as any)?.tenant_slug || (refreshRes as any)?.tenant_slug;
+            syncTenantSlugStorage(refreshedTenantSlug);
             if ((refreshRes?.data as any)?.isImpersonating) {
               restoredImpersonating = true;
             }
@@ -181,6 +184,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       setInMemoryAccessToken(impersonatedUser.token);
     }
     purgeLegacyTokenStorage();
+    syncTenantSlugStorage(impersonatedUser.tenant_slug);
 
     const userData: AuthUser = {
       ...impersonatedUser,

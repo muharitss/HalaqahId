@@ -28,18 +28,34 @@ export async function prefetchOfflineBootstrap() {
   }
 }
 
+export interface SyncBatchItemResult {
+  client_mutation_id: string;
+  status:
+    | "APPLIED"
+    | "DUPLICATE_IDEMPOTENT"
+    | "CONFLICT_NEEDS_REVIEW"
+    | "DISCARDED"
+    | "REJECTED";
+  record_type?: "SETORAN" | "ABSENSI";
+  record_id?: number;
+  reason?: string;
+  server_state?: Record<string, any>;
+}
+
 export async function getOfflineStats(): Promise<{
   pendingCount: number;
   conflictItems: OfflineQueuedMutation[];
+  rejectedItems: OfflineQueuedMutation[];
 }> {
   try {
     const all = await listOfflineMutations();
     return {
       pendingCount: all.filter((m) => m.status === "PENDING").length,
       conflictItems: all.filter((m) => m.status === "NEEDS_REVIEW"),
+      rejectedItems: all.filter((m) => m.status === "REJECTED"),
     };
   } catch {
-    return { pendingCount: 0, conflictItems: [] };
+    return { pendingCount: 0, conflictItems: [], rejectedItems: [] };
   }
 }
 
@@ -53,7 +69,7 @@ export async function flushOfflineMutations(
       (forceResolution && m.client_mutation_id === forceResolution.clientMutationId)
   );
 
-  if (pending.length === 0) return { synced: 0, conflicts: 0 };
+  if (pending.length === 0) return { synced: 0, conflicts: 0, rejected: 0 };
 
   const res = await axiosClient.post("/sync/batch", {
     mutations: pending.map((m: OfflineQueuedMutation) => ({
@@ -68,9 +84,10 @@ export async function flushOfflineMutations(
     })),
   });
 
-  const results = res.data?.data?.results || [];
+  const results: SyncBatchItemResult[] = res.data?.data?.results || [];
   let synced = 0;
   let conflicts = 0;
+  let rejected = 0;
 
   for (const item of results) {
     if (item.status === "APPLIED" || item.status === "DUPLICATE_IDEMPOTENT" || item.status === "DISCARDED") {
@@ -83,9 +100,17 @@ export async function flushOfflineMutations(
         item.server_state
       );
       conflicts++;
+    } else if (item.status === "REJECTED") {
+      await updateOfflineMutationStatus(
+        item.client_mutation_id,
+        "REJECTED",
+        undefined,
+        item.reason || "Mutasi ditolak oleh server"
+      );
+      rejected++;
     }
   }
 
   notifyOfflineQueueChanged();
-  return { synced, conflicts };
+  return { synced, conflicts, rejected };
 }

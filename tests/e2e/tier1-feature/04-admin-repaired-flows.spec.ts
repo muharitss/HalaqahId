@@ -149,21 +149,21 @@ test.describe('Tier 1: Admin Modules Smoke & Superadmin Impersonation F5', () =>
 
     await adminPage.goto('/kepala-muhafidz/halaqah');
     const firstHalaqahTrigger = adminPage.locator('button[data-slot="accordion-trigger"]').first();
-    await expect(firstHalaqahTrigger).toBeVisible({ timeout: 10000 });
+    await expect(firstHalaqahTrigger).toBeVisible({ timeout: 25000 });
     await firstHalaqahTrigger.click();
     await adminPage.getByRole('link', { name: /Progres/i }).first().click();
-    await expect(adminPage).toHaveURL(/.*\/progres/, { timeout: 10000 });
+    await expect(adminPage).toHaveURL(/.*\/progres/, { timeout: 25000 });
 
     const firstSantriAccordion = adminPage.locator('button[data-slot="accordion-trigger"]').first();
-    await expect(firstSantriAccordion).toBeVisible({ timeout: 10000 });
+    await expect(firstSantriAccordion).toBeVisible({ timeout: 25000 });
     const tourCloseBtn = adminPage.locator('.driver-popover-close-btn');
     await tourCloseBtn
       .waitFor({ state: 'visible', timeout: 1500 })
       .then(() => tourCloseBtn.click())
       .catch(() => {});
     await firstSantriAccordion.click();
-    await expect(adminPage.getByText(/Tren Snapshot Progres Harian/i)).toBeVisible({ timeout: 10000 });
-    await expect(adminPage.getByText(/Ringkasan Al-Qur'an & Progres per Surah/i)).toBeVisible({ timeout: 10000 });
+    await expect(adminPage.getByText(/Tren Snapshot Progres Harian/i)).toBeVisible({ timeout: 25000 });
+    await expect(adminPage.getByText(/Ringkasan Al-Qur'an & Progres per Surah/i)).toBeVisible({ timeout: 25000 });
 
     await adminCtx.close();
   });

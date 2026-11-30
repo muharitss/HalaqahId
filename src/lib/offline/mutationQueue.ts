@@ -2,9 +2,10 @@ export interface OfflineQueuedMutation {
   client_mutation_id: string;
   type: "SETORAN_UPSERT" | "ABSENSI_UPSERT";
   client_recorded_at: string;
-  status: "PENDING" | "SYNCED" | "NEEDS_REVIEW";
+  status: "PENDING" | "SYNCED" | "NEEDS_REVIEW" | "REJECTED";
   payload: Record<string, any>;
   server_conflict?: Record<string, any>;
+  error_reason?: string;
 }
 
 const DB_NAME = "halaqah_offline_db";
@@ -53,7 +54,8 @@ export async function listOfflineMutations(): Promise<OfflineQueuedMutation[]> {
 export async function updateOfflineMutationStatus(
   clientMutationId: string,
   status: OfflineQueuedMutation["status"],
-  serverConflict?: Record<string, any>
+  serverConflict?: Record<string, any>,
+  errorReason?: string
 ): Promise<void> {
   const db = await openOfflineDb();
   return new Promise((resolve, reject) => {
@@ -65,6 +67,7 @@ export async function updateOfflineMutationStatus(
       if (existing) {
         existing.status = status;
         if (serverConflict) existing.server_conflict = serverConflict;
+        if (errorReason) existing.error_reason = errorReason;
         store.put(existing);
       }
     };

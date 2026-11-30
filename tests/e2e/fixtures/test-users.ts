@@ -15,8 +15,13 @@ export const STORAGE_STATE = {
 };
 
 export const TEST_USERS = {
-  tenant: {
+  platformTenant: {
     id: 1,
+    slug: 'platform',
+    nama: 'Halaqah.id Platform',
+  },
+  tenant: {
+    id: 2,
     slug: 'default',
     nama: 'Yayasan Bina Tahfidz Indonesia',
   },
@@ -67,9 +72,9 @@ export const TEST_USERS = {
     otp: '123456',
     expectedPath: '/portal',
   },
-  // ── Tenant 2 Fixtures (Multi-Tenant RLS & Isolation) ──
+  // ── Tenant 3 Fixtures (Multi-Tenant Isolation) ──
   tenant2: {
-    id: 2,
+    id: 3,
     slug: 'tenant-dua',
     nama: 'Yayasan Tahfidz Rahmatan Lil Alamin',
   },

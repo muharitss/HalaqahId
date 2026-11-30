@@ -8,13 +8,15 @@ export interface SchemaField {
   isKeyUnlocked?: boolean;
 }
 
-/** Client-side expression evaluator */
+/** Client-side expression evaluator aligned with backend expression-evaluator */
 export function evaluateFormula(
   expression: string,
   context: Record<string, number>,
 ): number {
+  if (!expression || typeof expression !== "string") return 0;
+
   let exprStr = expression;
-  const fullContext = { ...context };
+  const fullContext: Record<string, number> = { ...context };
 
   const variableNames = expression.match(/[a-zA-Z_][a-zA-Z0-9_]*/g) || [];
   for (const name of variableNames) {
@@ -27,10 +29,44 @@ export function evaluateFormula(
   for (const key of keys) {
     const escapedKey = key.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
     const regex = new RegExp(`\\b${escapedKey}\\b`, "g");
-    exprStr = exprStr.replace(regex, fullContext[key].toString());
+    const val = Number(fullContext[key]);
+    exprStr = exprStr.replace(regex, Number.isFinite(val) ? String(val) : "0");
   }
 
-  const tokens = exprStr.match(/(\d+(\.\d+)?|\+|-|\*|\/|\(|\))/g) || [];
+  const rawTokens = exprStr.match(/(\d+(\.\d+)?|\+|-|\*|\/|\(|\))/g) || [];
+  if (rawTokens.length === 0) return 0;
+
+  let parenDepth = 0;
+  for (const tok of rawTokens) {
+    if (tok === "(") parenDepth++;
+    else if (tok === ")") {
+      parenDepth--;
+      if (parenDepth < 0) return 0;
+    }
+  }
+  if (parenDepth !== 0) return 0;
+
+  const tokens: string[] = [];
+  for (let i = 0; i < rawTokens.length; i++) {
+    const curr = rawTokens[i];
+    const prev = i > 0 ? rawTokens[i - 1] : undefined;
+    const isUnaryPosition =
+      curr === "-" &&
+      (prev === undefined || prev === "(" || ["+", "-", "*", "/"].includes(prev));
+
+    if (isUnaryPosition) {
+      const next = rawTokens[i + 1];
+      if (next !== undefined && /^\d+(\.\d+)?$/.test(next)) {
+        tokens.push(`-${next}`);
+        i++;
+      } else {
+        tokens.push("0", "-");
+      }
+    } else {
+      tokens.push(curr);
+    }
+  }
+
   const values: number[] = [];
   const ops: string[] = [];
 
@@ -56,7 +92,7 @@ export function evaluateFormula(
 
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
-    if (!isNaN(Number(t))) {
+    if (/^-?\d+(\.\d+)?$/.test(t)) {
       values.push(Number(t));
     } else if (t === "(") {
       ops.push(t);
@@ -92,5 +128,6 @@ export function evaluateFormula(
     }
   }
 
-  return values[0] || 0;
+  const result = values[0] ?? 0;
+  return Number.isFinite(result) ? result : 0;
 }

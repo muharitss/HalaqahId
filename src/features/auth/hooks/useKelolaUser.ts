@@ -97,6 +97,7 @@ export function useKelolaUser() {
           email: res.data.user.email,
           role: res.data.user.role,
           id_sekolah: res.data.user.id_sekolah,
+          tenant_slug: (res.data.user as any).tenant_slug,
           has_halaqah: !!(res.data.user as any).halaqah,
           token: res.data.token,
         } as any;
