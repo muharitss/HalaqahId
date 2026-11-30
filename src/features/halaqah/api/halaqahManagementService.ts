@@ -82,5 +82,60 @@ export const halaqahManagementService = {
   // Delete santri
   deleteSantri: async (id: number) => {
     return await santriService.delete(id);
-  }
+  },
+
+  // Pindah Halaqah (audit-trailed) & Riwayat
+  pindahHalaqahSantri: async (
+    santriId: number,
+    payload: { id_halaqah_baru: number; alasan?: string; tanggal_pindah?: string }
+  ) => {
+    const res = await axiosClient.post(`/santri/${santriId}/pindah-halaqah`, payload);
+    return res.data;
+  },
+
+  getRiwayatHalaqahSantri: async (santriId: number) => {
+    const res = await axiosClient.get<{ success: boolean; data: any[] }>(
+      `/santri/${santriId}/riwayat-halaqah`
+    );
+    return res.data.data || [];
+  },
+
+  // Multi-Muhafiz per Halaqah
+  getHalaqahMuhafiz: async (halaqahId: number) => {
+    const res = await axiosClient.get<{ success: boolean; data: any[] }>(
+      `/halaqah/${halaqahId}/muhafiz`
+    );
+    return res.data.data || [];
+  },
+
+  assignHalaqahMuhafiz: async (
+    halaqahId: number,
+    payload: {
+      id_user: number;
+      peran?: "UTAMA" | "PENDAMPING" | "PENGGANTI";
+      is_active?: boolean;
+      tanggal_mulai?: string;
+    }
+  ) => {
+    const res = await axiosClient.post(`/halaqah/${halaqahId}/muhafiz`, payload);
+    return res.data;
+  },
+
+  updateHalaqahMuhafiz: async (
+    halaqahId: number,
+    muhafizId: number,
+    payload: {
+      peran?: "UTAMA" | "PENDAMPING" | "PENGGANTI";
+      is_active?: boolean;
+      tanggal_selesai?: string | null;
+    }
+  ) => {
+    const res = await axiosClient.put(`/halaqah/${halaqahId}/muhafiz/${muhafizId}`, payload);
+    return res.data;
+  },
+
+  removeHalaqahMuhafiz: async (halaqahId: number, muhafizId: number) => {
+    const res = await axiosClient.delete(`/halaqah/${halaqahId}/muhafiz/${muhafizId}`);
+    return res.data;
+  },
 };

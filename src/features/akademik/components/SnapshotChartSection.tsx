@@ -33,8 +33,9 @@ export function SnapshotChartSection({ santriId, enabled }: SnapshotChartSection
     return {
       ...p,
       label: Number.isNaN(parsed.getTime()) ? String(p.tanggal) : format(parsed, "dd MMM"),
-      total_halaman: Number(p.total_halaman || 0),
-      total_ayat: Number(p.total_ayat || 0),
+      halaman_terakhir: Number(p.halaman_terakhir ?? 0),
+      rata_rata_harian: Number(p.rata_rata_harian ?? 0),
+      juz_terakhir: Number(p.juz_terakhir ?? 0),
     };
   });
 
@@ -83,11 +84,19 @@ export function SnapshotChartSection({ santriId, enabled }: SnapshotChartSection
               />
               <Area
                 type="monotone"
-                dataKey="total_halaman"
-                name="Total Halaman"
+                dataKey="halaman_terakhir"
+                name="Halaman Terakhir"
                 stroke="hsl(var(--primary))"
                 fill="hsl(var(--primary) / 0.18)"
                 strokeWidth={2}
+              />
+              <Area
+                type="monotone"
+                dataKey="rata_rata_harian"
+                name="Rata-rata Baris/Hari"
+                stroke="hsl(var(--chart-2, 160 60% 45%))"
+                fill="hsl(var(--chart-2, 160 60% 45%) / 0.12)"
+                strokeWidth={1.5}
               />
             </AreaChart>
           </ResponsiveContainer>

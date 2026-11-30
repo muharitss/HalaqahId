@@ -21,6 +21,9 @@ export default function ProfilMuhafizPage() {
   const navigate = useNavigate();
   const {
     user,
+    profileDetail,
+    isUpdatingFoto,
+    handleUpdateFoto,
     isEditingProfil,
     isSubmittingProfil,
     setIsEditingProfil,
@@ -78,11 +81,17 @@ export default function ProfilMuhafizPage() {
       </div>
 
       {/* 1. Avatar Card */}
-      <AvatarCard user={user} />
+      <AvatarCard
+        user={user}
+        profileDetail={profileDetail}
+        isUpdatingFoto={isUpdatingFoto}
+        onUpdateFoto={handleUpdateFoto}
+      />
 
       {/* 2. Edit Info Pribadi */}
       <EditProfilForm
         user={user}
+        profileDetail={profileDetail}
         isEditing={isEditingProfil}
         isSubmitting={isSubmittingProfil}
         onEdit={() => setIsEditingProfil(true)}

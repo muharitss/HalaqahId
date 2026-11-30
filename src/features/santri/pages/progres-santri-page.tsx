@@ -4,6 +4,7 @@ import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { SnapshotChartSection } from "@/features/akademik/components/SnapshotChartSection";
+import { SurahProgressSection } from "@/features/santri/components/SurahProgressSection";
 import { kurikulumService } from "@/features/akademik/api/kurikulumService";
 import { isKepalaRole } from "@/types/domain/enums";
 import { Button } from "@/components/ui/button";
@@ -233,6 +234,7 @@ function SantriProgresCollapsibleDetail({ santri, isOpen, filters }: SantriProgr
         </div>
       )}
       <SnapshotChartSection santriId={santri.id_santri} enabled={isOpen} />
+      <SurahProgressSection santriId={santri.id_santri} enabled={isOpen} />
     </div>
   );
 }

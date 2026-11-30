@@ -47,7 +47,7 @@ export function SantriAkademikTab({ santriId, currentLevelId }: SantriAkademikTa
   const naikMutation = useMutation({
     mutationFn: () =>
       kurikulumService.naikLevelSantri(santriId, {
-        id_level_baru: Number(selectedLevelId),
+        id_level: Number(selectedLevelId),
         id_tahun_ajaran: activeTahun?.id_tahun_ajaran,
         alasan: alasan.trim() || undefined,
       }),

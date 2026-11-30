@@ -1,16 +1,28 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/features/auth/components/auth-provider";
 import { profilService } from "../api";
-import type { ProfilFormValues, GantiPasswordFormValues } from "../types";
+import type { ProfilFormValues, GantiPasswordFormValues, UserProfileDetail } from "../types";
 
 export function useProfilMuhafiz() {
   const { user, refreshUser } = useAuth();
+  const [profileDetail, setProfileDetail] = useState<UserProfileDetail | null>(null);
+  const [isUpdatingFoto, setIsUpdatingFoto] = useState(false);
+
+  const fetchProfileDetail = useCallback(async () => {
+    try {
+      const res = await profilService.getProfil();
+      if (res?.profile) setProfileDetail(res.profile);
+    } catch {
+      // Optional non-blocking fetch; base user remains in auth context
+    }
+  }, []);
 
   // Memuat data profil terbaru dari backend saat halaman dibuka
   useEffect(() => {
-    refreshUser();
-  }, [refreshUser]);
+    void refreshUser();
+    void fetchProfileDetail();
+  }, [refreshUser, fetchProfileDetail]);
 
   // ── Edit Profil State ────────────────────────────────────────────────────
   const [isEditingProfil, setIsEditingProfil] = useState(false);
@@ -29,16 +41,33 @@ export function useProfilMuhafiz() {
     try {
       await profilService.updateProfil(user.id_user, {
         name: values.name,
-        nomor_telepon: values.nomor_telepon || undefined,
+        nomor_telepon: values.nomor_telepon || "",
+        bio: values.bio,
+        spesialisasi: values.spesialisasi,
+        no_ijazah: values.no_ijazah,
       });
       toast.success("Profil berhasil diperbarui!");
-      await refreshUser(); // sinkronisasi ke auth context & navbar
+      await Promise.all([refreshUser(), fetchProfileDetail()]);
       setIsEditingProfil(false);
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : "Terjadi kesalahan";
       toast.error(msg);
     } finally {
       setIsSubmittingProfil(false);
+    }
+  };
+
+  const handleUpdateFoto = async (fotoUrl: string | null) => {
+    setIsUpdatingFoto(true);
+    try {
+      await profilService.updateFoto(fotoUrl);
+      toast.success("Foto profil berhasil diperbarui!");
+      await fetchProfileDetail();
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : "Gagal memperbarui foto profil";
+      toast.error(msg);
+    } finally {
+      setIsUpdatingFoto(false);
     }
   };
 
@@ -78,6 +107,9 @@ export function useProfilMuhafiz() {
 
   return {
     user,
+    profileDetail,
+    isUpdatingFoto,
+    handleUpdateFoto,
 
     // Profil
     isEditingProfil,

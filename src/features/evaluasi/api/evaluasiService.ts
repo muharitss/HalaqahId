@@ -9,14 +9,13 @@ export interface MurajaahSrsResult {
 }
 
 export interface MutasyabihatItem {
-  id_mutasyabihat?: number;
-  surat_a?: string;
-  ayat_a?: number;
-  surat_b?: string;
-  ayat_b?: number;
-  teks_arab?: string;
-  catatan?: string;
-  similarity_score?: number;
+  surah: string;
+  surahId: number;
+  ayat: number;
+  text: string;
+  similarity: number;
+  catatanPerbedaan?: string;
+  source?: "CURATED_OR_EXACT_MATCH" | string;
 }
 
 export interface AudioPresignResult {

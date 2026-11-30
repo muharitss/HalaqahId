@@ -59,7 +59,7 @@ export function SantriModal({
   const [namaSantri, setNamaSantri] = useState("");
   const [nomorTelepon, setNomorTelepon] = useState("");
   const [nis, setNis] = useState("");
-  const [activeTab, setActiveTab] = useState<"profil" | "wali">("profil");
+  const [activeTab, setActiveTab] = useState<"profil" | "wali" | "akademik">("profil");
 
   const { data: targetList = [] as TargetSekolah[], isLoading: isLoadingTargets } = useTargetList();
 
@@ -275,8 +275,12 @@ export function SantriModal({
         </DialogHeader>
 
         {isEditing && selectedSantri?.id_santri ? (
-          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "profil" | "wali")} className="w-full">
-            <TabsList className="grid w-full grid-cols-2 mb-2">
+          <Tabs
+            value={activeTab}
+            onValueChange={(v) => setActiveTab(v as "profil" | "wali" | "akademik")}
+            className="w-full"
+          >
+            <TabsList className="grid w-full grid-cols-3 mb-2">
               <TabsTrigger value="profil" className="gap-1.5 text-xs">
                 <User className="h-3.5 w-3.5" /> Profil & NIS
               </TabsTrigger>

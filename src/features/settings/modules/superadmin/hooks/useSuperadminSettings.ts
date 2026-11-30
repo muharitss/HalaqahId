@@ -58,7 +58,7 @@ export function useSuperadminSettings() {
 
   const fetchRedirects = async () => {
     try {
-      const res = await axiosClient.get("/seo/redirects");
+      const res = await axiosClient.get("/seo");
       if (res.data && res.data.success) {
         setRedirects(res.data.data);
       }
@@ -116,14 +116,14 @@ export function useSuperadminSettings() {
 
     try {
       if (editingRedirectId) {
-        await axiosClient.put(`/seo/redirects/${editingRedirectId}`, {
+        await axiosClient.put(`/seo/${editingRedirectId}`, {
           from_path: fromPath,
           to_path: toPath,
           status_code: parseInt(statusCode),
         });
         toast.success("Redireksi berhasil diperbarui!");
       } else {
-        await axiosClient.post("/seo/redirects", {
+        await axiosClient.post("/seo", {
           from_path: fromPath,
           to_path: toPath,
           status_code: parseInt(statusCode),
@@ -143,7 +143,7 @@ export function useSuperadminSettings() {
   const handleDeleteRedirect = async (id: number) => {
     if (!confirm("Hapus aturan redireksi ini?")) return;
     try {
-      await axiosClient.delete(`/seo/redirects/${id}`);
+      await axiosClient.delete(`/seo/${id}`);
       toast.success("Redireksi berhasil dihapus");
       fetchRedirects();
     } catch (e) {

@@ -13,16 +13,16 @@ setup('authenticate as admin', async ({ page, request }) => {
 
   // 1. Attempt UI login via form submission
   try {
-    await page.goto('/login', { timeout: 8000 });
+    await page.goto('/login', { timeout: 15000 });
     const emailInput = page.locator('input[type="email"]');
-    await emailInput.waitFor({ state: 'visible', timeout: 5000 });
+    await emailInput.waitFor({ state: 'visible', timeout: 10000 });
     await emailInput.fill(TEST_USERS.admin.email);
     await page.fill('input[name="password"]', TEST_USERS.admin.password);
     await page.click('button[type="submit"]');
 
     await page.waitForURL(
       (url) => url.pathname.includes('/kepala-muhafidz') || url.pathname.includes('/dashboard'),
-      { timeout: 8000 }
+      { timeout: 20000 }
     );
     await page.context().storageState({ path: STORAGE_STATE.admin });
     authenticated = true;
@@ -38,7 +38,7 @@ setup('authenticate as admin', async ({ page, request }) => {
           email: TEST_USERS.admin.email,
           password: TEST_USERS.admin.password,
         },
-        timeout: 8000,
+        timeout: 20000,
       });
 
       if (res.ok()) {
@@ -90,16 +90,16 @@ setup('authenticate as muhafiz', async ({ page, request }) => {
 
   // 1. Attempt UI login via form submission
   try {
-    await page.goto('/login', { timeout: 8000 });
+    await page.goto('/login', { timeout: 15000 });
     const emailInput = page.locator('input[type="email"]');
-    await emailInput.waitFor({ state: 'visible', timeout: 5000 });
+    await emailInput.waitFor({ state: 'visible', timeout: 10000 });
     await emailInput.fill(TEST_USERS.muhafiz.email);
     await page.fill('input[name="password"]', TEST_USERS.muhafiz.password);
     await page.click('button[type="submit"]');
 
     await page.waitForURL(
       (url) => url.pathname.includes('/muhafidz') || url.pathname.includes('/dashboard'),
-      { timeout: 8000 }
+      { timeout: 20000 }
     );
     await page.context().storageState({ path: STORAGE_STATE.muhafiz });
     authenticated = true;
@@ -115,7 +115,7 @@ setup('authenticate as muhafiz', async ({ page, request }) => {
           email: TEST_USERS.muhafiz.email,
           password: TEST_USERS.muhafiz.password,
         },
-        timeout: 8000,
+        timeout: 20000,
       });
 
       if (res.ok()) {

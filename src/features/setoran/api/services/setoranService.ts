@@ -186,4 +186,25 @@ export const setoranService = {
       throw new Error(getErrorMessage(error, "Gagal mengembalikan setoran"));
     }
   },
+
+  // GET /setoran/:id/nilai
+  getNilaiRubrik: async (id: number) => {
+    const response = await axiosClient.get<
+      ApiResponse<
+        Array<{
+          id_nilai: number;
+          nilai: number;
+          catatan?: string | null;
+          kriteria?: {
+            id_kriteria: number;
+            nama: string;
+            bobot: number;
+            skala_min: number;
+            skala_max: number;
+          };
+        }>
+      >
+    >(`/setoran/${id}/nilai`);
+    return response.data;
+  },
 };

@@ -444,7 +444,7 @@ export const PortalWaliPage: React.FC = () => {
                     {daftarProgress.map((p: any) => (
                       <div key={p.id_progress} className="rounded-lg border p-3 flex items-center justify-between gap-2">
                         <div>
-                          <p className="font-semibold text-sm">{p.surah?.nama_latin || `Surah ${p.id_surah}`}</p>
+                          <p className="font-semibold text-sm">{p.surat?.nama_latin || p.surah?.nama_latin || `Surah ${p.id_surah}`}</p>
                           <p className="text-xs text-muted-foreground">
                             Ayat terakhir: {p.ayat_terakhir ?? 0} • Setoran: {formatDate(p.last_setoran)}
                           </p>
@@ -595,21 +595,30 @@ export const PortalWaliPage: React.FC = () => {
                   <p className="text-sm text-muted-foreground italic">Belum ada rapor yang dipublikasikan.</p>
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {raporList.map((r: any) => (
-                      <div key={r.id_rapor} className="rounded-lg border p-4 flex items-center justify-between gap-3">
-                        <div>
-                          <h4 className="font-semibold text-sm">
-                            {r.tahun_ajaran?.nama || "Tahun Ajaran"} — {r.semester?.nama || r.jenis_periode}
-                          </h4>
-                          <p className="text-xs text-muted-foreground">
-                            {formatDate(r.periode_awal)} s/d {formatDate(r.periode_akhir)} • Rata-rata: {r.rata_rata_nilai ?? "-"}
-                          </p>
+                    {raporList.map((r: any) => {
+                      const snapshot = r.data_snapshot || {};
+                      const avgScore =
+                        snapshot.rata_rata_nilai?.nilai_keseluruhan ??
+                        snapshot.rata_rata_nilai?.nilai_setoran ??
+                        snapshot.rata_rata_nilai?.rata_taqwim ??
+                        r.rata_rata_nilai;
+                      return (
+                        <div key={r.id_rapor} className="rounded-lg border p-4 flex items-center justify-between gap-3">
+                          <div>
+                            <h4 className="font-semibold text-sm">
+                              {r.judul || `${r.tahun_ajaran?.nama || "Tahun Ajaran"} — ${r.semester?.nama || "Rapor"}`}
+                            </h4>
+                            <p className="text-xs text-muted-foreground">
+                              {formatDate(r.periode_awal)} s/d {formatDate(r.periode_akhir)} • Rata-rata: {avgScore ?? "-"}
+                              {snapshot.rata_rata_nilai?.predikat ? ` (${snapshot.rata_rata_nilai.predikat})` : ""}
+                            </p>
+                          </div>
+                          <Button size="sm" variant="outline" onClick={() => handleViewDetailRapor(r.id_rapor)}>
+                            Lihat Rapor
+                          </Button>
                         </div>
-                        <Button size="sm" variant="outline" onClick={() => handleViewDetailRapor(r.id_rapor)}>
-                          Lihat Rapor
-                        </Button>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>
@@ -629,11 +638,13 @@ export const PortalWaliPage: React.FC = () => {
                       <div key={ij.id_ijazah} className="rounded-lg border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-sm">{ij.judul_ijazah || "Syahadah / Ijazah Tahfidz"}</span>
+                            <span className="font-bold text-sm">
+                              {ij.predikat ? `Syahadah / Ijazah Tahfidz (${ij.predikat})` : "Syahadah / Ijazah Tahfidz"}
+                            </span>
                             <Badge variant="outline" className="font-mono text-xs">{ij.nomor_ijazah}</Badge>
                           </div>
                           <p className="text-xs text-muted-foreground">
-                            Diterbitkan: {formatDate(ij.tanggal_diterbitkan)} • Penandatangan: {ij.penandatangan?.name || "-"} • Juz: {ij.jumlah_juz ?? "-"}
+                            Diterbitkan: {formatDate(ij.tanggal_diterbitkan)} • Penandatangan: {ij.penandatangan?.name || "-"} • Juz: {ij.total_juz ?? ij.jumlah_juz ?? "-"}
                           </p>
                         </div>
                         <Button size="sm" variant="secondary" asChild>
@@ -683,26 +694,42 @@ export const PortalWaliPage: React.FC = () => {
       <Dialog open={!!selectedRapor} onOpenChange={(open) => !open && setSelectedRapor(null)}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Detail Rapor Hafalan</DialogTitle>
+            <DialogTitle>{selectedRapor?.judul || "Detail Rapor Hafalan"}</DialogTitle>
           </DialogHeader>
-          {selectedRapor && (
-            <div className="space-y-3 text-sm">
-              <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-3 text-xs">
-                <div><span className="text-muted-foreground">Santri:</span> <strong>{selectedRapor.santri?.nama_santri}</strong></div>
-                <div><span className="text-muted-foreground">NIS:</span> <strong className="font-mono">{selectedRapor.santri?.nomor_induk_santri}</strong></div>
-                <div><span className="text-muted-foreground">Total Setoran:</span> <strong>{selectedRapor.total_setoran ?? 0}</strong></div>
-                <div><span className="text-muted-foreground">Total Halaman:</span> <strong>{selectedRapor.total_halaman ?? 0}</strong></div>
-                <div><span className="text-muted-foreground">Kehadiran:</span> <strong>{selectedRapor.persentase_kehadiran ?? 0}%</strong></div>
-                <div><span className="text-muted-foreground">Nilai Rata-rata:</span> <strong>{selectedRapor.rata_rata_nilai ?? "-"}</strong></div>
-              </div>
-              {selectedRapor.catatan_muhafiz && (
-                <div>
-                  <p className="text-xs font-semibold text-muted-foreground mb-1">Catatan Muhafiz / Kepala:</p>
-                  <p className="rounded-md border p-3 text-xs leading-relaxed whitespace-pre-line">{selectedRapor.catatan_muhafiz}</p>
+          {selectedRapor && (() => {
+            const snap = selectedRapor.data_snapshot || {};
+            const totalSetoran = snap.total_setoran_periode?.jumlah_setoran ?? selectedRapor.total_setoran ?? 0;
+            const totalHalaman = snap.total_setoran_periode?.total_halaman ?? selectedRapor.total_halaman ?? 0;
+            const kehadiranPct = snap.kehadiran?.persentase_kehadiran ?? selectedRapor.persentase_kehadiran ?? 0;
+            const nilaiRata =
+              snap.rata_rata_nilai?.nilai_keseluruhan ??
+              snap.rata_rata_nilai?.nilai_setoran ??
+              snap.rata_rata_nilai?.rata_taqwim ??
+              selectedRapor.rata_rata_nilai ??
+              "-";
+            const predikat = snap.rata_rata_nilai?.predikat;
+            return (
+              <div className="space-y-3 text-sm">
+                <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted/40 p-3 text-xs">
+                  <div><span className="text-muted-foreground">Santri:</span> <strong>{selectedRapor.santri?.nama_santri}</strong></div>
+                  <div><span className="text-muted-foreground">NIS:</span> <strong className="font-mono">{selectedRapor.santri?.nomor_induk_santri}</strong></div>
+                  <div><span className="text-muted-foreground">Total Setoran:</span> <strong>{totalSetoran}</strong></div>
+                  <div><span className="text-muted-foreground">Total Halaman:</span> <strong>{totalHalaman}</strong></div>
+                  <div><span className="text-muted-foreground">Kehadiran:</span> <strong>{kehadiranPct}%</strong></div>
+                  <div>
+                    <span className="text-muted-foreground">Nilai Rata-rata:</span>{" "}
+                    <strong>{nilaiRata}{predikat ? ` (${predikat})` : ""}</strong>
+                  </div>
                 </div>
-              )}
-            </div>
-          )}
+                {selectedRapor.catatan_muhafiz && (
+                  <div>
+                    <p className="text-xs font-semibold text-muted-foreground mb-1">Catatan Muhafiz / Kepala:</p>
+                    <p className="rounded-md border p-3 text-xs leading-relaxed whitespace-pre-line">{selectedRapor.catatan_muhafiz}</p>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>

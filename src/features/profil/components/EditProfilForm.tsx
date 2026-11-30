@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { Pencil, X, Check, User, Phone, Mail } from "lucide-react";
+import { Pencil, X, Check, User, Phone, Mail, Award, Sparkles, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type { AuthUser } from "@/types/domain/auth";
-import type { ProfilFormValues } from "../types";
+import type { ProfilFormValues, UserProfileDetail } from "../types";
 
 interface EditProfilFormProps {
   user: AuthUser;
+  profileDetail?: UserProfileDetail | null;
   isEditing: boolean;
   isSubmitting: boolean;
   onEdit: () => void;
@@ -17,25 +19,38 @@ interface EditProfilFormProps {
 
 export function EditProfilForm({
   user,
+  profileDetail,
   isEditing,
   isSubmitting,
   onEdit,
   onCancel,
   onSave,
 }: EditProfilFormProps) {
-  const [name, setName] = useState(user.name);
-  const [nomorTelepon, setNomorTelepon] = useState(user.nomor_telepon ?? "");
+  const [name, setName] = useState(profileDetail?.nama_lengkap || user.name);
+  const [nomorTelepon, setNomorTelepon] = useState(profileDetail?.no_telepon ?? user.nomor_telepon ?? "");
+  const [spesialisasi, setSpesialisasi] = useState(profileDetail?.spesialisasi ?? "");
+  const [noIjazah, setNoIjazah] = useState(profileDetail?.no_ijazah ?? "");
+  const [bio, setBio] = useState(profileDetail?.bio ?? "");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || name.trim().length < 2) return;
-    onSave({ name: name.trim(), nomor_telepon: nomorTelepon.trim() });
+    onSave({
+      name: name.trim(),
+      nomor_telepon: nomorTelepon.trim(),
+      spesialisasi: spesialisasi.trim() || undefined,
+      no_ijazah: noIjazah.trim() || undefined,
+      bio: bio.trim() || undefined,
+    });
   };
 
   // Reset form ketika mulai edit
   const handleEdit = () => {
-    setName(user.name);
-    setNomorTelepon(user.nomor_telepon ?? "");
+    setName(profileDetail?.nama_lengkap || user.name);
+    setNomorTelepon(profileDetail?.no_telepon ?? user.nomor_telepon ?? "");
+    setSpesialisasi(profileDetail?.spesialisasi ?? "");
+    setNoIjazah(profileDetail?.no_ijazah ?? "");
+    setBio(profileDetail?.bio ?? "");
     onEdit();
   };
 
@@ -123,8 +138,78 @@ export function EditProfilForm({
           ) : (
             <div className="flex items-center gap-2 py-2 px-3 rounded-lg bg-muted/30 text-sm">
               <Phone className="h-4 w-4 text-muted-foreground shrink-0" />
-              <span className={user.nomor_telepon ? "font-medium" : "text-muted-foreground italic"}>
-                {user.nomor_telepon ?? "Belum diisi"}
+              <span className={(profileDetail?.no_telepon ?? user.nomor_telepon) ? "font-medium" : "text-muted-foreground italic"}>
+                {(profileDetail?.no_telepon ?? user.nomor_telepon) || "Belum diisi"}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Spesialisasi & No Ijazah */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="profil-spesialisasi" className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+              Spesialisasi / Sanad Qiraah
+            </Label>
+            {isEditing ? (
+              <Input
+                id="profil-spesialisasi"
+                value={spesialisasi}
+                onChange={(e) => setSpesialisasi(e.target.value)}
+                placeholder="Mis. Hafs 'an Ashim / Tahsin"
+                className="h-10"
+              />
+            ) : (
+              <div className="flex items-center gap-2 py-2 px-3 rounded-lg bg-muted/30 text-sm">
+                <Sparkles className="h-4 w-4 text-muted-foreground shrink-0" />
+                <span className={profileDetail?.spesialisasi ? "font-medium" : "text-muted-foreground italic"}>
+                  {profileDetail?.spesialisasi || "Belum diisi"}
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="profil-no-ijazah" className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+              Nomor Syahadah / Ijazah
+            </Label>
+            {isEditing ? (
+              <Input
+                id="profil-no-ijazah"
+                value={noIjazah}
+                onChange={(e) => setNoIjazah(e.target.value)}
+                placeholder="Nomor ijazah pengajar"
+                className="h-10"
+              />
+            ) : (
+              <div className="flex items-center gap-2 py-2 px-3 rounded-lg bg-muted/30 text-sm">
+                <Award className="h-4 w-4 text-muted-foreground shrink-0" />
+                <span className={profileDetail?.no_ijazah ? "font-medium font-mono text-xs" : "text-muted-foreground italic"}>
+                  {profileDetail?.no_ijazah || "Belum diisi"}
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Bio Singkat */}
+        <div className="space-y-1.5">
+          <Label htmlFor="profil-bio" className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+            Biodata Singkat
+          </Label>
+          {isEditing ? (
+            <Textarea
+              id="profil-bio"
+              value={bio}
+              onChange={(e) => setBio(e.target.value)}
+              placeholder="Pengalaman mengajar atau catatan profil singkat..."
+              rows={3}
+            />
+          ) : (
+            <div className="flex items-start gap-2 py-2 px-3 rounded-lg bg-muted/30 text-sm">
+              <FileText className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+              <span className={profileDetail?.bio ? "font-medium whitespace-pre-line" : "text-muted-foreground italic"}>
+                {profileDetail?.bio || "Belum diisi"}
               </span>
             </div>
           )}

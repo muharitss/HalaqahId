@@ -112,13 +112,18 @@ export function useHalaqahManagement() {
   });
 
   const moveSantriMutation = useMutation({
-    mutationFn: async ({ santriId, targetHalaqahId }: { santriId: number, targetHalaqahId: number }) => {
-      if (!selectedSantri) throw new Error("No selected santri");
-      await halaqahManagementService.updateSantri(santriId, {
-        nama_santri: selectedSantri.nama_santri,
-        nomor_telepon: selectedSantri.nomor_telepon || "",
-        id_target: selectedSantri.id_target,
-        id_halaqah: targetHalaqahId,
+    mutationFn: async ({
+      santriId,
+      targetHalaqahId,
+      alasan,
+    }: {
+      santriId: number;
+      targetHalaqahId: number;
+      alasan?: string;
+    }) => {
+      await halaqahManagementService.pindahHalaqahSantri(santriId, {
+        id_halaqah_baru: targetHalaqahId,
+        alasan: alasan?.trim() || undefined,
       });
     },
     onSuccess: () => {
@@ -126,9 +131,9 @@ export function useHalaqahManagement() {
       setIsMoveSantriOpen(false);
       queryClient.invalidateQueries({ queryKey: ["halaqah-management"] });
     },
-    onError: (error) => {
+    onError: (error: any) => {
       console.error("Error moving santri:", error);
-      toast.error("Gagal memindahkan santri");
+      toast.error(error?.response?.data?.message || "Gagal memindahkan santri");
     }
   });
 
@@ -151,8 +156,8 @@ export function useHalaqahManagement() {
   }, [selectedSantri, deleteSantriMutation]);
 
   const handleMoveSantriConfirm = useCallback(
-    async (santriId: number, targetHalaqahId: number) => {
-      await moveSantriMutation.mutateAsync({ santriId, targetHalaqahId });
+    async (santriId: number, targetHalaqahId: number, alasan?: string) => {
+      await moveSantriMutation.mutateAsync({ santriId, targetHalaqahId, alasan });
     },
     [moveSantriMutation]
   );

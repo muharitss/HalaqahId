@@ -20,6 +20,8 @@ import {
   Edit,
   Trash2,
   MoreVertical,
+  Award,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,8 +34,15 @@ import type { GroupedData, GroupedSantriItem, SetoranItem, SetoranRecord } from 
 import { cn } from "@/lib/utils";
 import { EditSetoranModal } from "../../form/components/EditSetoranModal";
 import { useSetoran } from "../../../hooks/useSetoran";
+import { setoranService } from "../../../api/services/setoranService";
 import { useQuery } from "@tanstack/react-query";
 import { sekolahService } from "@/features/sekolah";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -87,6 +96,13 @@ export function LaporanTablePro({
   const { updateSetoran, deleteSetoran } = useSetoran();
   const [editingSetoran, setEditingSetoran] = useState<SetoranRecord | null>(null);
   const [deletingSetoranId, setDeletingSetoranId] = useState<number | null>(null);
+  const [nilaiRow, setNilaiRow] = useState<SetoranRow | null>(null);
+
+  const { data: nilaiRubrikRes, isLoading: loadingNilaiRubrik } = useQuery({
+    queryKey: ["setoran-nilai-rubrik", nilaiRow?.id_setoran],
+    queryFn: () => setoranService.getNilaiRubrik(nilaiRow!.id_setoran),
+    enabled: Boolean(nilaiRow?.id_setoran),
+  });
 
   const { data: profileData } = useQuery({
     queryKey: ["schoolProfile"],
@@ -402,7 +418,14 @@ export function LaporanTablePro({
                                       <span className="sr-only">Menu aksi</span>
                                     </Button>
                                   </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end" className="w-32">
+                                  <DropdownMenuContent align="end" className="w-40">
+                                    <DropdownMenuItem
+                                      className="cursor-pointer gap-2"
+                                      onClick={() => setNilaiRow(row)}
+                                    >
+                                      <Award className="h-4 w-4 text-primary" />
+                                      <span>Nilai Rubrik</span>
+                                    </DropdownMenuItem>
                                     <DropdownMenuItem
                                       className="cursor-pointer gap-2"
                                       onClick={() => {
@@ -481,6 +504,66 @@ export function LaporanTablePro({
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
+
+          <Dialog open={Boolean(nilaiRow)} onOpenChange={(open) => !open && setNilaiRow(null)}>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-base">
+                  <Award className="h-4 w-4 text-primary" />
+                  Detail Nilai Rubrik Setoran
+                </DialogTitle>
+              </DialogHeader>
+              {nilaiRow && (
+                <div className="space-y-3 text-xs">
+                  <div className="rounded-md bg-muted/40 p-2.5">
+                    <div className="font-semibold">{nilaiRow.nama_santri}</div>
+                    <div className="text-muted-foreground">
+                      {nilaiRow.surat} (Ayat {nilaiRow.ayat}) • {nilaiRow.kategori}
+                    </div>
+                  </div>
+                  {loadingNilaiRubrik ? (
+                    <div className="py-6 flex items-center justify-center gap-2 text-muted-foreground">
+                      <Loader2 className="h-4 w-4 animate-spin" /> Memuat nilai rubrik...
+                    </div>
+                  ) : (() => {
+                    const list = Array.isArray(nilaiRubrikRes?.data) ? nilaiRubrikRes.data : [];
+                    if (list.length === 0) {
+                      return (
+                        <div className="py-6 text-center text-muted-foreground border rounded-md border-dashed">
+                          Setoran ini belum memiliki penilaian kriteria rubrik terstruktur.
+                        </div>
+                      );
+                    }
+                    const totalBobot = list.reduce((s, it) => s + (it.kriteria?.bobot ?? 0), 0);
+                    const weighted = list.reduce((s, it) => s + (it.kriteria?.bobot ?? 0) * it.nilai, 0);
+                    const nilaiAkhir = totalBobot > 0 ? Math.round((weighted / totalBobot) * 100) / 100 : null;
+                    return (
+                      <div className="space-y-2">
+                        {list.map((it) => (
+                          <div key={it.id_nilai} className="flex items-center justify-between rounded border p-2">
+                            <div>
+                              <div className="font-medium">{it.kriteria?.nama || `Kriteria #${it.id_nilai}`}</div>
+                              <div className="text-[10px] text-muted-foreground">
+                                Bobot {it.kriteria?.bobot ?? 0}% • Skala {it.kriteria?.skala_min ?? 0}-{it.kriteria?.skala_max ?? 100}
+                                {it.catatan ? ` • ${it.catatan}` : ""}
+                              </div>
+                            </div>
+                            <Badge variant="secondary" className="font-bold">{it.nilai}</Badge>
+                          </div>
+                        ))}
+                        {nilaiAkhir !== null && (
+                          <div className="flex items-center justify-between rounded-md bg-primary/10 px-3 py-2 font-semibold">
+                            <span>Nilai Akhir Terbobot</span>
+                            <span className="text-primary text-sm">{nilaiAkhir}</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+            </DialogContent>
+          </Dialog>
         </div>
         {(sortedRows.length > 10 || showAll) && (
           <div className="p-4 border-t flex flex-col sm:flex-row items-center justify-between gap-4 bg-muted/10 shadow-sm">

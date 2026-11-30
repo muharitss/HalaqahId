@@ -30,6 +30,16 @@ export interface Halaqah {
     id_sesi: number;
     nama_sesi: string;
   }>;
+  muhafiz_list?: Array<{
+    id: number;
+    id_user: number;
+    name: string;
+    email: string;
+    peran: "UTAMA" | "PENDAMPING" | "PENGGANTI" | string;
+    is_active: boolean;
+    tanggal_mulai: string;
+    tanggal_selesai: string | null;
+  }>;
 }
 
 export interface CreateHalaqahRequest {

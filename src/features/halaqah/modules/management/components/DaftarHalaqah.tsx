@@ -89,6 +89,11 @@ function HalaqahItem({
                 <span className="flex items-center gap-1">
                   <FontAwesomeIcon icon={faUserTie} className="text-[10px]" />
                   {h.muhafiz?.name || "Tanpa Muhafiz"}
+                  {h.muhafiz_list && h.muhafiz_list.length > 1 && (
+                    <Badge variant="outline" className="text-[10px] ml-1 px-1.5 py-0">
+                      +{h.muhafiz_list.length - 1} tim
+                    </Badge>
+                  )}
                 </span>
                 <span className="flex items-center gap-1">
                   <FontAwesomeIcon icon={faUsers} className="text-[10px]" />

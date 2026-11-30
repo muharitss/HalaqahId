@@ -218,24 +218,31 @@ export default function MurajaahPage() {
               ) : (
                 <div className="space-y-3">
                   {mutasyabihatResults.map((item, idx) => (
-                    <div key={item.id_mutasyabihat ?? idx} className="rounded-lg border p-4 space-y-1.5">
+                    <div key={`${item.surahId}-${item.ayat}-${idx}`} className="rounded-lg border p-4 space-y-1.5">
                       <div className="flex items-center justify-between gap-2 flex-wrap">
                         <span className="font-semibold text-sm">
-                          {item.surat_a} ({item.ayat_a}) ↔ {item.surat_b} ({item.ayat_b})
+                          QS. {item.surah} ({item.surahId}) : Ayat {item.ayat}
                         </span>
-                        {item.similarity_score != null && (
-                          <Badge variant="outline" className="text-xs">
-                            Kemiripan {Math.round(item.similarity_score * 100)}%
-                          </Badge>
-                        )}
+                        <div className="flex items-center gap-1.5">
+                          {item.source === "CURATED_OR_EXACT_MATCH" && (
+                            <Badge variant="secondary" className="text-[10px]">
+                              Kurasi Standar
+                            </Badge>
+                          )}
+                          {item.similarity != null && (
+                            <Badge variant="outline" className="text-xs">
+                              Kemiripan {Math.round(item.similarity * 100)}%
+                            </Badge>
+                          )}
+                        </div>
                       </div>
-                      {item.teks_arab && (
+                      {item.text && (
                         <p className="text-lg font-arabic text-right leading-loose" dir="rtl">
-                          {item.teks_arab}
+                          {item.text}
                         </p>
                       )}
-                      {item.catatan && (
-                        <p className="text-xs text-muted-foreground">{item.catatan}</p>
+                      {item.catatanPerbedaan && (
+                        <p className="text-xs text-muted-foreground">{item.catatanPerbedaan}</p>
                       )}
                     </div>
                   ))}

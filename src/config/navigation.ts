@@ -32,6 +32,7 @@ import {
   Code2,
   Shield,
   ShieldAlert,
+  Globe,
   type LucideIcon,
 } from "lucide-react";
 
@@ -59,6 +60,7 @@ export function getNavigationGroups(role?: Role | string): NavGroup[] {
         defaultOpen: true,
         items: [
           { label: "Dashboard", path: "/superadmin", icon: LayoutDashboard },
+          { label: "Kelola Tenant", path: "/superadmin/tenants", icon: Globe },
           { label: "Kelola Sekolah", termCode: "SEKOLAH", termPrefix: "Kelola ", path: "/superadmin/sekolah", icon: Building2 },
           { label: "Kelola Pengguna", path: "/superadmin/users", icon: Users },
           { label: "Kelola Blog", path: "/superadmin/blog", icon: FileText },

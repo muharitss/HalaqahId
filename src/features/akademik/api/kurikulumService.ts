@@ -94,12 +94,15 @@ export interface RubrikTemplate {
 }
 
 export interface SnapshotChartPoint {
+  id_snapshot?: number;
+  id_santri?: number;
   tanggal: string;
-  total_halaman: number;
-  total_ayat: number;
-  persentase_hafalan?: number;
-  target_persentase?: number;
   juz_terakhir?: number | null;
+  halaman_terakhir?: number | null;
+  rata_rata_harian?: number;
+  rata_rata_mingguan?: number;
+  total_hadir?: number;
+  total_absen?: number;
 }
 
 export interface RiwayatAkademikItem {
@@ -181,7 +184,7 @@ export const kurikulumService = {
 
   naikLevelSantri: async (
     santriId: number,
-    payload: { id_level_baru: number; id_tahun_ajaran?: number; alasan?: string; tanggal_mulai?: string }
+    payload: { id_level: number; id_tahun_ajaran?: number; alasan?: string; tanggal_mulai?: string }
   ): Promise<unknown> => {
     const res = await axiosClient.post<ApiResponse<unknown>>(`/santri/${santriId}/naik-level`, payload);
     return res.data.data;
@@ -342,11 +345,15 @@ export const kurikulumService = {
 
   // ── Snapshot Progres Harian ──────────────────────────────────────────────
   getSantriSnapshotChart: async (santriId: number, days = 30): Promise<SnapshotChartPoint[]> => {
-    const res = await axiosClient.get<ApiResponse<SnapshotChartPoint[]>>(
-      `/santri/${santriId}/snapshots/chart`,
-      { params: { days } }
-    );
-    return res.data.data || [];
+    const res = await axiosClient.get<
+      ApiResponse<SnapshotChartPoint[] | { santri?: unknown; data?: SnapshotChartPoint[] }>
+    >(`/santri/${santriId}/snapshots/chart`, { params: { days } });
+    const raw = res.data?.data;
+    if (Array.isArray(raw)) return raw;
+    if (raw && Array.isArray((raw as { data?: SnapshotChartPoint[] }).data)) {
+      return (raw as { data: SnapshotChartPoint[] }).data;
+    }
+    return [];
   },
 
   generateDailySnapshot: async (payload?: { tanggal?: string }): Promise<{ generated_count: number }> => {

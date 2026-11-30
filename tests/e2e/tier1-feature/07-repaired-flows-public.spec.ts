@@ -80,5 +80,19 @@ test.describe('Tier 1: Repaired Public, Onboarding, Logout, Portal & Verify Flow
 
     await page.reload();
     await expect(page.getByRole('tab', { name: /Progres/i })).toBeVisible({ timeout: 15000 });
+
+    // Verify Tab Rapor & Dialog reads judul + data_snapshot fields
+    await page.getByRole('tab', { name: /Rapor/i }).click();
+    const lihatRaporBtn = page.getByRole('button', { name: /Lihat Rapor/i }).first();
+    if (await lihatRaporBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
+      await lihatRaporBtn.click();
+      await expect(page.getByText(/Total Setoran:/i)).toBeVisible({ timeout: 5000 });
+      await page.keyboard.press('Escape');
+    }
+
+    // Verify Tab Ijazah reads predikat + total_juz fields
+    await page.getByRole('tab', { name: /Ijazah/i }).click();
+    await expect(page.getByText(/IJZ\/2026\/AH\/0001/i).first()).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/Juz:\s*\d+/i).first()).toBeVisible({ timeout: 5000 });
   });
 });
