@@ -1,73 +1,30 @@
-# React + TypeScript + Vite
+# HalaqahID Frontend (`HalaqahId`)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Frontend web aplikasi manajemen tahfidz multi-tenant berbasis **React 19**, **TypeScript**, **Vite**, **TanStack Query v5**, **Zustand**, **Tailwind CSS**, dan **shadcn/ui (Radix UI)**.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Arsitektur Utama
 
-## React Compiler
+- **Feature-Based Structure (`src/features/`)**: Modul domain terpisah untuk `auth`, `dashboard`, `halaqah`, `santri`, `setoran`, `absensi`, `akademik`, `evaluasi`, `ekosistem`, `portal` (Portal Wali & Public Display), `tenant`, `blog`, dan `settings`.
+- **Multi-Tenant & Keamanan Token (`src/lib/axiosClient.ts`, `src/store/useAuthStore.ts`)**:
+  - Access token JWT hanya disimpan di memori JavaScript; sesi refresh dikelola via HttpOnly cookie (`/api/halaqah/auth/refresh`) dengan deduplikasi `refreshUserInFlight`.
+  - Resolusi tenant melalui subdomain atau header `X-Tenant-Slug` (`localStorage.tenant_slug`), termasuk sinkronisasi otomatis saat impersonasi lintas tenant oleh Platform Superadmin.
+- **Offline-First Queue (`src/lib/offline/mutationQueue.ts`, `syncEngine.ts`)**:
+  - Antrean IndexedDB untuk mutasi setoran & absensi saat koneksi terganggu.
+  - Mendukung status jujur dari server (`APPLIED`, `DUPLICATE_IDEMPOTENT`, `CONFLICT_NEEDS_REVIEW`, `DISCARDED`, `REJECTED` beserta `error_reason`).
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+---
 
-## Expanding the ESLint configuration
+## Scripts (`pnpm`)
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
-
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+| Script | Kegunaan |
+| :--- | :--- |
+| `pnpm dev` | Menjalankan server pengembangan Vite (`http://localhost:5173`) |
+| `pnpm typecheck` | Validasi TypeScript strict (`tsc -b`) |
+| `pnpm lint` | Pemeriksaan ESLint pada seluruh proyek |
+| `pnpm build` | Typecheck (`tsc -b`) dan build bundle produksi Vite (`dist/`) |
+| `pnpm preview` | Menjalankan preview hasil build produksi |
+| `pnpm test` / `pnpm test:e2e` | Menjalankan seluruh suite pengujian End-to-End Playwright |
+| `pnpm test:e2e:setup` | Menjalankan autentikasi awal multi-role Playwright |
+| `pnpm test:e2e:ui` | Membuka antarmuka interaktif Playwright Test UI |
