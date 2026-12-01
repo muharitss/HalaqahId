@@ -7,15 +7,28 @@ on:
     branches: [ main, master, development ]
 
 jobs:
-  build-and-test:
-    timeout-minutes: 45
+  build-and-verify:
+    timeout-minutes: 20
     runs-on: ubuntu-latest
+    outputs:
+      has_be_token: ${{ steps.check-be-token.outputs.has_be_token }}
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check optional backend E2E token
+        id: check-be-token
+        env:
+          BE_REPO_TOKEN: ${{ secrets.BE_REPO_TOKEN }}
+        run: |
+          if [ -n "$BE_REPO_TOKEN" ]; then
+            echo "has_be_token=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_be_token=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: pnpm/action-setup@v4
         with:
-          version: 9
+          version: 11
 
       - uses: actions/setup-node@v4
         with:
@@ -25,18 +38,92 @@ jobs:
       - name: Install dependencies (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck & Production Build
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Production Build
         run: pnpm run build
 
-      - name: Install Playwright Browsers
-        run: pnpm exec playwright install --with-deps chromium
+  e2e:
+    needs: build-and-verify
+    if: ${{ needs.build-and-verify.outputs.has_be_token == 'true' }}
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+          POSTGRES_DB: halaqah_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres_ci_password@localhost:5432/halaqah_ci
+      DIRECT_URL: postgresql://postgres:postgres_ci_password@localhost:5432/halaqah_ci
+      JWT_SECRET: ci-jwt-secret-minimum-32-chars-length-123456
+      PORTAL_JWT_SECRET: ci-portal-jwt-secret-distinct-32-chars-789012
+      VERIFICATION_SECRET: ci-verification-secret-32-chars-abcdef123456
+
+    steps:
+      - name: Checkout Frontend (HalaqahId)
+        uses: actions/checkout@v4
+        with:
+          path: HalaqahId
+
+      - name: Checkout Backend (haalaqahid-be)
+        uses: actions/checkout@v4
+        with:
+          repository: muharitss/halaqahid-be
+          ref: ${{ github.head_ref || github.ref_name }}
+          token: ${{ secrets.BE_REPO_TOKEN }}
+          path: haalaqahid-be
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "pnpm"
+          cache-dependency-path: |
+            HalaqahId/pnpm-lock.yaml
+            haalaqahid-be/pnpm-lock.yaml
+
+      - name: Install Backend Dependencies & Prepare DB
+        working-directory: haalaqahid-be
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm prisma generate
+          pnpm prisma migrate deploy
+          pnpm db:seed-quran
+          pnpm db:seed
+
+      - name: Install Frontend Dependencies & Playwright Browsers
+        working-directory: HalaqahId
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
 
       - name: Run Playwright E2E Tests
+        working-directory: HalaqahId
         run: pnpm exec playwright test
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
           name: playwright-report
-          path: playwright-report/
+          path: HalaqahId/playwright-report/
           retention-days: 30
