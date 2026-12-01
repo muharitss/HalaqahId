@@ -44,6 +44,9 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      - name: Security Hygiene Checks
+        run: pnpm run test:hygiene
+
       - name: Production Build
         run: pnpm run build
 

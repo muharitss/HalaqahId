@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "typecheck": "tsc -b",
+    "test:hygiene": "node scripts/check-security-hygiene.mjs",
     "preview": "vite preview",
     "prepare": "husky",
     "test": "playwright test",
