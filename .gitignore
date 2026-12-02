@@ -35,3 +35,5 @@ dist-ssr
 .auth/
 tests/e2e/fixtures/storage/*.json
 !tests/e2e/fixtures/storage/.gitkeep
+.vercel
+.env*

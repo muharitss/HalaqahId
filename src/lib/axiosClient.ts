@@ -39,9 +39,12 @@ export function getInMemoryAccessToken(): string | null {
   return null;
 }
 
+const PLATFORM_APEX_SUFFIXES = [".vercel.app", ".netlify.app", ".pages.dev", ".onrender.com"];
+
 /**
  * Extract tenant subdomain from both custom domains (tenant.halaqah.id)
- * and local dev hosts (tenant.localhost).
+ * and local dev hosts (tenant.localhost). Hosting platform URLs like
+ * `<project>.vercel.app` are treated as apex domains rather than tenant slugs.
  */
 export function extractHostSubdomain(hostname: string): string | null {
   try {
@@ -53,6 +56,9 @@ export function extractHostSubdomain(hostname: string): string | null {
       if (subdomain && subdomain !== "www" && subdomain !== "app" && subdomain !== "admin") {
         return subdomain;
       }
+      return null;
+    }
+    if (parts.length === 3 && PLATFORM_APEX_SUFFIXES.some((suffix) => cleanHost.endsWith(suffix))) {
       return null;
     }
     if (parts.length > 2) {
