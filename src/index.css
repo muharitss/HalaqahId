@@ -139,6 +139,8 @@
 
   /* Custom Display Font for Landing Page */
   --font-display: "Plus Jakarta Sans", sans-serif;
+  --font-hero-heading: "Manrope", "Plus Jakarta Sans", sans-serif;
+  --font-hero-body: "Inter", system-ui, -apple-system, sans-serif;
 }
 
 @layer base {
@@ -288,6 +290,60 @@
   background: color-mix(in oklch, var(--card) 80%, transparent);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border);
+}
+
+/* Hero Section Animations */
+@keyframes hero-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hero-float-slow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes hero-float-alt {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.hero-animate-in {
+  animation: hero-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero-float {
+  animation: hero-float-slow 6.5s ease-in-out infinite;
+}
+
+.hero-float-alt {
+  animation: hero-float-alt 7.8s ease-in-out 0.9s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-animate-in,
+  .hero-float,
+  .hero-float-alt {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
 

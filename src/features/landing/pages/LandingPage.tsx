@@ -76,9 +76,9 @@ export default function LandingPage() {
   // Detect matching SEO keyword from path config
   const path = location.pathname;
   const config = KEYWORD_CONFIGS[path] || {
-    title: "Aplikasi Halaqah & Tahfidz Quran Modern",
-    subtitle: "Solusi digital terbaik untuk mengaktifkan monitoring hafalan santri secara real-time, pencatatan setoran, dan laporan progres otomatis.",
-    keyword: "Aplikasi Halaqah",
+    title: "Mengelola Halaqah, Lebih Mudah dan Terarah.",
+    subtitle: "Platform digital untuk membantu pengelolaan halaqah, santri, pengajar, dan perkembangan hafalan Al-Qur'an dalam satu tempat.",
+    keyword: "Platform Manajemen Halaqah",
     metaDesc: "Halaqah ID adalah sistem manajemen halaqah dan monitoring hafalan santri terbaik untuk pondok pesantren, rumah tahfidz, dan sekolah Islam.",
   };
 
