@@ -1,6 +1,7 @@
 @import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 @import "tw-animate-css";
+@custom-variant dark (&:where(.dark, .dark *));
 @plugin "daisyui" {
   themes: false;
 }
@@ -50,6 +51,25 @@
     --sidebar-accent-foreground: oklch(0.45 0.15 131.684);
     --sidebar-border: oklch(0.92 0.004 286.32);
     --sidebar-ring: oklch(0.648 0.2 131.684);
+
+    /* Hero Section Tokens (Light) */
+    --hero-bg: #ffffff;
+    --hero-surface: #ffffff;
+    --hero-surface-subtle: #fafbf9;
+    --hero-surface-float: rgba(255, 255, 255, 0.95);
+    --hero-text: #202820;
+    --hero-text-muted: #737b70;
+    --hero-border: #e9ede6;
+    --hero-soft-green: #eaf2e2;
+    --hero-brand: #60a50e;
+    --hero-cta-bg: #60a50e;
+    --hero-cta-hover: #518e0b;
+    --hero-dot: #dce3d7;
+    --hero-bar-soft: #b7d594;
+    --hero-ambient-glow: radial-gradient(ellipse at 70% 30%, rgba(234, 242, 226, 0.7) 0%, rgba(255, 255, 255, 0) 70%);
+    --hero-mockup-glow: radial-gradient(ellipse at 55% 45%, rgba(96, 165, 14, 0.12) 0%, rgba(234, 242, 226, 0.55) 42%, rgba(255, 255, 255, 0) 74%);
+    --hero-window-shadow: 0 28px 70px -20px rgba(32, 40, 32, 0.14), 0 8px 24px -12px rgba(96, 165, 14, 0.1);
+    --hero-float-shadow: 0 18px 40px -12px rgba(32, 40, 32, 0.14);
   }
 
   .dark {
@@ -91,6 +111,25 @@
     --sidebar-accent-foreground: oklch(0.85 0.1 131.684);
     --sidebar-border: oklch(0.21 0.006 285.885);
     --sidebar-ring: oklch(0.405 0.101 131.063);
+
+    /* Hero Section Tokens (Dark) */
+    --hero-bg: var(--background);
+    --hero-surface: #121613;
+    --hero-surface-subtle: #181e19;
+    --hero-surface-float: rgba(20, 26, 21, 0.94);
+    --hero-text: #f3f6f2;
+    --hero-text-muted: #9aa698;
+    --hero-border: #252e26;
+    --hero-soft-green: rgba(118, 193, 26, 0.15);
+    --hero-brand: #7bc71e;
+    --hero-cta-bg: #60a50e;
+    --hero-cta-hover: #6eb813;
+    --hero-dot: #2e3830;
+    --hero-bar-soft: #4e7328;
+    --hero-ambient-glow: radial-gradient(ellipse at 70% 30%, rgba(96, 165, 14, 0.16) 0%, rgba(9, 11, 10, 0) 70%);
+    --hero-mockup-glow: radial-gradient(ellipse at 55% 45%, rgba(123, 199, 30, 0.18) 0%, rgba(96, 165, 14, 0.06) 44%, rgba(9, 11, 10, 0) 74%);
+    --hero-window-shadow: 0 32px 80px -20px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(123, 199, 30, 0.08);
+    --hero-float-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.68);
   }
 }
 
