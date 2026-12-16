@@ -79,6 +79,7 @@ export interface RegisterAdminResponse {
     nama_sekolah: string;
     alamat?: string;
   };
+  verification_email_sent?: boolean;
 }
 
 export interface VerifyEmailResponse {

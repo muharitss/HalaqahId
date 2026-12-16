@@ -14,6 +14,7 @@ export function useRegisterForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
+  const [emailSent, setEmailSent] = useState(true);
 
   const registerMutation = useRegisterAdmin();
 
@@ -34,7 +35,16 @@ export function useRegisterForm() {
       };
 
       const res = await registerMutation.mutateAsync(payload);
-      toast.success(res.message || "Pendaftaran berhasil!");
+      const sent = res.data?.verification_email_sent !== false;
+      setEmailSent(sent);
+      if (sent) {
+        toast.success(res.message || "Pendaftaran berhasil!");
+      } else {
+        toast.warning(
+          res.message ||
+            "Akun berhasil dibuat, namun email verifikasi gagal dikirim. Gunakan Verifikasi Ulang di halaman login."
+        );
+      }
       setShowSuccessDialog(true);
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, "Pendaftaran gagal. Silakan coba lagi."));
@@ -52,6 +62,7 @@ export function useRegisterForm() {
     setShowConfirmPassword,
     showSuccessDialog,
     setShowSuccessDialog,
+    emailSent,
     onSubmit,
     navigate,
   };

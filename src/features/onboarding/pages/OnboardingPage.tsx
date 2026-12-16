@@ -89,9 +89,19 @@ export function OnboardingPage() {
                 </div>
               </div>
 
-              <p className="text-xs text-muted-foreground text-center">
-                Silakan masuk menggunakan email dan kata sandi yang telah Anda daftarkan untuk mulai mengatur kurikulum dan halaqah santri.
-              </p>
+              {successResult.verification_email_sent === false ? (
+                <div className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-900/40 p-3 text-xs text-amber-900 dark:text-amber-200 text-center">
+                  Akun Anda sudah terdaftar, namun <strong>email verifikasi gagal dikirim</strong>. Silakan ke halaman login dan gunakan tombol <strong>Verifikasi Ulang</strong> atau hubungi dukungan.
+                </div>
+              ) : !successResult.user.is_verified ? (
+                <p className="text-xs text-muted-foreground text-center">
+                  Kami telah mengirim tautan verifikasi ke <strong className="text-foreground">{successResult.user.email}</strong>. Silakan periksa inbox atau folder spam Anda untuk memverifikasi akun sebelum login.
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground text-center">
+                  Silakan masuk menggunakan email dan kata sandi yang telah Anda daftarkan untuk mulai mengatur kurikulum dan halaqah santri.
+                </p>
+              )}
             </CardContent>
 
             <CardFooter className="pt-2 flex flex-col gap-2">

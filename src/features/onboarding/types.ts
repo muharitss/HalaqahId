@@ -17,8 +17,9 @@ export interface RegisterTenantPayload {
 }
 
 export interface RegisterTenantResult {
-  token: string;
+  token?: string;
   refresh_token?: string;
+  verification_email_sent?: boolean;
   tenant: {
     id_tenant: number;
     nama_tenant: string;

@@ -28,6 +28,7 @@ export function RegisterForm() {
     setShowConfirmPassword,
     showSuccessDialog,
     setShowSuccessDialog,
+    emailSent,
     onSubmit,
     navigate,
   } = useRegisterForm();
@@ -190,10 +191,21 @@ export function RegisterForm() {
       <AlertDialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>
         <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-center text-2xl font-bold text-primary">Pendaftaran Berhasil!</AlertDialogTitle>
+            <AlertDialogTitle className="text-center text-2xl font-bold text-primary">
+              {emailSent ? "Pendaftaran Berhasil!" : "Akun Terdaftar, Email Verifikasi Gagal"}
+            </AlertDialogTitle>
             <AlertDialogDescription className="text-center text-base mt-2">
-              Akun Anda telah berhasil didaftarkan. <br/><br/>
-              Silakan periksa kotak masuk (inbox) atau folder spam email Anda untuk <strong>memverifikasi akun</strong> sebelum melakukan login.
+              {emailSent ? (
+                <>
+                  Akun Anda telah berhasil didaftarkan. <br/><br/>
+                  Silakan periksa kotak masuk (inbox) atau folder spam email Anda untuk <strong>memverifikasi akun</strong> sebelum melakukan login.
+                </>
+              ) : (
+                <>
+                  Akun Anda telah dibuat, tetapi sistem gagal mengirim email verifikasi. <br/><br/>
+                  Silakan ke halaman login dan klik <strong>Verifikasi Ulang</strong> saat mencoba masuk, atau hubungi administrator.
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="sm:justify-center mt-6">

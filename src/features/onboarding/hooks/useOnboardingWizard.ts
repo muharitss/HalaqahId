@@ -110,7 +110,13 @@ export function useOnboardingWizard() {
       }),
     onSuccess: (data) => {
       setSuccessResult(data);
-      toast.success("Lembaga berhasil didaftarkan! Selamat datang di Halaqah.id");
+      if (data.verification_email_sent === false) {
+        toast.warning(
+          "Lembaga berhasil didaftarkan, namun email verifikasi gagal dikirim. Silakan minta kirim ulang verifikasi di halaman login."
+        );
+      } else {
+        toast.success("Lembaga berhasil didaftarkan! Silakan periksa email Anda untuk verifikasi.");
+      }
     },
     onError: (err: unknown) => {
       const error = err as { response?: { data?: { message?: string } }; message?: string };
