@@ -1,5 +1,6 @@
 import { useAuth } from "@/features/auth/components/auth-provider";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useExitImpersonation } from "@/features/auth/hooks/useExitImpersonation";
+import { Link, useLocation } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faSignOutAlt,
@@ -37,10 +38,10 @@ import { cn } from "@/lib/utils";
 const DASHBOARD_ROOTS = ["/superadmin", "/kepala-muhafidz", "/muhafidz"];
 
 export function AppSidebar() {
-  const { user, logout, stopImpersonating, isImpersonating } = useAuth();
+  const { user, logout, isImpersonating } = useAuth();
+  const handleBackToSuperadmin = useExitImpersonation();
   const { brand } = useTenant();
   const location = useLocation();
-  const navigate = useNavigate();
   const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar();
 
   const isPlatformSuperadmin = isPlatformSuperadminUser(user);
@@ -60,17 +61,6 @@ export function AppSidebar() {
 
   const toggleGroup = (id: string, currentlyOpen: boolean) => {
     setOpenGroups((prev) => ({ ...prev, [id]: !currentlyOpen }));
-  };
-
-  const handleBackToSuperadmin = async () => {
-    const originalRole = user?.originalUser?.role;
-    await stopImpersonating();
-
-    if (originalRole === Role.SUPERADMIN) {
-      navigate("/superadmin");
-    } else {
-      navigate("/kepala-muhafidz");
-    }
   };
 
   const isRouteActive = (path: string) => {

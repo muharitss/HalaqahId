@@ -1,12 +1,16 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/features/auth/components/auth-provider";
-import { muhafizService, useMuhafizInit, useAbsensiMuhafizDaily, useBulkCatatAbsensiAsatidz, useCatatAbsensiAsatidz } from "../../../api";
+import { authService } from "@/features/auth/api/services/authService";
+import { Role } from "@/types/domain/enums";
+import { useMuhafizInit, useAbsensiMuhafizDaily, useBulkCatatAbsensiAsatidz, useCatatAbsensiAsatidz } from "../../../api";
 import { type Muhafiz, type AbsensiStatus } from "@/features/muhafiz/types";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
 
 export const useMuhafiz = () => {
-  const { user, impersonate } = useAuth();
+  const navigate = useNavigate();
+  const { user, impersonate, isImpersonating } = useAuth();
   const queryClient = useQueryClient();
   
   // Modal States
@@ -51,15 +55,28 @@ export const useMuhafiz = () => {
 
   // Impersonate
   const handleImpersonate = async (muhafiz: Muhafiz) => {
+    if (isImpersonating) {
+      toast.error("Keluar dari mode impersonasi terlebih dahulu");
+      return;
+    }
+
     const promise = async () => {
-      const response = await muhafizService.impersonateMuhafiz(muhafiz.id_user);
+      const response = await authService.impersonateUser(muhafiz.id_user);
       if (response.success && response.data && user) {
         const impersonatedUser = {
           ...response.data.user,
           token: response.data.token,
-          isImpersonating: true
+          isImpersonating: true,
         };
         await impersonate(impersonatedUser, user);
+        if (
+          response.data.user.role === Role.ADMIN ||
+          response.data.user.role === Role.KOORDINATOR_TAHFIZ
+        ) {
+          navigate("/kepala-muhafidz");
+        } else {
+          navigate("/muhafidz");
+        }
         return response;
       }
       throw new Error("Gagal login");

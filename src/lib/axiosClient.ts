@@ -60,29 +60,45 @@ axiosClient.interceptors.request.use(
       return config;
     }
 
-    const tenantSlug = getTenantSlugFromUrl();
-    if (tenantSlug) {
-      config.headers["X-Tenant-Slug"] = tenantSlug;
-      if (isApexTenantFallback()) {
-        config.headers["X-Tenant-Mode"] = "apex";
-      }
-    }
-
     let token: string | null = null;
+    let parsedUser: {
+      token?: string;
+      id_sekolah?: number | null;
+      id_tenant?: number | null;
+      tenant_slug?: string | null;
+      isImpersonating?: boolean;
+    } | null = null;
 
     const userStr = localStorage.getItem("user");
     if (userStr) {
       try {
-        const user = JSON.parse(userStr);
-        token = user.token;
-        if (user.id_sekolah) {
-          config.headers["X-Sekolah-Id"] = String(user.id_sekolah);
+        parsedUser = JSON.parse(userStr);
+        token = parsedUser?.token ?? null;
+        if (parsedUser?.id_sekolah) {
+          config.headers["X-Sekolah-Id"] = String(parsedUser.id_sekolah);
         }
-        if (user.id_tenant) {
-          config.headers["X-Tenant-Id"] = String(user.id_tenant);
+        if (parsedUser?.id_tenant) {
+          config.headers["X-Tenant-Id"] = String(parsedUser.id_tenant);
         }
       } catch (e) {
         console.error("Gagal parse user:", e);
+      }
+    }
+
+    if (parsedUser?.isImpersonating) {
+      if (parsedUser.tenant_slug) {
+        config.headers["X-Tenant-Slug"] = parsedUser.tenant_slug;
+      } else {
+        delete config.headers["X-Tenant-Slug"];
+      }
+      delete config.headers["X-Tenant-Mode"];
+    } else {
+      const tenantSlug = getTenantSlugFromUrl();
+      if (tenantSlug) {
+        config.headers["X-Tenant-Slug"] = tenantSlug;
+        if (isApexTenantFallback()) {
+          config.headers["X-Tenant-Mode"] = "apex";
+        }
       }
     }
 
@@ -145,30 +161,13 @@ const processQueue = (error: unknown, token: string | null = null) => {
 };
 
 const performLogout = () => {
-  const superadminStr = localStorage.getItem("superadmin_session");
-  if (superadminStr) {
-    try {
-      const superadmin = JSON.parse(superadminStr);
-      localStorage.setItem(
-        "user",
-        JSON.stringify({
-          ...superadmin,
-          isImpersonating: false,
-        })
-      );
-      localStorage.removeItem("superadmin_session");
-      window.location.href = "/login?reason=session_expired";
-      return;
-    } catch (e) {
-      console.error("Gagal restore session:", e);
-    }
-  }
-
   localStorage.removeItem("user");
   localStorage.removeItem("superadmin_session");
   localStorage.removeItem("token");
   localStorage.removeItem("refresh_token");
+  localStorage.removeItem("user_sekolah_list");
   sessionStorage.clear();
+  delete axiosClient.defaults.headers.common.Authorization;
   window.location.href = "/login?reason=session_expired";
 };
 
@@ -208,19 +207,21 @@ axiosClient.interceptors.response.use(
 
       const userStr = localStorage.getItem("user");
       let refreshToken: string | null = null;
+      let isImpersonating = false;
       if (userStr) {
         try {
           const user = JSON.parse(userStr);
           refreshToken = user?.refresh_token || null;
+          isImpersonating = Boolean(user?.isImpersonating);
         } catch (e) {
           console.error("Gagal membaca refresh token dari storage:", e);
         }
       }
-      if (!refreshToken) {
+      if (!refreshToken && !isImpersonating) {
         refreshToken = localStorage.getItem("refresh_token");
       }
 
-      if (!refreshToken || originalRequest?._retry) {
+      if ((!refreshToken && !isImpersonating) || originalRequest?._retry) {
         performLogout();
         return Promise.reject(error);
       }
@@ -246,11 +247,13 @@ axiosClient.interceptors.response.use(
       isRefreshing = true;
 
       try {
+        const refreshBody =
+          isImpersonating && !refreshToken ? {} : { refresh_token: refreshToken };
         const refreshResponse = await axiosClient.post<{
           success: boolean;
           message: string;
-          data: { token: string; refresh_token: string };
-        }>("/halaqah/auth/refresh", { refresh_token: refreshToken });
+          data: { token: string; refresh_token?: string };
+        }>("/halaqah/auth/refresh", refreshBody);
 
         const newToken = refreshResponse.data.data.token;
         const newRefreshToken = refreshResponse.data.data.refresh_token;
@@ -263,7 +266,7 @@ axiosClient.interceptors.response.use(
               JSON.stringify({
                 ...user,
                 token: newToken,
-                refresh_token: newRefreshToken,
+                ...(newRefreshToken !== undefined ? { refresh_token: newRefreshToken } : {}),
               })
             );
           } catch {
@@ -274,7 +277,7 @@ axiosClient.interceptors.response.use(
         if (localStorage.getItem("token")) {
           localStorage.setItem("token", newToken);
         }
-        if (localStorage.getItem("refresh_token")) {
+        if (newRefreshToken && localStorage.getItem("refresh_token")) {
           localStorage.setItem("refresh_token", newRefreshToken);
         }
 

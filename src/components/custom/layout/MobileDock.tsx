@@ -1,6 +1,7 @@
 import { useState, useMemo } from "react";
 import { useAuth } from "@/features/auth/components/auth-provider";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useExitImpersonation } from "@/features/auth/hooks/useExitImpersonation";
+import { Link, useLocation } from "react-router-dom";
 import { Term } from "@/components/ui/Term";
 import { FeatureGate } from "@/components/ui/FeatureGate";
 import { PermissionGate } from "@/components/ui/PermissionGate";
@@ -27,9 +28,9 @@ import {
 const DASHBOARD_ROOTS = ["/superadmin", "/kepala-muhafidz", "/muhafidz"];
 
 export function MobileDock() {
-  const { user, logout, isImpersonating, stopImpersonating } = useAuth();
+  const { user, logout, isImpersonating } = useAuth();
+  const exitImpersonation = useExitImpersonation();
   const location = useLocation();
-  const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const isPlatformSuperadmin = isPlatformSuperadminUser(user);
@@ -49,10 +50,8 @@ export function MobileDock() {
   };
 
   const handleBackFromImpersonation = async () => {
-    const originalRole = user?.originalUser?.role;
     setDrawerOpen(false);
-    await stopImpersonating();
-    navigate(originalRole === Role.SUPERADMIN ? "/superadmin" : "/kepala-muhafidz");
+    await exitImpersonation();
   };
 
   return (

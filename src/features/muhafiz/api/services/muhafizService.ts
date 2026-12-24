@@ -156,18 +156,6 @@ export const muhafizService = {
     }
   },
 
-  // Impersonate muhafiz
-  impersonateMuhafiz: async (userId: number) => {
-    try {
-      const response = await axiosClient.post<GlobalResponse<{ user: Muhafiz; token: string }>>(
-        `/halaqah/auth/impersonate/${userId}`
-      );
-      return response.data;
-    } catch (error: unknown) {
-      throw new Error(getErrorMessage(error, "Gagal melakukan impersonasi"));
-    }
-  },
-
   // Get deleted muhafiz (trash)
   getDeletedMuhafiz: async (): Promise<Muhafiz[]> => {
     try {

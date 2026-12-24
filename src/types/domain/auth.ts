@@ -121,18 +121,6 @@ export interface VerifyEmailResponse {
   is_verified: boolean;
 }
 
-export interface ImpersonateResponse {
-  user: {
-    id_user: number;
-    name: string;
-    email: string;
-    role: Role;
-    id_sekolah: number;
-    id_tenant?: number | null;
-  };
-  token: string;
-}
-
 export interface AuthResponse {
   success: boolean;
   message: string;
@@ -150,6 +138,14 @@ export interface AuthResponse {
       is_verified?: boolean;
       roles?: string[];
       permissions?: string[];
+      isImpersonating?: boolean;
+      originalUser?: {
+        id_user: number;
+        role: Role;
+        name: string;
+        token?: string;
+        id_tenant?: number | null;
+      } | null;
     };
     token: string;
     refresh_token?: string;
@@ -189,9 +185,9 @@ export interface AuthUser {
     id_user: number;
     role: Role;
     name: string;
-    token: string;
+    token?: string;
     id_tenant?: number | null;
-  };
+  } | null;
 }
 
 export interface AuthContextType {

@@ -62,11 +62,13 @@ const saveSuperadminSession = (superadminData: AuthUser) => {
       JSON.stringify({
         id_user: superadminData.id_user,
         token: superadminData.token,
+        refresh_token: superadminData.refresh_token,
         name: superadminData.name,
         email: superadminData.email,
         role: superadminData.role,
         roles: superadminData.roles,
         permissions: superadminData.permissions,
+        id_sekolah: superadminData.id_sekolah,
         id_tenant: superadminData.id_tenant,
         tenant_slug: superadminData.tenant_slug,
         is_verified: superadminData.is_verified,
@@ -205,20 +207,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ user: userData, isImpersonating: false });
     saveUserToStorage(userData);
 
-    if (isKepalaRole(userData.role)) {
-      saveSuperadminSession(userData);
-    }
-
     await get().fetchUserSchools();
   },
 
   logout: () => {
     refreshUserInFlight = null;
     const user = get().user;
+    const token = user?.token || localStorage.getItem("token");
     const refreshToken = user?.refresh_token || localStorage.getItem("refresh_token");
-    if (refreshToken) {
-      axiosClient.post("/halaqah/auth/logout", { refresh_token: refreshToken }).catch(() => {});
-    }
+
+    axiosClient
+      .post(
+        "/halaqah/auth/logout",
+        refreshToken ? { refresh_token: refreshToken } : {},
+        token ? { headers: { Authorization: `Bearer ${token}` } } : undefined
+      )
+      .catch(() => {});
+
+    delete axiosClient.defaults.headers.common.Authorization;
 
     set({
       user: null,
@@ -263,6 +269,21 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             throw new Error("No user data received from API");
           }
 
+          const apiUser = userData as Partial<AuthUser>;
+          const isImpFromApi =
+            apiUser.isImpersonating !== undefined
+              ? apiUser.isImpersonating
+              : parsedData.isImpersonating;
+          const originalUserFromApi =
+            apiUser.isImpersonating === false
+              ? undefined
+              : apiUser.originalUser
+                ? {
+                    ...parsedData.originalUser,
+                    ...apiUser.originalUser,
+                  }
+                : parsedData.originalUser;
+
           const fullUser: AuthUser = {
             ...userData,
             id_tenant:
@@ -274,18 +295,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             token: parsedData.token,
             refresh_token: parsedData.refresh_token,
             name: userData.name || "User",
-            isImpersonating: parsedData.isImpersonating,
-            originalUser: parsedData.originalUser,
+            isImpersonating: Boolean(isImpFromApi),
+            originalUser: originalUserFromApi,
             roles: userData.roles || (userData.role ? [userData.role] : parsedData.roles || []),
             permissions: userData.permissions || parsedData.permissions || [],
           };
 
           set({ user: fullUser, isImpersonating: fullUser.isImpersonating || false });
           saveUserToStorage(fullUser);
-
-          if (isKepalaRole(userData?.role)) {
-            saveSuperadminSession(fullUser);
-          }
 
           await get().fetchUserSchools();
         } catch (error: unknown) {
@@ -310,12 +327,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   impersonate: async (impersonatedUser: AuthUser, originalUser: AuthUser) => {
+    if (get().isImpersonating) {
+      return;
+    }
+
+    if (isKepalaRole(originalUser.role)) {
+      saveSuperadminSession(originalUser);
+    }
+
     queryClient.clear();
+    localStorage.removeItem("user_sekolah_list");
+    delete axiosClient.defaults.headers.common.Authorization;
 
     const userData: AuthUser = {
       ...impersonatedUser,
       id_tenant:
         impersonatedUser.id_tenant ?? extractTenantIdFromToken(impersonatedUser.token) ?? null,
+      tenant_slug: impersonatedUser.tenant_slug ?? null,
       isImpersonating: true,
       roles: impersonatedUser.roles || (impersonatedUser.role ? [impersonatedUser.role] : []),
       permissions: impersonatedUser.permissions || [],
@@ -323,69 +351,114 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         id_user: originalUser.id_user,
         role: originalUser.role,
         name: originalUser.name,
-        token: originalUser.token!,
+        token: originalUser.token,
         id_tenant: originalUser.id_tenant,
       },
     };
 
-    set({ user: userData, isImpersonating: true });
+    set({
+      user: userData,
+      isImpersonating: true,
+      sekolahList: [],
+      activeSekolah: null,
+    });
     saveUserToStorage(userData);
 
-    if (isKepalaRole(originalUser.role)) {
-      saveSuperadminSession(originalUser);
-    }
+    await get().fetchUserSchools();
   },
 
   stopImpersonating: async () => {
-    const superadminSession = localStorage.getItem("superadmin_session");
-    const impersonatedUserId = get().user?.id_user;
+    const currentUser = get().user;
+    const impersonatedUserId = currentUser?.id_user;
+    const superadminSessionRaw = localStorage.getItem("superadmin_session");
 
-    if (superadminSession) {
+    let restoredFromApi: { user: AuthUser; token: string } | null = null;
+    try {
+      const stopRes = await authService.stopImpersonateUser(
+        impersonatedUserId ? { targetUserId: impersonatedUserId } : {}
+      );
+      if (stopRes?.data?.user && stopRes?.data?.token) {
+        restoredFromApi = stopRes.data;
+      }
+    } catch (error: unknown) {
+      const status =
+        typeof error === "object" && error !== null && "response" in error
+          ? (error as { response?: { status?: number } }).response?.status
+          : undefined;
+      if (status === 401) {
+        get().logout();
+        return;
+      }
+      console.error("Gagal mencatat log stop impersonasi di backend:", error);
+    }
+
+    let sessionData: Partial<AuthUser> | null = null;
+    if (superadminSessionRaw) {
       try {
-        queryClient.clear();
+        sessionData = JSON.parse(superadminSessionRaw) as Partial<AuthUser>;
+      } catch (error) {
+        console.error("Failed to parse superadmin session:", error);
+      }
+    }
 
-        const sessionData = JSON.parse(superadminSession);
-        const originalRole =
-          sessionData.role || get().user?.originalUser?.role || Role.SUPERADMIN;
+    if (!restoredFromApi && !sessionData) {
+      get().logout();
+      return;
+    }
 
-        const superadminUser: AuthUser = {
-          ...sessionData,
-          role: originalRole,
-          id_tenant: sessionData.id_tenant ?? get().user?.originalUser?.id_tenant ?? null,
+    const restoredUser: AuthUser = restoredFromApi
+      ? {
+          ...restoredFromApi.user,
+          token: restoredFromApi.token,
+          refresh_token: sessionData?.refresh_token,
+          id_tenant:
+            restoredFromApi.user.id_tenant ??
+            extractTenantIdFromToken(restoredFromApi.token) ??
+            sessionData?.id_tenant ??
+            null,
+          isImpersonating: false,
+          originalUser: undefined,
+        }
+      : {
+          ...(sessionData as AuthUser),
+          role: sessionData?.role || currentUser?.originalUser?.role || Role.SUPERADMIN,
+          id_tenant: sessionData?.id_tenant ?? currentUser?.originalUser?.id_tenant ?? null,
           isImpersonating: false,
           originalUser: undefined,
         };
 
-        set({ user: superadminUser, isImpersonating: false });
-        saveUserToStorage(superadminUser);
+    queryClient.clear();
+    localStorage.removeItem("superadmin_session");
+    localStorage.removeItem("user_sekolah_list");
+    delete axiosClient.defaults.headers.common.Authorization;
 
-        if (impersonatedUserId) {
-          try {
-            await authService.stopImpersonateUser({ targetUserId: impersonatedUserId });
-          } catch (e) {
-            console.error("Gagal mencatat log stop impersonasi di backend:", e);
-          }
-        }
+    set({
+      user: restoredUser,
+      isImpersonating: false,
+      sekolahList: [],
+      activeSekolah: null,
+    });
+    saveUserToStorage(restoredUser);
 
-        try {
-          const response = await authService.getCurrentUser();
-          const userData = response.data?.user || response.data;
-          const updatedUser = {
-            ...superadminUser,
+    if (!restoredFromApi) {
+      try {
+        const response = await authService.getCurrentUser();
+        const userData = response.data?.user || response.data;
+        if (userData) {
+          const updatedUser: AuthUser = {
+            ...restoredUser,
             ...userData,
+            isImpersonating: false,
+            originalUser: undefined,
           };
-
           set({ user: updatedUser, isImpersonating: false });
           saveUserToStorage(updatedUser);
-        } catch (error) {
-          console.warn("Failed to refresh superadmin token:", error);
         }
       } catch (error) {
-        console.error("Failed to restore superadmin session:", error);
-        get().logout();
+        console.warn("Failed to refresh superadmin token:", error);
       }
-    } else {
-      get().logout();
     }
+
+    await get().fetchUserSchools();
   },
 }));

@@ -17,7 +17,7 @@ const PAGE_SIZE = 10;
 
 export function useKelolaUser() {
   const navigate = useNavigate();
-  const { user: currentUser, impersonate } = useAuth();
+  const { user: currentUser, impersonate, isImpersonating } = useAuth();
 
   // Filter States
   const [search, setSearch] = useState("");
@@ -107,6 +107,10 @@ export function useKelolaUser() {
 
   // ── IMPERSONATION ──
   const handleImpersonate = async (targetUser: GlobalUser) => {
+    if (isImpersonating) {
+      toast.error("Keluar dari mode impersonasi terlebih dahulu");
+      return;
+    }
     if (targetUser.id_user === currentUser?.id_user) {
       toast.error("Anda tidak dapat mengimpersonasi diri sendiri");
       return;
@@ -119,15 +123,12 @@ export function useKelolaUser() {
         toast.dismiss(confirmToast);
         toast.success(`Berhasil login sebagai ${targetUser.name}`);
 
+        const rawUser = res.data.user as typeof res.data.user & { halaqah?: unknown };
         const impersonatedUserData = {
-          id_user: res.data.user.id_user,
-          name: res.data.user.name,
-          email: res.data.user.email,
-          role: res.data.user.role,
-          id_sekolah: res.data.user.id_sekolah,
-          has_halaqah: !!(res.data.user as any).halaqah,
+          ...res.data.user,
+          has_halaqah: res.data.user.has_halaqah ?? Boolean(rawUser.halaqah),
           token: res.data.token,
-        } as any;
+        };
 
         // Trigger impersonate session in provider
         await impersonate(impersonatedUserData, currentUser!);

@@ -18,5 +18,4 @@ export { useVerifyUser } from "./mutations/useVerifyUser";
 export { useResetPassword } from "./mutations/useResetPassword";
 export { useDeleteUser } from "./mutations/useDeleteUser";
 export { useImpersonateUser } from "./mutations/useImpersonateUser";
-export { useStopImpersonateUser } from "./mutations/useStopImpersonateUser";
 

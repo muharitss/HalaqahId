@@ -103,6 +103,8 @@ export default function KelolaAuditLogPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">Semua Tindakan</SelectItem>
+              <SelectItem value="IMPERSONATE_START">IMPERSONATE START</SelectItem>
+              <SelectItem value="IMPERSONATE_STOP">IMPERSONATE STOP</SelectItem>
               <SelectItem value="SCHOOL_DELETE">SCHOOL DELETE</SelectItem>
               <SelectItem value="USER_DELETE">USER DELETE</SelectItem>
             </SelectContent>

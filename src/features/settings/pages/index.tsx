@@ -93,10 +93,7 @@ export default function SettingsPage() {
   }
 
   const handleAuditLogClick = () => {
-    if (
-      user?.role === Role.SUPERADMIN ||
-      user?.originalUser?.role === Role.SUPERADMIN
-    ) {
+    if (user?.role === Role.SUPERADMIN) {
       navigate("/superadmin/audit-logs");
     } else if (isKepala) {
       navigate("/kepala-muhafidz/audit-logs");
