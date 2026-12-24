@@ -15,7 +15,7 @@ export default function FaqPage() {
       <Header />
 
       <main className="flex-1">
-        <FaqSection />
+        <FaqSection asPage />
       </main>
 
       <Footer />

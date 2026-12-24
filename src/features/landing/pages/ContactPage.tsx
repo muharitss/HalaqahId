@@ -4,6 +4,8 @@ import { Header } from "../components/Header";
 import { Footer } from "../components/Footer";
 import { Mail, Phone, MapPin, Send } from "lucide-react";
 import { toast } from "sonner";
+import { landingService } from "../api";
+import { CONTACT_INFO } from "../constants/contact";
 
 export default function ContactPage() {
   const [name, setName] = useState("");
@@ -11,20 +13,43 @@ export default function ContactPage() {
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !email || !message) {
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    const trimmedMessage = message.trim();
+
+    if (!trimmedName || !trimmedEmail || !trimmedMessage) {
       toast.error("Semua field wajib diisi");
       return;
     }
+    if (trimmedMessage.length < 10) {
+      toast.error("Isi pesan minimal 10 karakter");
+      return;
+    }
+
     setSending(true);
-    setTimeout(() => {
-      setSending(false);
-      toast.success("Pesan Anda telah dikirim! Tim support kami akan segera menghubungi Anda.");
+    try {
+      const res = await landingService.submitContact({
+        name: trimmedName,
+        email: trimmedEmail,
+        message: trimmedMessage,
+      });
+      toast.success(
+        res?.message || "Pesan Anda telah dikirim! Tim support kami akan segera menghubungi Anda."
+      );
       setName("");
       setEmail("");
       setMessage("");
-    }, 1000);
+    } catch (err: unknown) {
+      const apiMessage = (err as { response?: { data?: { message?: string } } })?.response?.data
+        ?.message;
+      toast.error(
+        apiMessage || "Gagal mengirim pesan. Silakan coba lagi atau hubungi WhatsApp support kami."
+      );
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -39,9 +64,7 @@ export default function ContactPage() {
 
       <main className="flex-1 py-16 sm:py-24 text-left">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-            
             {/* Contact info */}
             <div className="lg:col-span-5 space-y-8">
               <div className="space-y-4">
@@ -59,8 +82,15 @@ export default function ContactPage() {
                     <Phone size={18} />
                   </div>
                   <div>
-                    <h4 className="font-bold text-foreground text-sm">Nomor WhatsApp Support</h4>
-                    <p className="text-sm text-muted-foreground mt-1">+62 812-3456-7890</p>
+                    <h2 className="font-bold text-foreground text-sm">Nomor WhatsApp Support</h2>
+                    <a
+                      href={CONTACT_INFO.whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm text-muted-foreground hover:text-primary transition-colors mt-1 inline-block"
+                    >
+                      {CONTACT_INFO.phoneDisplay}
+                    </a>
                   </div>
                 </div>
 
@@ -69,8 +99,13 @@ export default function ContactPage() {
                     <Mail size={18} />
                   </div>
                   <div>
-                    <h4 className="font-bold text-foreground text-sm">Surat Elektronik (Email)</h4>
-                    <p className="text-sm text-muted-foreground mt-1">support@halaqah.id</p>
+                    <h2 className="font-bold text-foreground text-sm">Surat Elektronik (Email)</h2>
+                    <a
+                      href={`mailto:${CONTACT_INFO.email}`}
+                      className="text-sm text-muted-foreground hover:text-primary transition-colors mt-1 inline-block"
+                    >
+                      {CONTACT_INFO.email}
+                    </a>
                   </div>
                 </div>
 
@@ -79,8 +114,10 @@ export default function ContactPage() {
                     <MapPin size={18} />
                   </div>
                   <div>
-                    <h4 className="font-bold text-foreground text-sm">Kantor Pusat</h4>
-                    <p className="text-sm text-muted-foreground mt-1">Jl. Sudirman No. 45, Jakarta Selatan, Indonesia</p>
+                    <h2 className="font-bold text-foreground text-sm">Kantor Pusat</h2>
+                    <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
+                      {CONTACT_INFO.address}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -90,10 +127,15 @@ export default function ContactPage() {
             <div className="lg:col-span-7 bg-muted/40 dark:bg-card border border-border p-8 sm:p-10 rounded-3xl shadow-xs">
               <form onSubmit={handleSubmit} className="space-y-6">
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-foreground">Nama Lengkap Anda</label>
+                  <label htmlFor="contact-name" className="text-sm font-bold text-foreground">
+                    Nama Lengkap Anda
+                  </label>
                   <input
+                    id="contact-name"
                     type="text"
                     required
+                    minLength={2}
+                    maxLength={100}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Masukkan nama lengkap Anda"
@@ -102,10 +144,14 @@ export default function ContactPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-foreground">Alamat Email Aktif</label>
+                  <label htmlFor="contact-email" className="text-sm font-bold text-foreground">
+                    Alamat Email Aktif
+                  </label>
                   <input
+                    id="contact-email"
                     type="email"
                     required
+                    maxLength={150}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="nama@lembagaanda.com"
@@ -114,13 +160,18 @@ export default function ContactPage() {
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-sm font-bold text-foreground">Isi Pesan / Pertanyaan</label>
+                  <label htmlFor="contact-message" className="text-sm font-bold text-foreground">
+                    Isi Pesan / Pertanyaan
+                  </label>
                   <textarea
+                    id="contact-message"
                     required
+                    minLength={10}
+                    maxLength={2000}
                     rows={5}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    placeholder="Tuliskan pertanyaan detail Anda di sini..."
+                    placeholder="Tuliskan pertanyaan detail Anda di sini (minimal 10 karakter)..."
                     className="w-full px-4 py-3 bg-background text-foreground placeholder:text-muted-foreground border border-border rounded-xl text-sm focus:outline-none focus:border-primary transition-colors resize-none"
                   />
                 </div>
@@ -141,9 +192,7 @@ export default function ContactPage() {
                 </button>
               </form>
             </div>
-
           </div>
-
         </div>
       </main>
 

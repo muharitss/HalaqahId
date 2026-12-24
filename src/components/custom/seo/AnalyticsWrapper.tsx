@@ -1,105 +1,91 @@
-import React, { useEffect, useState } from "react";
-import { seoService } from "@/features/landing/api";
+import React, { useEffect } from "react";
+import { router } from "@/routes";
+import { usePublicSeoSettings } from "./usePublicSeoSettings";
+import {
+  isSafeAssetUrl,
+  isValidGaId,
+  isValidVerificationToken,
+} from "./seo-utils";
 
-interface SeoSettings {
-  seo_google_verification?: string;
-  seo_analytics_id?: string;
-  seo_favicons?: string;
-  seo_logo?: string;
-  seo_site_title?: string;
-  seo_default_description?: string;
-  seo_default_keywords?: string;
+declare global {
+  interface Window {
+    dataLayer?: unknown[];
+    gtag?: (...args: unknown[]) => void;
+  }
 }
 
+const DEFAULT_GA_ID = import.meta.env?.VITE_GA_ID || "G-9J40TV1X20";
+
 export const AnalyticsWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [settings, setSettings] = useState<SeoSettings | null>(null);
+  const { data: settings } = usePublicSeoSettings();
 
-  useEffect(() => {
-    // Fetch public SEO settings
-    const fetchSeoSettings = async () => {
-      try {
-        const response = await seoService.getSettings();
-        if (response && response.success) {
-          setSettings(response.data);
-        }
-      } catch (error) {
-        console.error("Gagal memuat pengaturan SEO publik:", error);
-      }
-    };
-
-    fetchSeoSettings();
-  }, []);
+  const candidateGaId = settings?.seo_analytics_id?.trim() || DEFAULT_GA_ID;
+  const activeGaId = isValidGaId(candidateGaId) ? candidateGaId : null;
 
   useEffect(() => {
     if (!settings) return;
 
-    // 1. Google Search Console Verification
-    if (settings.seo_google_verification) {
-      // Check if tag already exists
+    // 1. Google Search Console Verification (validated token only)
+    if (isValidVerificationToken(settings.seo_google_verification)) {
       let meta = document.querySelector('meta[name="google-site-verification"]');
       if (!meta) {
         meta = document.createElement("meta");
         meta.setAttribute("name", "google-site-verification");
         document.head.appendChild(meta);
       }
-      meta.setAttribute("content", settings.seo_google_verification);
+      meta.setAttribute("content", settings.seo_google_verification!.trim());
     }
 
-    // 2. Google Analytics 4 (GA4) Integration
-    if (settings.seo_analytics_id) {
-      const gaId = settings.seo_analytics_id;
-
-      // Check if GA script already exists
-      const existingScript = document.querySelector(`script[src*="googletagmanager.com/gtag/js?id=${gaId}"]`);
-      if (!existingScript) {
-        // Load GTAG JS
-        const script = document.createElement("script");
-        script.async = true;
-        script.src = `https://www.googletagmanager.com/gtag/js?id=${gaId}`;
-        document.head.appendChild(script);
-
-        // Configure GTAG inline script
-        const inlineScript = document.createElement("script");
-        inlineScript.innerHTML = `
-          window.dataLayer = window.dataLayer || [];
-          function gtag(){dataLayer.push(arguments);}
-          gtag('js', new Date());
-          gtag('config', '${gaId}', { page_path: window.location.pathname });
-        `;
-        document.head.appendChild(inlineScript);
-
-        console.log(`Google Analytics 4 (${gaId}) initialized.`);
-      }
-    }
-
-    // 3. Dynamic Favicon Injection (optional/advanced)
-    if (settings.seo_favicons) {
+    // 2. Dynamic Favicon Injection (safe URL only)
+    if (isSafeAssetUrl(settings.seo_favicons)) {
       let favicon = document.querySelector('link[rel="icon"]');
       if (!favicon) {
         favicon = document.createElement("link");
         favicon.setAttribute("rel", "icon");
         document.head.appendChild(favicon);
       }
-      favicon.setAttribute("href", settings.seo_favicons);
+      favicon.setAttribute("href", settings.seo_favicons!.trim());
     }
   }, [settings]);
 
-  // Track page views on React Router route changes
   useEffect(() => {
-    const handleRouteChange = () => {
-      if (settings?.seo_analytics_id && typeof window !== "undefined" && (window as any).gtag) {
-        (window as any).gtag("config", settings.seo_analytics_id, {
-          page_path: window.location.pathname,
+    if (!activeGaId) return;
+
+    // Initialize dataLayer and gtag without using innerHTML
+    window.dataLayer = window.dataLayer || [];
+    if (typeof window.gtag !== "function") {
+      window.gtag = (...args: unknown[]) => {
+        window.dataLayer?.push(args);
+      };
+      window.gtag("js", new Date());
+    }
+
+    const existingScript = document.querySelector(
+      `script[data-ga-id="${activeGaId}"]`
+    );
+    if (!existingScript) {
+      const script = document.createElement("script");
+      script.async = true;
+      script.setAttribute("data-ga-id", activeGaId);
+      script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(activeGaId)}`;
+      document.head.appendChild(script);
+    }
+
+    window.gtag("config", activeGaId, {
+      page_path: window.location.pathname,
+    });
+
+    // Track SPA navigations via React Router subscription (handles <Link> & popstate)
+    const unsubscribe = router.subscribe((state) => {
+      if (typeof window.gtag === "function") {
+        window.gtag("config", activeGaId, {
+          page_path: state.location.pathname,
         });
       }
-    };
+    });
 
-    // Watch popstate or window history changes for SPA routing
-    window.addEventListener("popstate", handleRouteChange);
-    return () => {
-      window.removeEventListener("popstate", handleRouteChange);
-    };
-  }, [settings]);
+    return unsubscribe;
+  }, [activeGaId]);
 
   return <>{children}</>;
 };

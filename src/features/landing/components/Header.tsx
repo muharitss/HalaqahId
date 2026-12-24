@@ -65,7 +65,7 @@ export const Header: React.FC = () => {
                 <Link to="/login">Masuk</Link>
               </Button>
               <Button asChild size="sm">
-                <Link to="/register">Uji Coba Gratis</Link>
+                <Link to="/register-tenant">Uji Coba Gratis</Link>
               </Button>
             </div>
           )}
@@ -113,7 +113,7 @@ export const Header: React.FC = () => {
                   </Link>
                 </Button>
                 <Button asChild className="w-full">
-                  <Link to="/register" onClick={() => setMobileMenuOpen(false)}>
+                  <Link to="/register-tenant" onClick={() => setMobileMenuOpen(false)}>
                     Uji Coba Gratis
                   </Link>
                 </Button>

@@ -15,6 +15,11 @@ export const landingService = {
     const res = await axiosClient.put(`/landing/admin/sections/${sectionKey}`, payload);
     return res.data;
   },
+
+  submitContact: async (payload: { name: string; email: string; message: string }) => {
+    const res = await axiosClient.post("/landing/contact", payload);
+    return res.data;
+  },
 };
 
 export const seoService = {
@@ -40,6 +45,11 @@ export const seoService = {
 
   getSettings: async () => {
     const res = await axiosClient.get("/seo/settings");
+    return res.data;
+  },
+
+  checkRedirect: async (path: string) => {
+    const res = await axiosClient.get("/seo/check", { params: { path } });
     return res.data;
   },
 };

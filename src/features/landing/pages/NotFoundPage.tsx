@@ -1,7 +1,55 @@
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { SEO } from "@/components/custom/seo/SEO";
+import { isSafeInternalPath, normalizeLandingPath } from "@/components/custom/seo/seo-utils";
+import { seoService } from "../api";
 
 export default function NotFoundPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const normalizedPath = normalizeLandingPath(location.pathname);
+  const shouldCheckRedirect = normalizedPath !== "/404";
+  const [checkingRedirect, setCheckingRedirect] = useState(shouldCheckRedirect);
+
+  useEffect(() => {
+    if (!shouldCheckRedirect) {
+      setCheckingRedirect(false);
+      return;
+    }
+
+    let cancelled = false;
+    setCheckingRedirect(true);
+
+    seoService
+      .checkRedirect(normalizedPath)
+      .then((res) => {
+        if (cancelled) return;
+        const target = res?.data?.to_path;
+        if (isSafeInternalPath(target) && normalizeLandingPath(target) !== normalizedPath) {
+          navigate(target, { replace: true });
+          return;
+        }
+        setCheckingRedirect(false);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCheckingRedirect(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [normalizedPath, shouldCheckRedirect, navigate]);
+
+  if (checkingRedirect) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background text-foreground px-6 py-12 text-center">
       <SEO
@@ -35,4 +83,3 @@ export default function NotFoundPage() {
     </div>
   );
 }
-

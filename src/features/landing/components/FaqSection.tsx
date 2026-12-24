@@ -7,8 +7,18 @@ interface FaqItem {
   a: string;
 }
 
-export const FaqSection: React.FC = () => {
+interface FaqSectionProps {
+  section?: {
+    title?: string;
+    subtitle?: string;
+  };
+  asPage?: boolean;
+}
+
+export const FaqSection: React.FC<FaqSectionProps> = ({ section, asPage = false }) => {
   const [openIdx, setOpenIdx] = useState<number | null>(null);
+  const labelText = section?.title || "FAQ (TANYA JAWAB)";
+  const headingText = section?.subtitle || "Pertanyaan yang Sering Diajukan";
 
   const faqs: FaqItem[] = [
     {
@@ -44,11 +54,17 @@ export const FaqSection: React.FC = () => {
         {/* Title */}
         <div className="text-center space-y-4 mb-16">
           <h2 className="text-xs font-bold uppercase tracking-wider text-primary">
-            FAQ (TANYA JAWAB)
+            {labelText}
           </h2>
-          <h3 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight font-display">
-            Pertanyaan yang Sering Diajukan
-          </h3>
+          {asPage ? (
+            <h1 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight font-display">
+              {headingText}
+            </h1>
+          ) : (
+            <h3 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight font-display">
+              {headingText}
+            </h3>
+          )}
           <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
             Menemukan kebingungan mengenai fitur, biaya, atau instalasi? Temukan jawaban cepat Anda di bawah ini.
           </p>

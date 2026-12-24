@@ -26,8 +26,8 @@ function App() {
 
   return (
     <HelmetProvider>
-      <AnalyticsWrapper>
-        <QueryClientProvider client={queryClient}>
+      <QueryClientProvider client={queryClient}>
+        <AnalyticsWrapper>
           <TenantProvider>
             <TenantThemeWrapper>
               {/* AuthProvider wraps the application to preserve compatability facades */}
@@ -48,8 +48,8 @@ function App() {
               <ReactQueryDevtools initialIsOpen={false} />
             </div>
           )}
-        </QueryClientProvider>
-      </AnalyticsWrapper>
+        </AnalyticsWrapper>
+      </QueryClientProvider>
     </HelmetProvider>
   );
 }

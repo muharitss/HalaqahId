@@ -2,7 +2,17 @@ import React from "react";
 import { Check, HeartHandshake } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 
-export const Advantages: React.FC = () => {
+interface AdvantagesProps {
+  section?: {
+    title?: string;
+    subtitle?: string;
+  };
+}
+
+export const Advantages: React.FC<AdvantagesProps> = ({ section }) => {
+  const labelText = section?.title || "KEUNGGULAN KAMI";
+  const headingText =
+    section?.subtitle || "Mengapa HalaqahId Menjadi Pilihan Utama Puluhan Lembaga?";
   const points = [
     {
       title: "Desain Multi-Tenant Skala Besar",
@@ -31,10 +41,10 @@ export const Advantages: React.FC = () => {
           {/* Main Info */}
           <div className="lg:col-span-5 text-left space-y-6">
             <h2 className="text-xs font-bold uppercase tracking-wider text-primary">
-              KEUNGGULAN KAMI
+              {labelText}
             </h2>
             <h3 className="text-3xl sm:text-4xl font-bold text-foreground leading-tight">
-              Mengapa HalaqahId Menjadi Pilihan Utama Puluhan Lembaga?
+              {headingText}
             </h3>
             <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
               Kami tidak hanya membuat pencatatan digital, melainkan membangun ekosistem digitalisasi tahfidz yang aman, andal, mudah dipelajari, dan hemat biaya bagi institusi.

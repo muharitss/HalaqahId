@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { BookOpen, Mail, Phone, MapPin } from "lucide-react";
+import { CONTACT_INFO } from "../constants/contact";
 
 export const Footer: React.FC = () => {
   return (
@@ -22,15 +23,27 @@ export const Footer: React.FC = () => {
             <div className="space-y-2 text-xs sm:text-sm text-muted-foreground pt-2">
               <div className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-primary shrink-0" />
-                <span>muharitss@outlook.com</span>
+                <a
+                  href={`mailto:${CONTACT_INFO.email}`}
+                  className="hover:text-foreground transition-colors"
+                >
+                  {CONTACT_INFO.email}
+                </a>
               </div>
               <div className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-primary shrink-0" />
-                <span>083132212944</span>
+                <a
+                  href={CONTACT_INFO.whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-foreground transition-colors"
+                >
+                  {CONTACT_INFO.phoneDisplay}
+                </a>
               </div>
               <div className="flex items-center gap-2">
                 <MapPin className="w-4 h-4 text-primary shrink-0" />
-                <span className="leading-snug">dsn kalangan, RT./RW/RW.01/00, Gegunung, Tirtohargo, Kec. Kretek, Yogyakarta, Daerah Istimewa Yogyakarta 55772</span>
+                <span className="leading-snug">{CONTACT_INFO.address}</span>
               </div>
             </div>
           </div>
@@ -46,17 +59,17 @@ export const Footer: React.FC = () => {
                   </Link>
                 </li>
                 <li>
-                  <Link to="/features" className="text-xs sm:text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  <Link to="/features#mushaf" className="text-xs sm:text-sm text-muted-foreground hover:text-foreground transition-colors">
                     Input dari Mushaf
                   </Link>
                 </li>
                 <li>
-                  <Link to="/features" className="text-xs sm:text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  <Link to="/features#tahfidz-ai" className="text-xs sm:text-sm text-muted-foreground hover:text-foreground transition-colors">
                     Asisten Tahfidz AI
                   </Link>
                 </li>
                 <li>
-                  <Link to="/features" className="text-xs sm:text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  <Link to="/features#ujian" className="text-xs sm:text-sm text-muted-foreground hover:text-foreground transition-colors">
                     Evaluasi & Ujian
                   </Link>
                 </li>
@@ -82,7 +95,7 @@ export const Footer: React.FC = () => {
                   </Link>
                 </li>
                 <li>
-                  <Link to="#" className="text-xs sm:text-sm text-muted-foreground hover:text-foreground transition-colors">
+                  <Link to="/aplikasi-tahfidz" className="text-xs sm:text-sm text-muted-foreground hover:text-foreground transition-colors">
                     Sekolah Islam
                   </Link>
                 </li>

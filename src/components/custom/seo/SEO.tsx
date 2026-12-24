@@ -1,5 +1,7 @@
 import React from "react";
 import { Helmet } from "react-helmet-async";
+import { usePublicSeoSettings } from "./usePublicSeoSettings";
+import { getSiteOrigin, isSafeAssetUrl, normalizeLandingPath } from "./seo-utils";
 
 export interface SEOProps {
   title?: string;
@@ -17,15 +19,42 @@ export interface SEOProps {
   twitterTitle?: string;
   twitterDescription?: string;
   twitterImage?: string;
-  jsonLd?: Record<string, any> | Record<string, any>[];
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   language?: string;
   themeColor?: string;
 }
 
+function parseOrganizationSchema(
+  rawSchema?: string,
+  socialLinksRaw?: string,
+  logoRaw?: string
+): Record<string, unknown> | null {
+  if (!rawSchema) return null;
+  try {
+    const parsed = JSON.parse(rawSchema);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    if (Object.keys(parsed).length === 0) return null;
+
+    const schema: Record<string, unknown> = { ...parsed };
+    if (!schema.logo && isSafeAssetUrl(logoRaw)) {
+      schema.logo = logoRaw!.trim();
+    }
+    if (!schema.sameAs && socialLinksRaw) {
+      const links = JSON.parse(socialLinksRaw);
+      if (Array.isArray(links) && links.length > 0) {
+        schema.sameAs = links;
+      }
+    }
+    return schema;
+  } catch {
+    return null;
+  }
+}
+
 export const SEO: React.FC<SEOProps> = ({
-  title = "Halaqah ID",
-  description = "Aplikasi manajemen halaqah, monitoring perkembangan hafalan santri, dan administrasi tahfidz modern.",
-  keywords = "aplikasi halaqah, aplikasi tahfidz, monitoring hafalan, administrasi tahfidz, tahfidz quran",
+  title,
+  description,
+  keywords,
   canonical,
   robots = "index, follow",
   author = "Halaqah ID Team",
@@ -42,16 +71,48 @@ export const SEO: React.FC<SEOProps> = ({
   language = "id",
   themeColor = "#0284c7", // Sky 600 default
 }) => {
-  const finalTitle = title.startsWith("Halaqah ID")
-    ? title
-    : title.includes("Halaqah ID")
-    ? title
-    : `Halaqah ID - ${title}`;
-  const cleanPath = typeof window !== "undefined" ? window.location.pathname.replace(/\/+$/, "") || "/" : "/";
-  const currentUrl = canonical || `https://halaqah-id.vercel.app${cleanPath}`;
+  const { data: settings } = usePublicSeoSettings();
 
-  const defaultOgImage = ogImage || "https://halaqah-id.vercel.app/og-image-default.png";
-  const defaultTwitterImage = twitterImage || defaultOgImage;
+  const resolvedTitle = title || settings?.seo_site_title || "Halaqah ID";
+  const resolvedDescription =
+    description ||
+    settings?.seo_default_description ||
+    "Aplikasi manajemen halaqah, monitoring perkembangan hafalan santri, dan administrasi tahfidz modern.";
+  const resolvedKeywords =
+    keywords ||
+    settings?.seo_default_keywords ||
+    "aplikasi halaqah, aplikasi tahfidz, monitoring hafalan, administrasi tahfidz, tahfidz quran";
+
+  const finalTitle = resolvedTitle.startsWith("Halaqah ID")
+    ? resolvedTitle
+    : resolvedTitle.includes("Halaqah ID")
+    ? resolvedTitle
+    : `Halaqah ID - ${resolvedTitle}`;
+
+  const siteOrigin = getSiteOrigin();
+  const cleanPath =
+    typeof window !== "undefined" ? normalizeLandingPath(window.location.pathname) : "/";
+  const currentUrl = canonical || `${siteOrigin}${cleanPath}`;
+
+  const fallbackOgFromSettings = isSafeAssetUrl(settings?.seo_og_image_default)
+    ? settings!.seo_og_image_default!.trim()
+    : null;
+  const fallbackTwitterFromSettings = isSafeAssetUrl(settings?.seo_twitter_image_default)
+    ? settings!.seo_twitter_image_default!.trim()
+    : null;
+
+  const defaultOgImage =
+    ogImage || fallbackOgFromSettings || `${siteOrigin}/og-image-default.png`;
+  const defaultTwitterImage =
+    twitterImage || fallbackTwitterFromSettings || defaultOgImage;
+
+  const resolvedJsonLd =
+    jsonLd ||
+    parseOrganizationSchema(
+      settings?.seo_organization_schema,
+      settings?.seo_social_links,
+      settings?.seo_logo
+    );
 
   return (
     <Helmet>
@@ -60,8 +121,8 @@ export const SEO: React.FC<SEOProps> = ({
 
       {/* Basic Metadata */}
       <title>{finalTitle}</title>
-      <meta name="description" content={description} />
-      <meta name="keywords" content={keywords} />
+      <meta name="description" content={resolvedDescription} />
+      <meta name="keywords" content={resolvedKeywords} />
       <meta name="author" content={author} />
       <meta name="robots" content={robots} />
       <link rel="canonical" href={currentUrl} />
@@ -72,20 +133,20 @@ export const SEO: React.FC<SEOProps> = ({
       <meta property="og:site_name" content="Halaqah ID" />
       <meta property="og:type" content={ogType} />
       <meta property="og:title" content={ogTitle || finalTitle} />
-      <meta property="og:description" content={ogDescription || description} />
+      <meta property="og:description" content={ogDescription || resolvedDescription} />
       <meta property="og:image" content={defaultOgImage} />
       <meta property="og:url" content={ogUrl || currentUrl} />
 
       {/* Twitter Card Tags */}
       <meta name="twitter:card" content={twitterCard} />
       <meta name="twitter:title" content={twitterTitle || ogTitle || finalTitle} />
-      <meta name="twitter:description" content={twitterDescription || ogDescription || description} />
+      <meta name="twitter:description" content={twitterDescription || ogDescription || resolvedDescription} />
       <meta name="twitter:image" content={defaultTwitterImage} />
 
       {/* JSON-LD Structured Data */}
-      {jsonLd && (
+      {resolvedJsonLd && (
         <script type="application/ld+json">
-          {JSON.stringify(jsonLd)}
+          {JSON.stringify(resolvedJsonLd)}
         </script>
       )}
     </Helmet>

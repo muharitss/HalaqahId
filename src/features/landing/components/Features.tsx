@@ -3,7 +3,18 @@ import { BookOpen, ClipboardList, Play, Sparkles } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
-export const Features: React.FC = () => {
+interface FeaturesProps {
+  section?: {
+    title?: string;
+    subtitle?: string;
+  };
+}
+
+export const Features: React.FC<FeaturesProps> = ({ section }) => {
+  const labelText = section?.title || "FITUR SISTEM";
+  const headingText =
+    section?.subtitle || "Didesain Khusus untuk Alur Kerja Pembelajaran Quran";
+
   return (
     <section className="py-16 sm:py-24 bg-background text-left border-b border-border" id="fitur">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -11,10 +22,10 @@ export const Features: React.FC = () => {
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
           <h2 className="text-xs font-bold uppercase tracking-wider text-primary">
-            FITUR SISTEM
+            {labelText}
           </h2>
-          <h3 className="text-headline-lg font-headline-lg text-foreground font-display font-bold tracking-tight">
-            Didesain Khusus untuk Alur Kerja Pembelajaran Quran
+          <h3 className="text-3xl sm:text-4xl text-foreground font-display font-bold tracking-tight">
+            {headingText}
           </h3>
           <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
             Menyajikan kemudahan pengelolaan administrasi kelas tahfidz terintegrasi dalam satu sistem.

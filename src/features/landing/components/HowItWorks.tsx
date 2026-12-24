@@ -1,7 +1,17 @@
 import React from "react";
 import { Building2, ClipboardCheck, Printer } from "lucide-react";
 
-export const HowItWorks: React.FC = () => {
+interface HowItWorksProps {
+  section?: {
+    title?: string;
+    subtitle?: string;
+  };
+}
+
+export const HowItWorks: React.FC<HowItWorksProps> = ({ section }) => {
+  const labelText = section?.title || "ALUR KERJA";
+  const headingText =
+    section?.subtitle || "3 Langkah Praktis Mulai Menggunakan HalaqahId";
   const steps = [
     {
       num: 1,
@@ -30,10 +40,10 @@ export const HowItWorks: React.FC = () => {
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
           <h2 className="text-xs font-bold uppercase tracking-wider text-primary">
-            ALUR KERJA
+            {labelText}
           </h2>
-          <h3 className="text-headline-lg font-headline-lg text-foreground font-display font-bold tracking-tight">
-            3 Langkah Praktis Mulai Menggunakan HalaqahId
+          <h3 className="text-3xl sm:text-4xl text-foreground font-display font-bold tracking-tight">
+            {headingText}
           </h3>
           <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
             Digitalisasi manajemen Tahfidz tanpa kerumitan administrasi fisik.

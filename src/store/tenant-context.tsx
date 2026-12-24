@@ -3,7 +3,33 @@ import React, { createContext, useContext, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { tenantApi } from "@/lib/api/tenant.api";
 import { getTenantSlugFromUrl } from "@/utils/tenant";
+import { normalizeLandingPath } from "@/components/custom/seo/seo-utils";
+import { PUBLIC_MARKETING_PATHS } from "@/features/landing/constants/seo-landings";
 import type { Tenant, TenantBrand, TenantTerminology, TenantFeature } from "@/types";
+
+function shouldResolveTenantForCurrentLocation(slug: string | null): boolean {
+  if (!slug) return false;
+  if (typeof window === "undefined") return true;
+
+  const hasExplicitTenantParam = Boolean(
+    window.location?.search && new URLSearchParams(window.location.search).get("tenant")
+  );
+  if (hasExplicitTenantParam || import.meta.env.VITE_TENANT_MODE === "single") {
+    return true;
+  }
+
+  const defaultFallbackSlug = (import.meta.env.VITE_DEFAULT_TENANT_SLUG || "default").toLowerCase();
+  if (slug !== defaultFallbackSlug) {
+    return true;
+  }
+
+  const normalizedPath = normalizeLandingPath(window.location?.pathname || "/");
+  if (PUBLIC_MARKETING_PATHS.has(normalizedPath) || normalizedPath.startsWith("/blog/")) {
+    return false;
+  }
+
+  return true;
+}
 
 interface TenantContextType {
   tenant: Tenant | null;
@@ -23,6 +49,7 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const slug = useMemo(() => getTenantSlugFromUrl(), []);
+  const shouldResolve = useMemo(() => shouldResolveTenantForCurrentLocation(slug), [slug]);
 
   // Fetch base tenant information
   const {
@@ -32,7 +59,7 @@ export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({
   } = useQuery({
     queryKey: ["tenant", slug],
     queryFn: () => (slug ? tenantApi.resolve(slug) : Promise.resolve({ success: false, data: null as any })),
-    enabled: !!slug,
+    enabled: shouldResolve,
     retry: 1,
     staleTime: 1000 * 60 * 10, // 10 minutes cache
   });

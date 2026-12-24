@@ -59,6 +59,14 @@ export function SeoSettingsCard({
               />
             </div>
             <div className="space-y-2">
+              <Label>Google Search Console Verification</Label>
+              <Input
+                value={formData.seo_google_verification || ""}
+                onChange={(e) => handleInputChange("seo_google_verification", e.target.value)}
+                placeholder="Kode verifikasi meta google-site-verification"
+              />
+            </div>
+            <div className="space-y-2">
               <Label>Favicon URL</Label>
               <Input
                 value={formData.seo_favicons || ""}

@@ -15,34 +15,28 @@ interface Testimonial {
   quote: string;
 }
 
+interface TestimonialSectionMeta {
+  title: string;
+  subtitle: string;
+  is_active: boolean;
+  order: number;
+}
+
+const DEFAULT_SECTION_META: TestimonialSectionMeta = {
+  title: "TESTIMONI PENGGUNA",
+  subtitle: "Apa Kata Mereka yang Telah Menggunakan HalaqahId?",
+  is_active: false,
+  order: 6,
+};
+
 export function TestimonialsCard() {
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
+  const [sectionMeta, setSectionMeta] = useState<TestimonialSectionMeta>(DEFAULT_SECTION_META);
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [quote, setQuote] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-
-  const defaultTestimonials = [
-    {
-      id: "1",
-      name: "Ustadz Ahmad Fauzi",
-      role: "Koordinator Tahfidz Ponpes Al-Hidayah",
-      quote: "Sebelum menggunakan HalaqahId, kami butuh waktu 3 hari setiap akhir bulan hanya untuk merekap kartu setoran santri menjadi laporan bulanan. Sekarang, laporan tersebut siap dalam 5 detik saja!"
-    },
-    {
-      id: "2",
-      name: "Ustadzah Sarah Anindita",
-      role: "Pengajar Rumah Tahfidz Quran Ar-Rahman",
-      quote: "Fitur pencatatan setoran langsung dari lembaran mushaf sangat memudahkan asatidz saat menyimak hafalan santri di kelas. Rekap data jadi lebih rapi dan transparan."
-    },
-    {
-      id: "3",
-      name: "Ustadz Rizky Pratama",
-      role: "Pimpinan Yayasan Quran Mulia",
-      quote: "Sistem absensi dan laporan hasil belajar PDF sangat membantu kami dalam memantau perkembangan hafalan santri secara berkala. Orang tua santri juga sangat mengapresiasi kerapian datanya."
-    }
-  ];
 
   useEffect(() => {
     fetchTestimonials();
@@ -55,17 +49,23 @@ export function TestimonialsCard() {
       if (res && res.success) {
         const sections = res.data;
         const testimonialsSec = sections.find((s: any) => s.section_key === "testimonials");
-        if (testimonialsSec && testimonialsSec.content) {
-          const contentData = testimonialsSec.content;
-          if (Array.isArray(contentData)) {
-            setTestimonials(contentData);
-          } else {
-            // content exists but is not an array, initialize default
-            await saveToBackend(defaultTestimonials);
-          }
+        if (testimonialsSec) {
+          setSectionMeta({
+            title: testimonialsSec.title || DEFAULT_SECTION_META.title,
+            subtitle: testimonialsSec.subtitle || DEFAULT_SECTION_META.subtitle,
+            is_active:
+              typeof testimonialsSec.is_active === "boolean"
+                ? testimonialsSec.is_active
+                : DEFAULT_SECTION_META.is_active,
+            order:
+              typeof testimonialsSec.order === "number"
+                ? testimonialsSec.order
+                : DEFAULT_SECTION_META.order,
+          });
+          setTestimonials(Array.isArray(testimonialsSec.content) ? testimonialsSec.content : []);
         } else {
-          // testimonials section does not exist in DB yet, initialize it
-          await saveToBackend(defaultTestimonials);
+          setSectionMeta(DEFAULT_SECTION_META);
+          setTestimonials([]);
         }
       }
     } catch (e) {
@@ -79,11 +79,11 @@ export function TestimonialsCard() {
   const saveToBackend = async (data: Testimonial[]) => {
     try {
       await landingService.updateAdminSection("testimonials", {
-        title: "TESTIMONI PENGGUNA",
-        subtitle: "Apa Kata Mereka yang Telah Menggunakan HalaqahId?",
+        title: sectionMeta.title,
+        subtitle: sectionMeta.subtitle,
         content: data,
-        is_active: true,
-        order: 5,
+        is_active: sectionMeta.is_active,
+        order: sectionMeta.order,
       });
       setTestimonials(data);
     } catch (e) {

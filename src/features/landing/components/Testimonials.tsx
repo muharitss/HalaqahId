@@ -44,7 +44,7 @@ export const Testimonials: React.FC<TestimonialsProps> = ({ section }) => {
           <h2 className="text-xs font-bold uppercase tracking-wider text-primary">
             {titleText}
           </h2>
-          <h3 className="text-headline-lg font-headline-lg text-foreground font-display font-bold tracking-tight">
+          <h3 className="text-3xl sm:text-4xl text-foreground font-display font-bold tracking-tight">
             {subtitleText}
           </h3>
           <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">

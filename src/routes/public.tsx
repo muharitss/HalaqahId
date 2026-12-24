@@ -49,6 +49,16 @@ const PublicSuspense = ({ children }: { children: React.ReactNode }) => (
 export const publicRoutes: RouteObject[] = [
   // ── Public: Portal Orang Tua (tanpa DashboardLayout) ─────────────────────
   {
+    path: "/portal",
+    element: <PortalWrapper />,
+    children: [
+      {
+        index: true,
+        element: <PortalLoginPage />,
+      },
+    ],
+  },
+  {
     path: "/:slug/portal",
     element: <PortalWrapper />,
     children: [

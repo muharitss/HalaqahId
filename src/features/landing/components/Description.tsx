@@ -2,7 +2,18 @@ import React from "react";
 import { AlertTriangle, Check, ShieldCheck, FileX, MessageSquareOff, Clock3 } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 
-export const Description: React.FC = () => {
+interface DescriptionProps {
+  section?: {
+    title?: string;
+    subtitle?: string;
+  };
+}
+
+export const Description: React.FC<DescriptionProps> = ({ section }) => {
+  const labelText = section?.title || "APA ITU HALAQAH ID?";
+  const headingText =
+    section?.subtitle || "Pusat Kontrol Digital untuk Kemajuan Tahfidz Lembaga Anda";
+
   return (
     <section className="py-16 sm:py-24 bg-muted/30 text-left border-b border-border">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -10,10 +21,10 @@ export const Description: React.FC = () => {
         {/* Section Header */}
         <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
           <h2 className="text-xs font-bold uppercase tracking-wider text-primary">
-            APA ITU HALAQAH ID?
+            {labelText}
           </h2>
-          <h3 className="text-headline-lg font-headline-lg text-foreground font-display font-bold tracking-tight">
-            Pusat Kontrol Digital untuk Kemajuan Tahfidz Lembaga Anda
+          <h3 className="text-3xl sm:text-4xl text-foreground font-display font-bold tracking-tight">
+            {headingText}
           </h3>
           <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
             HalaqahId menjembatani kebutuhan yayasan, ustadz pengajar, santri, dan orang tua dalam satu ruang digital yang tenang dan terfokus. Kami menghilangkan tumpukan kertas administrasi agar Anda bisa fokus pada kualitas hafalan.

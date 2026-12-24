@@ -10,12 +10,14 @@ export interface HeroProps {
   title?: string;
   subtitle?: string;
   keyword?: string;
+  hasFeaturesSection?: boolean;
 }
 
 export const Hero: React.FC<HeroProps> = ({
   title = "Mengelola Halaqah, Lebih Mudah dan Terarah.",
   subtitle = "Platform digital untuk membantu pengelolaan halaqah, santri, pengajar, dan perkembangan hafalan Al-Qur'an dalam satu tempat.",
   keyword = "Platform Manajemen Halaqah",
+  hasFeaturesSection = true,
 }) => {
   const { leading, accent } = splitHeroHeadline(title);
 
@@ -74,7 +76,7 @@ export const Hero: React.FC<HeroProps> = ({
                 size="lg"
                 className="bg-[var(--hero-cta-bg)] hover:bg-[var(--hero-cta-hover)] text-white rounded-xl h-12 px-7 text-sm font-semibold shadow-[0_12px_24px_-8px_rgba(96,165,14,0.45)] hover:shadow-[0_16px_28px_-8px_rgba(96,165,14,0.55)] hover:-translate-y-0.5 transition-all duration-200 w-full sm:w-auto group"
               >
-                <Link to="/register">
+                <Link to="/register-tenant">
                   Mulai Sekarang
                   <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
@@ -86,10 +88,17 @@ export const Hero: React.FC<HeroProps> = ({
                 size="lg"
                 className="bg-[var(--hero-surface)] text-[var(--hero-text)] border-[var(--hero-border)] hover:bg-[var(--hero-soft-green)] hover:border-[var(--hero-brand)]/35 hover:text-[var(--hero-text)] hover:-translate-y-0.5 rounded-xl h-12 px-6 text-sm font-semibold shadow-none transition-all duration-200 w-full sm:w-auto"
               >
-                <a href="#fitur">
-                  Pelajari Fitur
-                  <ChevronRight className="w-4 h-4 text-[var(--hero-text-muted)]" />
-                </a>
+                {hasFeaturesSection ? (
+                  <a href="#fitur">
+                    Pelajari Fitur
+                    <ChevronRight className="w-4 h-4 text-[var(--hero-text-muted)]" />
+                  </a>
+                ) : (
+                  <Link to="/features">
+                    Pelajari Fitur
+                    <ChevronRight className="w-4 h-4 text-[var(--hero-text-muted)]" />
+                  </Link>
+                )}
               </Button>
             </div>
 
