@@ -1,147 +1,124 @@
 import React, { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { SEO } from "@/components/custom/seo/SEO";
 import { Header } from "@/features/landing/components/Header";
 import { Footer } from "@/features/landing/components/Footer";
-import { Search, Calendar, User, Clock, ChevronRight } from "lucide-react";
+import { Search, Calendar, User, Clock, ChevronRight, ChevronLeft } from "lucide-react";
 import { blogService } from "../api";
+import {
+  buildPaginationPages,
+  formatBlogDate,
+  normalizeBlogPage,
+} from "../utils/blogUtils";
 
-interface BlogPost {
-  id_post: number;
-  title: string;
-  slug: string;
-  excerpt: string;
-  published_at: string;
-  reading_time: number;
-  thumbnail?: string;
-  category?: { name: string; slug: string };
-  author?: { name: string };
-}
-
-interface Category {
-  id_category: number;
-  name: string;
-  slug: string;
-}
-
-interface Tag {
-  id_tag: number;
-  name: string;
-  slug: string;
-}
+const POSTS_PER_PAGE = 9;
 
 export default function BlogListPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const [posts, setPosts] = useState<BlogPost[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [tags, setTags] = useState<Tag[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [total, setTotal] = useState(0);
 
-  // Search & filter query variables
   const searchQuery = searchParams.get("search") || "";
   const categoryQuery = searchParams.get("category") || "";
   const tagQuery = searchParams.get("tag") || "";
-  const pageQuery = parseInt(searchParams.get("page") || "1");
+  const pageQuery = normalizeBlogPage(searchParams.get("page"));
 
   const [searchInput, setSearchInput] = useState(searchQuery);
 
   useEffect(() => {
-    // Fetch categories and tags once
-    const fetchMetadata = async () => {
-      try {
-        const [catRes, tagRes] = await Promise.all([
-          blogService.getCategories(),
-          blogService.getTags(),
-        ]);
-        if (catRes && catRes.success) setCategories(catRes.data);
-        if (tagRes && tagRes.success) setTags(tagRes.data);
-      } catch (e) {
-        console.error("Gagal memuat metadata blog:", e);
-      }
-    };
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
 
-    fetchMetadata();
-  }, []);
+  const categoriesQuery = useQuery({
+    queryKey: ["blog", "categories"],
+    queryFn: () => blogService.getCategories(),
+  });
 
-  useEffect(() => {
-    // Fetch posts based on filters
-    const fetchPosts = async () => {
-      setLoading(true);
-      try {
-        const params: any = { page: pageQuery, limit: 9 };
-        if (searchQuery) params.search = searchQuery;
-        if (categoryQuery) params.category = categoryQuery;
-        if (tagQuery) params.tag = tagQuery;
+  const tagsQuery = useQuery({
+    queryKey: ["blog", "tags"],
+    queryFn: () => blogService.getTags(),
+  });
 
-        const res = await blogService.getPosts(params);
-        if (res && res.success) {
-          setPosts(res.data.posts);
-          setTotal(res.data.total);
-        }
-      } catch (e) {
-        console.error("Gagal memuat daftar artikel:", e);
-      } finally {
-        setLoading(false);
-      }
-    };
+  const postsQuery = useQuery({
+    queryKey: [
+      "blog",
+      "posts",
+      {
+        page: pageQuery,
+        search: searchQuery,
+        category: categoryQuery,
+        tag: tagQuery,
+      },
+    ],
+    queryFn: () =>
+      blogService.getPosts({
+        page: pageQuery,
+        limit: POSTS_PER_PAGE,
+        ...(searchQuery ? { search: searchQuery } : {}),
+        ...(categoryQuery ? { category: categoryQuery } : {}),
+        ...(tagQuery ? { tag: tagQuery } : {}),
+      }),
+  });
 
-    fetchPosts();
-  }, [searchQuery, categoryQuery, tagQuery, pageQuery]);
+  const categories = categoriesQuery.data?.success ? categoriesQuery.data.data : [];
+  const tags = tagsQuery.data?.success ? tagsQuery.data.data : [];
+  const posts = postsQuery.data?.success ? postsQuery.data.data.posts : [];
+  const total = postsQuery.data?.success ? postsQuery.data.data.total : 0;
+
+  const updateParams = (mutate: (next: URLSearchParams) => void) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      mutate(next);
+      return next;
+    });
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setSearchParams((prev) => {
-      if (searchInput) {
-        prev.set("search", searchInput);
+    const trimmed = searchInput.trim();
+    updateParams((next) => {
+      if (trimmed) {
+        next.set("search", trimmed);
       } else {
-        prev.delete("search");
+        next.delete("search");
       }
-      prev.set("page", "1");
-      return prev;
+      next.set("page", "1");
     });
   };
 
   const handleCategorySelect = (slug: string) => {
-    setSearchParams((prev) => {
+    updateParams((next) => {
       if (slug) {
-        prev.set("category", slug);
+        next.set("category", slug);
       } else {
-        prev.delete("category");
+        next.delete("category");
       }
-      prev.delete("tag"); // clear tag filter when category changes
-      prev.set("page", "1");
-      return prev;
+      next.delete("tag");
+      next.set("page", "1");
     });
   };
 
   const handleTagSelect = (slug: string) => {
-    setSearchParams((prev) => {
+    updateParams((next) => {
       if (slug) {
-        prev.set("tag", slug);
+        next.set("tag", slug);
       } else {
-        prev.delete("tag");
+        next.delete("tag");
       }
-      prev.delete("category"); // clear category filter when tag changes
-      prev.set("page", "1");
-      return prev;
+      next.delete("category");
+      next.set("page", "1");
     });
   };
 
   const handlePageChange = (newPage: number) => {
-    setSearchParams((prev) => {
-      prev.set("page", newPage.toString());
-      return prev;
+    if (newPage < 1 || newPage > totalPages) return;
+    updateParams((next) => {
+      next.set("page", newPage.toString());
     });
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const formatDate = (dateStr: string) => {
-    if (!dateStr) return "";
-    const d = new Date(dateStr);
-    return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
-  };
-
-  const totalPages = Math.ceil(total / 9);
+  const totalPages = Math.ceil(total / POSTS_PER_PAGE);
+  const paginationPages = buildPaginationPages(pageQuery, totalPages, 5);
 
   return (
     <div className="flex flex-col min-h-screen text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-950">
@@ -155,10 +132,11 @@ export default function BlogListPage() {
 
       <main className="flex-1 py-12 text-left">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
-          
           {/* Breadcrumb */}
           <div className="flex items-center gap-2 text-xs sm:text-sm text-slate-400 font-bold">
-            <Link to="/" className="hover:text-primary transition-colors">Home</Link>
+            <Link to="/" className="hover:text-primary transition-colors">
+              Home
+            </Link>
             <ChevronRight size={14} />
             <span className="text-slate-600 dark:text-slate-300">Blog</span>
           </div>
@@ -175,10 +153,8 @@ export default function BlogListPage() {
 
           {/* Search and Filters */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-4">
-            
             {/* Left sidebar filters */}
             <div className="lg:col-span-3 space-y-6">
-              
               {/* Search form */}
               <form onSubmit={handleSearchSubmit} className="relative">
                 <input
@@ -193,9 +169,12 @@ export default function BlogListPage() {
 
               {/* Categories */}
               <div className="space-y-3">
-                <h4 className="font-bold text-slate-800 dark:text-white text-sm uppercase tracking-wider">Kategori</h4>
+                <h4 className="font-bold text-slate-800 dark:text-white text-sm uppercase tracking-wider">
+                  Kategori
+                </h4>
                 <div className="flex flex-col gap-2">
                   <button
+                    type="button"
                     onClick={() => handleCategorySelect("")}
                     className={`px-4 py-2 rounded-xl text-xs font-bold text-left transition-all ${
                       !categoryQuery && !tagQuery
@@ -207,6 +186,7 @@ export default function BlogListPage() {
                   </button>
                   {categories.map((cat) => (
                     <button
+                      type="button"
                       key={cat.id_category}
                       onClick={() => handleCategorySelect(cat.slug)}
                       className={`px-4 py-2 rounded-xl text-xs font-bold text-left transition-all ${
@@ -223,10 +203,13 @@ export default function BlogListPage() {
 
               {/* Tags */}
               <div className="space-y-3">
-                <h4 className="font-bold text-slate-800 dark:text-white text-sm uppercase tracking-wider">Tag Populer</h4>
+                <h4 className="font-bold text-slate-800 dark:text-white text-sm uppercase tracking-wider">
+                  Tag Populer
+                </h4>
                 <div className="flex flex-wrap gap-2">
                   {tags.map((tag) => (
                     <button
+                      type="button"
                       key={tag.id_tag}
                       onClick={() => handleTagSelect(tag.slug)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
@@ -240,21 +223,43 @@ export default function BlogListPage() {
                   ))}
                 </div>
               </div>
-
             </div>
 
             {/* Right main posts area */}
             <div className="lg:col-span-9">
-              {loading ? (
+              {postsQuery.isLoading ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   {[...Array(6)].map((_, i) => (
-                    <div key={i} className="animate-pulse bg-slate-50 dark:bg-slate-900 border rounded-2xl h-80" />
+                    <div
+                      key={i}
+                      className="animate-pulse bg-slate-50 dark:bg-slate-900 border rounded-2xl h-80"
+                    />
                   ))}
+                </div>
+              ) : postsQuery.isError ? (
+                <div className="py-20 text-center border border-dashed border-red-200 dark:border-red-900/50 rounded-3xl space-y-4">
+                  <p className="text-slate-700 dark:text-slate-200 font-bold text-lg">
+                    Gagal memuat daftar artikel
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Terjadi gangguan koneksi ke server. Silakan coba beberapa saat lagi.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => postsQuery.refetch()}
+                    className="px-5 py-2.5 bg-primary text-white text-xs font-bold rounded-xl hover:bg-primary/90 transition-colors"
+                  >
+                    Coba Lagi
+                  </button>
                 </div>
               ) : posts.length === 0 ? (
                 <div className="py-20 text-center border border-dashed rounded-3xl space-y-4">
-                  <p className="text-slate-400 font-bold text-lg">Tidak ada artikel ditemukan</p>
-                  <p className="text-xs text-slate-550">Coba ganti filter pencarian atau kategori Anda.</p>
+                  <p className="text-slate-400 font-bold text-lg">
+                    Tidak ada artikel ditemukan
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Coba ganti filter pencarian atau kategori Anda.
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-8">
@@ -267,7 +272,11 @@ export default function BlogListPage() {
                       >
                         <div>
                           {post.thumbnail && (
-                            <img src={post.thumbnail} alt={post.title} className="w-full h-44 object-cover" />
+                            <img
+                              src={post.thumbnail}
+                              alt={post.title}
+                              className="w-full h-44 object-cover"
+                            />
                           )}
                           <div className="p-5 space-y-3">
                             {post.category && (
@@ -278,7 +287,7 @@ export default function BlogListPage() {
                             <h3 className="text-base font-black text-slate-900 dark:text-white leading-snug line-clamp-2 hover:text-primary transition-colors">
                               <Link to={`/blog/${post.slug}`}>{post.title}</Link>
                             </h3>
-                            <p className="text-slate-500 dark:text-slate-450 text-xs sm:text-sm line-clamp-3 leading-relaxed">
+                            <p className="text-slate-500 dark:text-slate-400 text-xs sm:text-sm line-clamp-3 leading-relaxed">
                               {post.excerpt}
                             </p>
                           </div>
@@ -292,7 +301,7 @@ export default function BlogListPage() {
                           <div className="flex items-center gap-3">
                             <span className="flex items-center gap-1">
                               <Calendar size={12} />
-                              {formatDate(post.published_at)}
+                              {formatBlogDate(post.published_at)}
                             </span>
                             <span className="flex items-center gap-1">
                               <Clock size={12} />
@@ -304,35 +313,53 @@ export default function BlogListPage() {
                     ))}
                   </div>
 
-                  {/* Pagination */}
+                  {/* Windowed Pagination */}
                   {totalPages > 1 && (
-                    <div className="flex items-center justify-center gap-2 pt-6">
-                      {[...Array(totalPages)].map((_, i) => {
-                        const pageNum = i + 1;
+                    <div className="flex flex-wrap items-center justify-center gap-2 pt-6">
+                      <button
+                        type="button"
+                        onClick={() => handlePageChange(pageQuery - 1)}
+                        disabled={pageQuery <= 1}
+                        aria-label="Halaman sebelumnya"
+                        className="w-10 h-10 rounded-xl text-sm font-bold flex items-center justify-center bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                      >
+                        <ChevronLeft size={16} />
+                      </button>
+
+                      {paginationPages.map((pageNum) => {
                         const isCurrent = pageNum === pageQuery;
                         return (
                           <button
+                            type="button"
                             key={pageNum}
                             onClick={() => handlePageChange(pageNum)}
+                            aria-current={isCurrent ? "page" : undefined}
                             className={`w-10 h-10 rounded-xl text-sm font-bold transition-all ${
                               isCurrent
                                 ? "bg-primary text-white shadow-md shadow-primary/20"
-                                : "bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 text-slate-600 dark:text-slate-400"
+                                : "bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400"
                             }`}
                           >
                             {pageNum}
                           </button>
                         );
                       })}
+
+                      <button
+                        type="button"
+                        onClick={() => handlePageChange(pageQuery + 1)}
+                        disabled={pageQuery >= totalPages}
+                        aria-label="Halaman berikutnya"
+                        className="w-10 h-10 rounded-xl text-sm font-bold flex items-center justify-center bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+                      >
+                        <ChevronRight size={16} />
+                      </button>
                     </div>
                   )}
-
                 </div>
               )}
             </div>
-
           </div>
-
         </div>
       </main>
 

@@ -1,111 +1,56 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { SEO } from "@/components/custom/seo/SEO";
 import { Header } from "@/features/landing/components/Header";
 import { Footer } from "@/features/landing/components/Footer";
 import { Calendar, Clock, ChevronRight, Share2, Eye, ArrowLeft, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { blogService } from "../api";
+import { formatBlogDate, parseBlogContentWithToc } from "../utils/blogUtils";
 
-interface BlogPostDetail {
-  id_post: number;
-  title: string;
-  slug: string;
-  excerpt?: string;
-  content: string;
-  published_at: string;
-  reading_time: number;
-  view_count: number;
-  thumbnail?: string;
-  meta_title?: string;
-  meta_description?: string;
-  meta_keywords?: string;
-  canonical_url?: string;
-  og_image?: string;
-  category?: { name: string; slug: string };
-  author?: { name: string; email: string };
-  tags?: { tag: { name: string; slug: string } }[];
-}
-
-interface TocItem {
-  id: string;
-  text: string;
-}
+const getErrorStatus = (error: unknown): number | undefined => {
+  if (error && typeof error === "object" && "response" in error) {
+    const response = (error as { response?: { status?: number } }).response;
+    return response?.status;
+  }
+  return undefined;
+};
 
 export default function BlogDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const [data, setData] = useState<{
-    post: BlogPostDetail;
-    related: BlogPostDetail[];
-    prevNext: { prev: BlogPostDetail | null; next: BlogPostDetail | null };
-  } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [toc, setToc] = useState<TocItem[]>([]);
 
   useEffect(() => {
-    const fetchPostDetail = async () => {
-      if (!slug) return;
-      setLoading(true);
-      try {
-        const res = await blogService.getPostBySlug(slug);
-        if (res && res.success) {
-          setData(res.data);
-          generateToc(res.data.post.content);
-        } else {
-          navigate("/404");
-        }
-      } catch (error) {
-        console.error("Gagal memuat detail artikel:", error);
-        navigate("/404");
-      } finally {
-        setLoading(false);
-      }
-    };
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }, [slug]);
 
-    fetchPostDetail();
-  }, [slug, navigate]);
+  const postQuery = useQuery({
+    queryKey: ["blog", "post", slug],
+    queryFn: () => blogService.getPostBySlug(slug!),
+    enabled: Boolean(slug),
+    retry: (failureCount, err) => getErrorStatus(err) !== 404 && failureCount < 1,
+  });
 
-  // Generate Table of Contents by parsing H2 headings in content
-  const generateToc = (htmlContent: string) => {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(htmlContent, "text/html");
-    const headings = doc.querySelectorAll("h2");
-    const items: TocItem[] = [];
+  const isNotFound =
+    getErrorStatus(postQuery.error) === 404 ||
+    (postQuery.isSuccess && (!postQuery.data?.success || !postQuery.data.data?.post));
 
-    headings.forEach((heading, idx) => {
-      // Assign an ID if not exists
-      const text = heading.textContent || "";
-      const id = heading.id || `heading-${idx}`;
-      heading.id = id;
-      items.push({ id, text });
-    });
+  useEffect(() => {
+    if (isNotFound) {
+      navigate("/404", { replace: true });
+    }
+  }, [isNotFound, navigate]);
 
-    setToc(items);
-  };
+  const postContent = postQuery.data?.data?.post?.content || "";
+  const { html: parsedHtml, toc } = useMemo(
+    () => parseBlogContentWithToc(postContent),
+    [postContent]
+  );
 
-  // Modify HTML to inject IDs into H2 tags for anchor links to work
-  const getParsedContent = (htmlContent: string) => {
-    const parser = new DOMParser();
-    const doc = parser.parseFromString(htmlContent, "text/html");
-    const headings = doc.querySelectorAll("h2");
-    
-    headings.forEach((heading, idx) => {
-      heading.id = `heading-${idx}`;
-    });
-
-    return doc.body.innerHTML;
-  };
-
-  const formatDate = (dateStr: string) => {
-    if (!dateStr) return "";
-    const d = new Date(dateStr);
-    return d.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-  };
-
-  const shareLink = (platform: string) => {
+  const shareLink = async (platform: string) => {
     const url = encodeURIComponent(window.location.href);
-    const title = encodeURIComponent(data?.post.title || "");
+    const title = encodeURIComponent(postQuery.data?.data?.post?.title || "");
 
     let shareUrl = "";
     switch (platform) {
@@ -119,8 +64,12 @@ export default function BlogDetailPage() {
         shareUrl = `https://twitter.com/intent/tweet?url=${url}&text=${title}`;
         break;
       case "copy":
-        navigator.clipboard.writeText(window.location.href);
-        toast.success("Link berhasil disalin ke clipboard!");
+        try {
+          await navigator.clipboard.writeText(window.location.href);
+          toast.success("Link berhasil disalin ke clipboard!");
+        } catch {
+          toast.error("Gagal menyalin link. Silakan salin manual dari address bar.");
+        }
         return;
     }
 
@@ -129,7 +78,7 @@ export default function BlogDetailPage() {
     }
   };
 
-  if (loading) {
+  if (postQuery.isLoading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen">
         <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
@@ -138,24 +87,55 @@ export default function BlogDetailPage() {
     );
   }
 
-  if (!data) return null;
+  if (isNotFound) return null;
 
-  const { post, related, prevNext } = data;
+  if (postQuery.isError || !postQuery.data?.data?.post) {
+    return (
+      <div className="flex flex-col min-h-screen text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-950">
+        <Header />
+        <main className="flex-1 flex flex-col items-center justify-center px-6 py-20 text-center space-y-4">
+          <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+            Gagal memuat artikel
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md">
+            Terjadi gangguan saat mengambil artikel dari server. Silakan coba lagi beberapa saat.
+          </p>
+          <div className="flex items-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => postQuery.refetch()}
+              className="px-5 py-2.5 bg-primary text-white text-xs font-bold rounded-xl hover:bg-primary/90 transition-colors"
+            >
+              Coba Lagi
+            </button>
+            <Link
+              to="/blog"
+              className="px-5 py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+            >
+              Kembali ke Blog
+            </Link>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
-  // JSON-LD Article Schema
+  const { post, related, prevNext } = postQuery.data.data;
+
+  // JSON-LD BlogPosting Schema
   const articleSchema = {
     "@context": "https://schema.org",
-    "@type": "NewsArticle",
-    "headline": post.title,
-    "image": [
+    "@type": "BlogPosting",
+    headline: post.title,
+    image: [
       post.thumbnail || post.og_image || "https://halaqah-id.vercel.app/og-image-default.png",
     ],
-    "datePublished": post.published_at,
-    "dateModified": post.published_at,
-    "author": {
+    datePublished: post.published_at || undefined,
+    dateModified: post.updated_at || post.published_at || undefined,
+    author: {
       "@type": "Person",
-      "name": post.author?.name || "Admin",
-      "email": post.author?.email || "support@halaqah.id",
+      name: post.author?.name || "Admin",
     },
   };
 
@@ -163,12 +143,13 @@ export default function BlogDetailPage() {
     <div className="flex flex-col min-h-screen text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-950">
       <SEO
         title={post.meta_title || post.title}
-        description={post.meta_description || post.excerpt}
-        keywords={post.meta_keywords}
-        canonical={post.canonical_url}
+        description={post.meta_description || post.excerpt || undefined}
+        keywords={post.meta_keywords || undefined}
+        canonical={post.canonical_url || undefined}
+        ogType="article"
         ogTitle={post.title}
-        ogDescription={post.meta_description || post.excerpt}
-        ogImage={post.og_image || post.thumbnail}
+        ogDescription={post.meta_description || post.excerpt || undefined}
+        ogImage={post.og_image || post.thumbnail || undefined}
         jsonLd={articleSchema}
       />
 
@@ -176,16 +157,22 @@ export default function BlogDetailPage() {
 
       <main className="flex-1 py-12 text-left">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          
           {/* Breadcrumb */}
           <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-400 font-bold mb-8">
-            <Link to="/" className="hover:text-primary transition-colors">Home</Link>
+            <Link to="/" className="hover:text-primary transition-colors">
+              Home
+            </Link>
             <ChevronRight size={14} />
-            <Link to="/blog" className="hover:text-primary transition-colors">Blog</Link>
+            <Link to="/blog" className="hover:text-primary transition-colors">
+              Blog
+            </Link>
             {post.category && (
               <>
                 <ChevronRight size={14} />
-                <Link to={`/blog?category=${post.category.slug}`} className="hover:text-primary transition-colors">
+                <Link
+                  to={`/blog?category=${post.category.slug}`}
+                  className="hover:text-primary transition-colors"
+                >
                   {post.category.name}
                 </Link>
               </>
@@ -195,10 +182,8 @@ export default function BlogDetailPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-            
             {/* Main Article Content */}
             <article className="lg:col-span-8 space-y-8">
-              
               {/* Category & Title */}
               <div className="space-y-4">
                 {post.category && (
@@ -221,7 +206,7 @@ export default function BlogDetailPage() {
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Calendar size={14} />
-                  <span>{formatDate(post.published_at)}</span>
+                  <span>{formatBlogDate(post.published_at, "long")}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <Clock size={14} />
@@ -239,16 +224,16 @@ export default function BlogDetailPage() {
                   <img
                     src={post.thumbnail}
                     alt={post.title}
-                    className="w-full max-h-[460px] object-cover hover:scale-101 transition-transform duration-500"
+                    className="w-full max-h-[460px] object-cover hover:scale-[1.01] transition-transform duration-500"
                   />
                 </div>
               )}
 
               {/* Article HTML Content */}
               <div
-                className="prose prose-slate dark:prose-invert max-w-none prose-sm sm:prose-base leading-relaxed text-slate-650 dark:text-slate-300
+                className="prose prose-slate dark:prose-invert max-w-none prose-sm sm:prose-base leading-relaxed text-slate-600 dark:text-slate-300
                   prose-headings:font-black prose-headings:text-slate-900 prose-headings:dark:text-white
-                  prose-h2:text-2xl prose-h2:mt-10 prose-h2:pb-2 prose-h2:border-b prose-h2:border-slate-150 prose-h2:dark:border-slate-800
+                  prose-h2:text-2xl prose-h2:mt-10 prose-h2:pb-2 prose-h2:border-b prose-h2:border-slate-200 prose-h2:dark:border-slate-800
                   prose-p:mt-4 prose-p:mb-4
                   prose-a:text-primary prose-a:font-bold prose-a:no-underline hover:prose-a:underline
                   prose-blockquote:border-l-4 prose-blockquote:border-primary prose-blockquote:bg-slate-50 dark:prose-blockquote:bg-slate-950/20 prose-blockquote:p-4 prose-blockquote:rounded-r-xl prose-blockquote:italic
@@ -257,15 +242,15 @@ export default function BlogDetailPage() {
                   prose-th:border prose-th:border-slate-200 dark:prose-th:border-slate-800 prose-th:bg-slate-50 dark:prose-th:bg-slate-950 prose-th:p-3 prose-th:text-xs prose-th:font-bold
                   prose-td:border prose-td:border-slate-200 dark:prose-td:border-slate-800 prose-td:p-3 prose-td:text-xs
                 "
-                dangerouslySetInnerHTML={{ __html: getParsedContent(post.content) }}
+                dangerouslySetInnerHTML={{ __html: parsedHtml }}
               />
 
               {/* Tags */}
               {post.tags && post.tags.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-6 border-t border-slate-100 dark:border-slate-850">
-                  {post.tags.map((t, i) => (
+                <div className="flex flex-wrap gap-2 pt-6 border-t border-slate-100 dark:border-slate-800">
+                  {post.tags.map((t) => (
                     <Link
-                      key={i}
+                      key={t.tag.slug}
                       to={`/blog?tag=${t.tag.slug}`}
                       className="px-3 py-1.5 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-500 dark:text-slate-400 rounded-lg border border-slate-200/50 dark:border-slate-800/50 transition-colors"
                     >
@@ -281,28 +266,32 @@ export default function BlogDetailPage() {
                   <Share2 size={16} />
                   Bagikan Artikel Ini:
                 </span>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
                   <button
+                    type="button"
                     onClick={() => shareLink("wa")}
                     className="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold rounded-xl shadow transition-colors"
                   >
                     WhatsApp
                   </button>
                   <button
+                    type="button"
                     onClick={() => shareLink("fb")}
                     className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow transition-colors"
                   >
                     Facebook
                   </button>
                   <button
+                    type="button"
                     onClick={() => shareLink("tw")}
                     className="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold rounded-xl shadow transition-colors"
                   >
                     Twitter
                   </button>
                   <button
+                    type="button"
                     onClick={() => shareLink("copy")}
-                    className="px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-705 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-xl transition-colors"
+                    className="px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-xl transition-colors"
                   >
                     Salin Link
                   </button>
@@ -310,7 +299,7 @@ export default function BlogDetailPage() {
               </div>
 
               {/* Prev / Next widgets */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-100 dark:border-slate-850 pt-8">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-100 dark:border-slate-800 pt-8">
                 {prevNext.prev ? (
                   <Link
                     to={`/blog/${prevNext.prev.slug}`}
@@ -319,7 +308,7 @@ export default function BlogDetailPage() {
                     <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1 group-hover:text-primary transition-colors">
                       <ArrowLeft size={10} /> Artikel Sebelumnya
                     </span>
-                    <h4 className="font-bold text-sm text-slate-850 dark:text-slate-200 line-clamp-2">
+                    <h4 className="font-bold text-sm text-slate-800 dark:text-slate-200 line-clamp-2">
                       {prevNext.prev.title}
                     </h4>
                   </Link>
@@ -337,7 +326,7 @@ export default function BlogDetailPage() {
                     <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1 justify-end group-hover:text-primary transition-colors">
                       Artikel Selanjutnya <ArrowRight size={10} />
                     </span>
-                    <h4 className="font-bold text-sm text-slate-850 dark:text-slate-200 line-clamp-2">
+                    <h4 className="font-bold text-sm text-slate-800 dark:text-slate-200 line-clamp-2">
                       {prevNext.next.title}
                     </h4>
                   </Link>
@@ -347,12 +336,10 @@ export default function BlogDetailPage() {
                   </div>
                 )}
               </div>
-
             </article>
 
             {/* Right Sidebar */}
             <aside className="lg:col-span-4 space-y-8">
-              
               {/* Table of Contents (TOC) */}
               {toc.length > 0 && (
                 <div className="p-6 bg-slate-50 dark:bg-slate-900 border border-slate-200/50 dark:border-slate-800/50 rounded-2xl text-left space-y-4 sticky top-24">
@@ -387,24 +374,21 @@ export default function BlogDetailPage() {
                     Artikel Terkait
                   </h4>
                   <div className="flex flex-col gap-4">
-                    {related.map((post) => (
-                      <div key={post.id_post} className="space-y-1">
-                        <h5 className="font-bold text-xs sm:text-sm text-slate-850 dark:text-white hover:text-primary transition-colors line-clamp-2 leading-snug">
-                          <Link to={`/blog/${post.slug}`}>{post.title}</Link>
+                    {related.map((item) => (
+                      <div key={item.id_post} className="space-y-1">
+                        <h5 className="font-bold text-xs sm:text-sm text-slate-800 dark:text-white hover:text-primary transition-colors line-clamp-2 leading-snug">
+                          <Link to={`/blog/${item.slug}`}>{item.title}</Link>
                         </h5>
                         <p className="text-[10px] text-slate-400">
-                          {formatDate(post.published_at)}
+                          {formatBlogDate(item.published_at, "long")}
                         </p>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
-
             </aside>
-
           </div>
-
         </div>
       </main>
 

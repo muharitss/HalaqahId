@@ -1,22 +1,103 @@
 import axiosClient from "@/lib/axiosClient";
 
+export interface BlogCategory {
+  id_category: number;
+  name: string;
+  slug: string;
+  description?: string;
+}
+
+export interface BlogTag {
+  id_tag: number;
+  name: string;
+  slug: string;
+}
+
+export interface BlogPostSummary {
+  id_post: number;
+  title: string;
+  slug: string;
+  excerpt?: string | null;
+  published_at?: string | null;
+  reading_time: number;
+  thumbnail?: string | null;
+  featured?: boolean;
+  view_count?: number;
+  category?: { id_category?: number; name: string; slug: string } | null;
+  author?: { id_user?: number; name: string } | null;
+}
+
+export interface BlogPostDetail extends BlogPostSummary {
+  content: string;
+  updated_at?: string | null;
+  view_count: number;
+  meta_title?: string | null;
+  meta_description?: string | null;
+  meta_keywords?: string | null;
+  canonical_url?: string | null;
+  og_image?: string | null;
+  tags?: { tag: { name: string; slug: string } }[];
+}
+
+export interface BlogRelatedPost {
+  id_post: number;
+  title: string;
+  slug: string;
+  published_at?: string | null;
+  thumbnail?: string | null;
+}
+
+export interface BlogPrevNextPost {
+  id_post: number;
+  title: string;
+  slug: string;
+}
+
+export interface BlogPostsListData {
+  posts: BlogPostSummary[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface BlogPostDetailData {
+  post: BlogPostDetail;
+  related: BlogRelatedPost[];
+  prevNext: {
+    prev: BlogPrevNextPost | null;
+    next: BlogPrevNextPost | null;
+  };
+}
+
+export interface BlogApiResponse<T> {
+  success: boolean;
+  message?: string;
+  data: T;
+}
+
 export const blogService = {
-  getPosts: async (params?: Record<string, any>) => {
+  getPosts: async (params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    category?: string;
+    tag?: string;
+  }): Promise<BlogApiResponse<BlogPostsListData>> => {
     const res = await axiosClient.get("/blog/posts", { params });
     return res.data;
   },
 
-  getPostBySlug: async (slug: string) => {
-    const res = await axiosClient.get(`/blog/posts/${slug}`);
+  getPostBySlug: async (slug: string): Promise<BlogApiResponse<BlogPostDetailData>> => {
+    const res = await axiosClient.get(`/blog/posts/${encodeURIComponent(slug)}`);
     return res.data;
   },
 
-  getCategories: async () => {
+  getCategories: async (): Promise<BlogApiResponse<BlogCategory[]>> => {
     const res = await axiosClient.get("/blog/categories");
     return res.data;
   },
 
-  getTags: async () => {
+  getTags: async (): Promise<BlogApiResponse<BlogTag[]>> => {
     const res = await axiosClient.get("/blog/tags");
     return res.data;
   },

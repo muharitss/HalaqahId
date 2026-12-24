@@ -47,6 +47,19 @@ function isPublicPathname(pathname: string): boolean {
 // shortcut: token storage stays in localStorage until halaqahid-be:alfin HttpOnly cookie auth is deployed to production.
 axiosClient.interceptors.request.use(
   (config) => {
+    const requestMethod = (config.method || "get").toLowerCase();
+    const requestPath = (config.url || "").split("?")[0];
+    const isPublicBlogRequest =
+      requestMethod === "get" &&
+      (requestPath === "/blog/posts" ||
+        requestPath.startsWith("/blog/posts/") ||
+        requestPath === "/blog/categories" ||
+        requestPath === "/blog/tags");
+
+    if (isPublicBlogRequest) {
+      return config;
+    }
+
     const tenantSlug = getTenantSlugFromUrl();
     if (tenantSlug) {
       config.headers["X-Tenant-Slug"] = tenantSlug;
