@@ -1,5 +1,5 @@
 import axios from "axios";
-import { getTenantSlugFromUrl } from "@/utils/tenant";
+import { getTenantSlugFromUrl, isApexTenantFallback } from "@/utils/tenant";
 
 const axiosClient = axios.create({
   baseURL: import.meta.env?.VITE_API_URL || "/api",
@@ -56,13 +56,16 @@ axiosClient.interceptors.request.use(
         requestPath === "/blog/categories" ||
         requestPath === "/blog/tags");
 
-    if (isPublicBlogRequest) {
+    if (isPublicBlogRequest || requestPath.startsWith("/onboarding/")) {
       return config;
     }
 
     const tenantSlug = getTenantSlugFromUrl();
     if (tenantSlug) {
       config.headers["X-Tenant-Slug"] = tenantSlug;
+      if (isApexTenantFallback()) {
+        config.headers["X-Tenant-Mode"] = "apex";
+      }
     }
 
     let token: string | null = null;

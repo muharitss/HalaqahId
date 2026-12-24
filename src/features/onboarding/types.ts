@@ -14,11 +14,14 @@ export interface RegisterTenantPayload {
   email_admin: string;
   password: string;
   nama_sekolah: string;
+  name?: string;
+  alamat?: string;
+  jenis_lembaga?: string;
 }
 
 export interface RegisterTenantResult {
-  token?: string;
-  refresh_token?: string;
+  status?: string;
+  message?: string;
   verification_email_sent?: boolean;
   tenant: {
     id_tenant: number;
@@ -54,7 +57,4 @@ export interface OnboardingFormData {
   nama_sekolah: string;
   jenis_lembaga: string;
   alamat_sekolah: string;
-
-  // Step 4: Plan
-  plan: "TRIAL" | "STANDARD" | "PRO";
 }

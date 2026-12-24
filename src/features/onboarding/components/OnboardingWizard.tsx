@@ -9,7 +9,6 @@ import {
   Loader2,
   Lock,
   Mail,
-  Shield,
   Eye,
   EyeOff,
 } from "lucide-react";
@@ -43,9 +42,17 @@ const STEPS = [
   { number: 1, title: "Lembaga", icon: Building2 },
   { number: 2, title: "Admin", icon: User },
   { number: 3, title: "Sekolah", icon: School },
-  { number: 4, title: "Paket", icon: Sparkles },
-  { number: 5, title: "Konfirmasi", icon: CheckCircle },
+  { number: 4, title: "Konfirmasi", icon: CheckCircle },
 ];
+
+const JENIS_LEMBAGA_LABELS: Record<string, string> = {
+  PESANTREN: "Pondok Pesantren",
+  RUMAH_TAHFIDZ: "Rumah Tahfidz",
+  TPQ: "TPQ / TPA",
+  MASJID: "Masjid / Majelis",
+  SEKOLAH_FORMAL: "Sekolah Formal (SD/SMP/SMA)",
+  KOMUNITAS: "Komunitas / Lembaga Kursus",
+};
 
 export function OnboardingWizard({ wizard }: OnboardingWizardProps) {
   const {
@@ -53,6 +60,7 @@ export function OnboardingWizard({ wizard }: OnboardingWizardProps) {
     form,
     updateField,
     slugState,
+    isCheckingEmail,
     nextStep,
     prevStep,
     submitRegistration,
@@ -116,21 +124,19 @@ export function OnboardingWizard({ wizard }: OnboardingWizardProps) {
         {/* Dynamic Step Title */}
         <div className="mt-2 text-center sm:text-left">
           <Badge variant="outline" className="text-[10px] mb-1 font-semibold uppercase">
-            Langkah {step} dari 5
+            Langkah {step} dari 4
           </Badge>
           <CardTitle className="text-xl">
             {step === 1 && "Identitas Lembaga & Subdomain"}
             {step === 2 && "Akun Administrator Utama"}
             {step === 3 && "Unit Sekolah / Cabang Pertama"}
-            {step === 4 && "Pilih Paket Layanan"}
-            {step === 5 && "Tinjau Data & Selesaikan Pendaftaran"}
+            {step === 4 && "Tinjau Data & Selesaikan Pendaftaran"}
           </CardTitle>
           <CardDescription>
             {step === 1 && "Tentukan nama institusi dan slug alamat akses web Anda"}
-            {step === 2 && "Akun ini akan memiliki hak akses penuh sebagai superadmin tenant"}
+            {step === 2 && "Akun ini akan menjadi admin sekolah utama untuk mengelola lembaga Anda"}
             {step === 3 && "Unit pertama di mana santri dan halaqah akan dikelola"}
-            {step === 4 && "Mulai secara gratis dengan masa uji coba penuh tanpa kartu kredit"}
-            {step === 5 && "Periksa kebenaran informasi sebelum sistem menyiapkan aplikasi Anda"}
+            {step === 4 && "Periksa kebenaran informasi sebelum sistem menyiapkan aplikasi Anda"}
           </CardDescription>
         </div>
       </div>
@@ -315,69 +321,19 @@ export function OnboardingWizard({ wizard }: OnboardingWizardProps) {
           </div>
         )}
 
-        {/* STEP 4: PILIH PAKET */}
+        {/* STEP 4: KONFIRMASI */}
         {step === 4 && (
           <div className="space-y-4 animate-in fade-in duration-300">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Card Free Trial */}
-              <div
-                onClick={() => updateField("plan", "TRIAL")}
-                className={`p-5 rounded-xl border cursor-pointer transition-all ${
-                  form.plan === "TRIAL"
-                    ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
-                    : "border-border hover:border-muted-foreground/30 bg-card"
-                }`}
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <Badge variant={form.plan === "TRIAL" ? "default" : "outline"}>
-                    Gratis 30 Hari
-                  </Badge>
-                  <Sparkles className="w-5 h-5 text-primary" />
-                </div>
-                <h4 className="font-bold text-base text-foreground">Paket Uji Coba (Trial)</h4>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Akses penuh ke semua fitur multi-halaqah, penilaian setoran, absensi, dan mushaf interaktif.
-                </p>
-                <div className="mt-4 pt-3 border-t text-xs font-semibold text-primary">
-                  Rp 0 / bulan pertama
-                </div>
-              </div>
-
-              {/* Card Pro / Standard */}
-              <div
-                onClick={() => updateField("plan", "PRO")}
-                className={`p-5 rounded-xl border cursor-pointer transition-all ${
-                  form.plan === "PRO"
-                    ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-xs"
-                    : "border-border hover:border-muted-foreground/30 bg-card"
-                }`}
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <Badge variant={form.plan === "PRO" ? "default" : "outline"}>
-                    Direkomendasikan
-                  </Badge>
-                  <Shield className="w-5 h-5 text-primary" />
-                </div>
-                <h4 className="font-bold text-base text-foreground">Paket Institusi</h4>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Mendukung multi-sekolah, portal wali mandiri, custom branding logo, dan kapasitas tak terbatas.
-                </p>
-                <div className="mt-4 pt-3 border-t text-xs font-semibold text-primary">
-                  Aktivasi langsung dengan masa trial
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* STEP 5: KONFIRMASI */}
-        {step === 5 && (
-          <div className="space-y-4 animate-in fade-in duration-300">
             <div className="rounded-xl border p-4 bg-muted/20 space-y-3 text-xs">
-              <h4 className="font-bold text-sm text-foreground border-b pb-2 flex items-center gap-2">
-                <CheckCircle className="w-4 h-4 text-primary" />
-                Ringkasan Pendaftaran
-              </h4>
+              <div className="flex items-center justify-between border-b pb-2 gap-2">
+                <h4 className="font-bold text-sm text-foreground flex items-center gap-2">
+                  <CheckCircle className="w-4 h-4 text-primary" />
+                  Ringkasan Pendaftaran
+                </h4>
+                <Badge variant="secondary" className="text-[10px] font-semibold">
+                  Paket Awal: Uji Coba Gratis 14 Hari
+                </Badge>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div>
@@ -392,6 +348,13 @@ export function OnboardingWizard({ wizard }: OnboardingWizardProps) {
                   </p>
                 </div>
 
+                {form.admin_name.trim() && (
+                  <div>
+                    <span className="text-muted-foreground">Nama Administrator:</span>
+                    <p className="font-semibold text-foreground">{form.admin_name.trim()}</p>
+                  </div>
+                )}
+
                 <div>
                   <span className="text-muted-foreground">Email Administrator:</span>
                   <p className="font-semibold text-foreground">{form.email_admin}</p>
@@ -401,6 +364,20 @@ export function OnboardingWizard({ wizard }: OnboardingWizardProps) {
                   <span className="text-muted-foreground">Sekolah / Unit:</span>
                   <p className="font-semibold text-foreground">{form.nama_sekolah}</p>
                 </div>
+
+                <div>
+                  <span className="text-muted-foreground">Jenis Lembaga:</span>
+                  <p className="font-semibold text-foreground">
+                    {JENIS_LEMBAGA_LABELS[form.jenis_lembaga] || form.jenis_lembaga}
+                  </p>
+                </div>
+
+                {form.alamat_sekolah.trim() && (
+                  <div className="sm:col-span-2">
+                    <span className="text-muted-foreground">Alamat:</span>
+                    <p className="font-semibold text-foreground">{form.alamat_sekolah.trim()}</p>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -417,17 +394,31 @@ export function OnboardingWizard({ wizard }: OnboardingWizardProps) {
           type="button"
           variant="outline"
           onClick={prevStep}
-          disabled={step === 1 || isSubmitting}
+          disabled={step === 1 || isSubmitting || isCheckingEmail}
           className="gap-1.5"
         >
           <ArrowLeft className="w-4 h-4" />
           Kembali
         </Button>
 
-        {step < 5 ? (
-          <Button type="button" onClick={nextStep} className="gap-1.5">
-            Lanjut
-            <ArrowRight className="w-4 h-4" />
+        {step < 4 ? (
+          <Button
+            type="button"
+            onClick={nextStep}
+            disabled={isCheckingEmail}
+            className="gap-1.5"
+          >
+            {isCheckingEmail ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Memeriksa email...
+              </>
+            ) : (
+              <>
+                Lanjut
+                <ArrowRight className="w-4 h-4" />
+              </>
+            )}
           </Button>
         ) : (
           <Button

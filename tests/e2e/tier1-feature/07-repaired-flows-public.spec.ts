@@ -3,14 +3,14 @@ import { TEST_USERS } from '../fixtures/test-users';
 
 test.describe('Tier 1: Repaired Public, Onboarding, Logout, Portal & Verify Flows', () => {
   test('Register onboarding auto-generates slug and checks availability', async ({ page }) => {
-    await page.goto('/register');
-    await expect(page).toHaveURL(/.*register.*/);
+    await page.goto('/register-tenant');
+    await expect(page).toHaveURL(/.*register-tenant.*/);
 
-    const namaInput = page.locator('input[name="nama_sekolah"]');
+    const namaInput = page.locator('#nama_tenant');
     await namaInput.fill('Rumah Tahfidz Nurul Iman');
 
-    const slugInput = page.locator('input[name="slug"]');
-    await expect(slugInput).toHaveValue(/rumah-tahfidz-nurul-iman/, { timeout: 5000 });
+    const slugInput = page.locator('#slug');
+    await expect(slugInput).toHaveValue('rumah-tahfidz-nurul-iman', { timeout: 5000 });
   });
 
   test('Public display without token stays on display page without redirecting to login', async ({ page }) => {

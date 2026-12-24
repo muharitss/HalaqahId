@@ -107,7 +107,11 @@ export function OnboardingPage() {
             <CardFooter className="pt-2 flex flex-col gap-2">
               <Button
                 className="w-full gap-2 shadow-md bg-primary hover:bg-primary/90 text-primary-foreground"
-                onClick={() => navigate("/login")}
+                onClick={() =>
+                  navigate(
+                    `/login?tenant=${encodeURIComponent(successResult.tenant.slug)}`
+                  )
+                }
               >
                 <span>Masuk ke Halaman Login</span>
                 <ArrowRight className="w-4 h-4" />

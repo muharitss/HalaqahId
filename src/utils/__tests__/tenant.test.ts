@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { getTenantSlugFromUrl } from "../tenant";
+import { getTenantSlugFromUrl, isApexTenantFallback } from "../tenant";
 
 describe("getTenantSlugFromUrl", () => {
   const originalWindow = (globalThis as any).window;
@@ -55,5 +55,32 @@ describe("getTenantSlugFromUrl", () => {
   it("should ignore reserved subdomains like admin.halaqah.id and fallback to default", () => {
     setLocation("admin.halaqah.id");
     expect(getTenantSlugFromUrl()).toBe("default");
+  });
+
+  describe("isApexTenantFallback", () => {
+    it("should return true on root/platform/localhost/reserved hostnames", () => {
+      setLocation("halaqah.id");
+      expect(isApexTenantFallback()).toBe(true);
+
+      setLocation("halaqah-id.vercel.app");
+      expect(isApexTenantFallback()).toBe(true);
+
+      setLocation("localhost");
+      expect(isApexTenantFallback()).toBe(true);
+
+      setLocation("admin.halaqah.id");
+      expect(isApexTenantFallback()).toBe(true);
+    });
+
+    it("should return false on tenant subdomains or explicit ?tenant= param", () => {
+      setLocation("pesantren-a.halaqah.id");
+      expect(isApexTenantFallback()).toBe(false);
+
+      setLocation("pesantren-a.localhost");
+      expect(isApexTenantFallback()).toBe(false);
+
+      setLocation("halaqah.id", "?tenant=pesantren-a");
+      expect(isApexTenantFallback()).toBe(false);
+    });
   });
 });
