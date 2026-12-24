@@ -40,6 +40,7 @@ export interface NavItem {
   icon: LucideIcon;
   featureCode?: string;
   permission?: string | string[];
+  platformSuperadminOnly?: boolean;
 }
 
 export interface NavGroup {
@@ -49,9 +50,12 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-export function getNavigationGroups(role?: Role): NavGroup[] {
+export function getNavigationGroups(
+  role?: Role,
+  options?: { isPlatformSuperadmin?: boolean }
+): NavGroup[] {
   if (role === Role.SUPERADMIN) {
-    return [
+    const groups: NavGroup[] = [
       {
         id: "platform-main",
         title: "Platform Utama",
@@ -61,7 +65,7 @@ export function getNavigationGroups(role?: Role): NavGroup[] {
           { label: "Kelola Tenant", path: "/superadmin/tenants", icon: Globe },
           { label: "Kelola Sekolah", termCode: "SEKOLAH", termPrefix: "Kelola ", path: "/superadmin/sekolah", icon: Building2 },
           { label: "Kelola Pengguna", path: "/superadmin/users", icon: Users, permission: "user.manage" },
-          { label: "Kelola Blog", path: "/superadmin/blog", icon: FileText, featureCode: "BLOG" },
+          { label: "Kelola Blog", path: "/superadmin/blog", icon: FileText, featureCode: "BLOG", platformSuperadminOnly: true },
           { label: "Audit Logs", path: "/superadmin/audit-logs", icon: Clock },
         ],
       },
@@ -77,6 +81,15 @@ export function getNavigationGroups(role?: Role): NavGroup[] {
         ],
       },
     ];
+
+    if (options?.isPlatformSuperadmin === false) {
+      return groups.map((group) => ({
+        ...group,
+        items: group.items.filter((item) => !item.platformSuperadminOnly),
+      }));
+    }
+
+    return groups;
   }
 
   if (role && isKepalaRole(role)) {

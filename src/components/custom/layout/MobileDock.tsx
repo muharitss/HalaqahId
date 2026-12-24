@@ -11,6 +11,7 @@ import {
   getSettingsPath,
 } from "@/config/navigation";
 import { Role } from "@/types/domain/enums";
+import { isPlatformSuperadminUser } from "@/routes/guards";
 import { cn } from "@/lib/utils";
 import { Menu, Settings, LogOut, ArrowLeft, UserCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,8 +32,12 @@ export function MobileDock() {
   const navigate = useNavigate();
   const [drawerOpen, setDrawerOpen] = useState(false);
 
+  const isPlatformSuperadmin = isPlatformSuperadminUser(user);
   const quickItems = useMemo(() => getMobileQuickItems(user?.role), [user?.role]);
-  const navGroups = useMemo(() => getNavigationGroups(user?.role), [user?.role]);
+  const navGroups = useMemo(
+    () => getNavigationGroups(user?.role, { isPlatformSuperadmin }),
+    [user?.role, isPlatformSuperadmin]
+  );
   const settingsPath = getSettingsPath(user?.role);
   const profilePath = getProfilePath(user?.role);
 

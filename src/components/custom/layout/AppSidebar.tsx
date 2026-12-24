@@ -31,6 +31,7 @@ import { Term } from "@/components/ui/Term";
 import { FeatureGate } from "@/components/ui/FeatureGate";
 import { PermissionGate } from "@/components/ui/PermissionGate";
 import { getNavigationGroups, getSettingsPath } from "@/config/navigation";
+import { isPlatformSuperadminUser } from "@/routes/guards";
 import { cn } from "@/lib/utils";
 
 const DASHBOARD_ROOTS = ["/superadmin", "/kepala-muhafidz", "/muhafidz"];
@@ -42,7 +43,11 @@ export function AppSidebar() {
   const navigate = useNavigate();
   const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar();
 
-  const navGroups = useMemo(() => getNavigationGroups(user?.role), [user?.role]);
+  const isPlatformSuperadmin = isPlatformSuperadminUser(user);
+  const navGroups = useMemo(
+    () => getNavigationGroups(user?.role, { isPlatformSuperadmin }),
+    [user?.role, isPlatformSuperadmin]
+  );
   const settingsPath = getSettingsPath(user?.role);
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});

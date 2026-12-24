@@ -1,6 +1,6 @@
 import { lazy } from "react";
 import { type RouteObject } from "react-router-dom";
-import { FeatureRouteGuard } from "./guards";
+import { FeatureRouteGuard, PlatformSuperadminGuard } from "./guards";
 
 const SuperadminDashboard = lazy(() =>
   import("@/features/dashboard/pages/superadmin-dashboard").then((m) => ({ default: m.SuperadminDashboard }))
@@ -62,9 +62,11 @@ export const superadminRoutes: RouteObject[] = [
   {
     path: "/superadmin/blog",
     element: (
-      <FeatureRouteGuard code="BLOG">
-        <KelolaBlogPage />
-      </FeatureRouteGuard>
+      <PlatformSuperadminGuard>
+        <FeatureRouteGuard code="BLOG">
+          <KelolaBlogPage />
+        </FeatureRouteGuard>
+      </PlatformSuperadminGuard>
     ),
   },
   { path: "/superadmin/developer", element: <DeveloperPage /> },

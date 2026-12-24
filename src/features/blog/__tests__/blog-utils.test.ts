@@ -3,7 +3,10 @@ import {
   assignHeadingIdsFromHtml,
   buildPaginationPages,
   formatBlogDate,
+  generateSlug,
+  hasMeaningfulHtmlContent,
   normalizeBlogPage,
+  runBlogSeoAudit,
 } from "../utils/blogUtils";
 
 describe("blogUtils", () => {
@@ -64,6 +67,40 @@ describe("blogUtils", () => {
       ]);
       expect(html).toContain('<h2 id="pengantar">Pengantar</h2>');
       expect(html).toContain('<h2 id="heading-1"><b>Langkah</b> Kedua</h2>');
+    });
+  });
+
+  describe("generateSlug", () => {
+    it("trims whitespace and strips leading/trailing dashes", () => {
+      expect(generateSlug("  Tips & Trik!  ")).toBe("tips-trik");
+      expect(generateSlug("---Hello   World---")).toBe("hello-world");
+    });
+  });
+
+  describe("hasMeaningfulHtmlContent", () => {
+    it("rejects empty tags and whitespace-only HTML", () => {
+      expect(hasMeaningfulHtmlContent("")).toBe(false);
+      expect(hasMeaningfulHtmlContent("<p></p>")).toBe(false);
+      expect(hasMeaningfulHtmlContent("<p>  &nbsp; </p>")).toBe(false);
+      expect(hasMeaningfulHtmlContent("<p>Halo santri</p>")).toBe(true);
+    });
+  });
+
+  describe("runBlogSeoAudit", () => {
+    it("flags images missing alt text even when another image has alt text", () => {
+      const result = runBlogSeoAudit({
+        title: "Panduan Tahfidz",
+        metaTitle: "Panduan Lengkap Tahfidz Al-Quran untuk Pemula",
+        metaDesc:
+          "Pelajari panduan lengkap menghafal Al-Quran secara terstruktur dengan metode mutqin dan evaluasi rutin.",
+        canonicalUrl: "https://halaqah-id.vercel.app/blog/panduan-tahfidz",
+        thumbnail: "https://example.com/thumb.jpg",
+        content: '<p><img src="a.jpg" alt="Santri"><img src="b.jpg"></p>',
+        targetKeyword: "",
+      });
+
+      expect(result.warnings.some((w) => w.includes("1 gambar"))).toBe(true);
+      expect(result.passes.some((p) => p.includes("Semua gambar"))).toBe(false);
     });
   });
 });

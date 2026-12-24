@@ -5,6 +5,33 @@ import { Role, isKepalaRole } from "@/types/domain/enums";
 import { Spinner } from "@/components/ui/spinner";
 import { NoHalaqahView } from "@/features/halaqah/pages/NoHalaqah";
 import { useFeature } from "@/lib/hooks/useFeature";
+import type { AuthUser } from "@/types/domain/auth";
+
+export function isPlatformSuperadminUser(
+  user?: Pick<AuthUser, "role" | "id_tenant" | "id_sekolah" | "is_platform_tenant"> | null
+): boolean {
+  if (!user || user.role !== Role.SUPERADMIN) return false;
+  if (user.is_platform_tenant !== undefined) {
+    return Boolean(user.is_platform_tenant && !user.id_sekolah);
+  }
+  return Boolean(user.id_tenant === 1 && !user.id_sekolah);
+}
+
+export const PlatformSuperadminGuard = ({
+  children,
+}: {
+  children?: React.ReactNode;
+}) => {
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) return <LoadingScreen />;
+  if (!user) return <Navigate to="/login" replace />;
+  if (!isPlatformSuperadminUser(user)) {
+    return <Navigate to="/superadmin" replace />;
+  }
+
+  return children ? <>{children}</> : <Outlet />;
+};
 
 /** Spinner terpusat untuk saat auth sedang di-resolve */
 export const LoadingScreen = () => (

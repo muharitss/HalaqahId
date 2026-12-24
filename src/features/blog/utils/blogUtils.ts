@@ -135,3 +135,128 @@ export const buildPaginationPages = (
   }
   return pages;
 };
+
+export const generateSlug = (val: string): string => {
+  return val
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-+|-+$/g, "");
+};
+
+export const hasMeaningfulHtmlContent = (html: string): boolean => {
+  if (!html) return false;
+  const text = html
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return text.length > 0;
+};
+
+export interface BlogSeoAuditInput {
+  title: string;
+  metaTitle: string;
+  metaDesc: string;
+  canonicalUrl: string;
+  thumbnail: string;
+  content: string;
+  targetKeyword: string;
+}
+
+export interface BlogSeoAuditResult {
+  score: number;
+  warnings: string[];
+  passes: string[];
+}
+
+export const runBlogSeoAudit = ({
+  title,
+  metaTitle,
+  metaDesc,
+  canonicalUrl,
+  thumbnail,
+  content,
+  targetKeyword,
+}: BlogSeoAuditInput): BlogSeoAuditResult => {
+  const warnings: string[] = [];
+  const passes: string[] = [];
+
+  if (!metaTitle) {
+    warnings.push("Meta Title belum diisi (menggunakan judul artikel default)");
+  } else if (metaTitle.length < 30) {
+    warnings.push("Meta Title terlalu pendek (< 30 karakter)");
+  } else if (metaTitle.length > 60) {
+    warnings.push("Meta Title terlalu panjang (> 60 karakter)");
+  } else {
+    passes.push("Panjang Meta Title optimal");
+  }
+
+  if (!metaDesc) {
+    warnings.push("Meta Description belum diisi");
+  } else if (metaDesc.length < 80) {
+    warnings.push("Meta Description terlalu pendek (< 80 karakter)");
+  } else if (metaDesc.length > 160) {
+    warnings.push("Meta Description terlalu panjang (> 160 karakter)");
+  } else {
+    passes.push("Panjang Meta Description optimal");
+  }
+
+  if (!title) {
+    warnings.push("Tidak ada Judul Utama / H1");
+  } else {
+    passes.push("Struktur H1 terdeteksi");
+  }
+
+  if (!canonicalUrl) {
+    warnings.push("Canonical URL kosong (otomatis fallback ke URL artikel)");
+  } else {
+    passes.push("Canonical URL dikonfigurasi");
+  }
+
+  if (!thumbnail) {
+    warnings.push("Featured Image / Thumbnail kosong");
+  } else {
+    passes.push("Featured Image terlampir");
+  }
+
+  if (content) {
+    const imgTags = content.match(/<img\b[^>]*>/gi) || [];
+    if (imgTags.length > 0) {
+      const missingAltCount = imgTags.filter((tag) => {
+        const altMatch = tag.match(/\balt\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+        const altValue = (altMatch?.[1] ?? altMatch?.[2] ?? altMatch?.[3] ?? "").trim();
+        return altValue.length === 0;
+      }).length;
+      if (missingAltCount > 0) {
+        warnings.push(
+          `Terdapat ${missingAltCount} gambar di konten yang tidak memiliki teks ALT`
+        );
+      } else {
+        passes.push("Semua gambar dalam konten memiliki teks ALT");
+      }
+    }
+  }
+
+  if (targetKeyword.trim()) {
+    const kw = targetKeyword.trim().toLowerCase();
+    const titleOk = title.toLowerCase().includes(kw);
+    const descOk = metaDesc.toLowerCase().includes(kw);
+    const contentOk = content.toLowerCase().includes(kw);
+
+    if (!titleOk) warnings.push(`Kata kunci "${targetKeyword}" tidak ditemukan di Judul`);
+    if (!descOk) warnings.push(`Kata kunci "${targetKeyword}" tidak ditemukan di Meta Description`);
+    if (!contentOk) warnings.push(`Kata kunci "${targetKeyword}" tidak ditemukan di konten artikel`);
+
+    if (titleOk && descOk && contentOk) {
+      passes.push(`Kata kunci "${targetKeyword}" dioptimasi dengan baik di semua bagian`);
+    }
+  }
+
+  const totalChecks = warnings.length + passes.length;
+  const score = totalChecks > 0 ? Math.round((passes.length / totalChecks) * 100) : 0;
+
+  return { score, warnings, passes };
+};

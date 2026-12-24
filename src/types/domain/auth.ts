@@ -163,6 +163,7 @@ export interface AuthUser {
   name: string;
   id_sekolah?: number | null;
   id_tenant?: number | null;
+  is_platform_tenant?: boolean;
   tenant_slug?: string | null;
   id_halaqah?: number | null;
   has_halaqah?: boolean;

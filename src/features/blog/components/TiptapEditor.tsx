@@ -1,15 +1,10 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import Underline from "@tiptap/extension-underline";
-import Link from "@tiptap/extension-link";
 import Image from "@tiptap/extension-image";
 import Highlight from "@tiptap/extension-highlight";
 import Youtube from "@tiptap/extension-youtube";
-import { Table } from "@tiptap/extension-table";
-import TableRow from "@tiptap/extension-table-row";
-import TableHeader from "@tiptap/extension-table-header";
-import TableCell from "@tiptap/extension-table-cell";
+import { Table, TableRow, TableHeader, TableCell } from "@tiptap/extension-table";
 import {
   Bold,
   Italic,
@@ -38,36 +33,30 @@ interface TiptapEditorProps {
 export const TiptapEditor: React.FC<TiptapEditorProps> = ({ content, onChange }) => {
   const editor = useEditor({
     extensions: [
-      StarterKit,
-      Underline,
+      StarterKit.configure({
+        link: { openOnClick: false },
+      }),
       Highlight.configure({ multicolor: true }),
-      Link.configure({ openOnClick: false }),
-      Image.configure({ inline: true, allowBase64: true }),
+      Image.configure({ inline: true, allowBase64: false }),
       Youtube.configure({ width: 480, height: 320 }),
       Table.configure({ resizable: true }),
       TableRow,
       TableHeader,
       TableCell,
     ],
-    content: content,
+    content,
     onUpdate: ({ editor }) => {
       onChange(editor.getHTML());
     },
   });
 
-  // Set initial content if it changes (e.g. on load edit)
-  useEffect(() => {
-    if (editor && content !== editor.getHTML()) {
-      editor.commands.setContent(content);
-    }
-  }, [content, editor]);
-
   if (!editor) return null;
 
   const addImage = () => {
-    const url = window.prompt("Masukkan URL Gambar:");
-    if (url) {
-      editor.chain().focus().setImage({ src: url }).run();
+    const url = window.prompt("Masukkan URL Gambar (http/https):");
+    if (url && url.trim()) {
+      const alt = window.prompt("Masukkan teks ALT gambar (opsional):") || "";
+      editor.chain().focus().setImage({ src: url.trim(), alt: alt.trim() }).run();
     }
   };
 

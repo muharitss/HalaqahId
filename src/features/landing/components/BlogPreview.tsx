@@ -2,21 +2,10 @@ import React from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Calendar, User, Clock } from "lucide-react";
-import { blogService } from "@/features/blog/api";
+import { blogService, type BlogPostSummary } from "@/features/blog/api";
+import { formatBlogDate } from "@/features/blog/utils/blogUtils";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-
-interface BlogPostSummary {
-  id_post: number;
-  title: string;
-  slug: string;
-  excerpt: string;
-  published_at: string;
-  reading_time: number;
-  thumbnail?: string;
-  category?: { name: string; slug: string };
-  author?: { name: string };
-}
 
 interface BlogPreviewProps {
   section?: {
@@ -31,19 +20,13 @@ export const BlogPreview: React.FC<BlogPreviewProps> = ({ section }) => {
     queryFn: async () => {
       const res = await blogService.getPosts({ limit: 3 });
       if (res && res.success && Array.isArray(res.data?.posts)) {
-        return res.data.posts as BlogPostSummary[];
+        return res.data.posts;
       }
       return [];
     },
     staleTime: 60_000,
     retry: 1,
   });
-
-  const formatDate = (dateStr: string) => {
-    if (!dateStr) return "";
-    const d = new Date(dateStr);
-    return d.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
-  };
 
   if (!loading && posts.length === 0) {
     return null;
@@ -128,7 +111,7 @@ export const BlogPreview: React.FC<BlogPreviewProps> = ({ section }) => {
                   <div className="flex items-center gap-4">
                     <span className="flex items-center gap-1">
                       <Calendar size={14} className="text-primary" />
-                      {formatDate(post.published_at)}
+                      {formatBlogDate(post.published_at)}
                     </span>
                     <span className="flex items-center gap-1">
                       <Clock size={14} className="text-primary" />
