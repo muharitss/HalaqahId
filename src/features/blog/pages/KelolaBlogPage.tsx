@@ -20,7 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "sonner";
-import axiosClient from "@/lib/axiosClient";
+import { blogService } from "../api";
 import { TiptapEditor } from "../components/TiptapEditor";
 
 interface BlogPost {
@@ -90,10 +90,8 @@ export default function KelolaBlogPage() {
   const [catName, setCatName] = useState("");
   const [catSlug, setCatSlug] = useState("");
   const [catDesc, setCatDesc] = useState("");
-  const [editingCategoryId, setEditingCategoryId] = useState<number | null>(null);
   const [tagName, setTagName] = useState("");
   const [tagSlug, setTagSlug] = useState("");
-  const [editingTagId, setEditingTagId] = useState<number | null>(null);
 
   useEffect(() => {
     fetchData();
@@ -103,14 +101,14 @@ export default function KelolaBlogPage() {
     setLoading(true);
     try {
       const [postRes, catRes, tagRes] = await Promise.all([
-        axiosClient.get("/blog/admin/posts"),
-        axiosClient.get("/blog/categories"),
-        axiosClient.get("/blog/tags"),
+        blogService.getAdminPosts(),
+        blogService.getCategories(),
+        blogService.getTags(),
       ]);
 
-      if (postRes.data && postRes.data.success) setPosts(postRes.data.data);
-      if (catRes.data && catRes.data.success) setCategories(catRes.data.data);
-      if (tagRes.data && tagRes.data.success) setTags(tagRes.data.data);
+      if (postRes && postRes.success) setPosts(postRes.data);
+      if (catRes && catRes.success) setCategories(catRes.data);
+      if (tagRes && tagRes.success) setTags(tagRes.data);
     } catch (e) {
       toast.error("Gagal mengambil data dari database");
     } finally {
@@ -201,10 +199,10 @@ export default function KelolaBlogPage() {
 
     try {
       if (editingPostId) {
-        await axiosClient.put(`/blog/admin/posts/${editingPostId}`, payload);
+        await blogService.updateAdminPost(editingPostId, payload);
         toast.success("Artikel berhasil diperbarui!");
       } else {
-        await axiosClient.post("/blog/admin/posts", payload);
+        await blogService.createAdminPost(payload);
         toast.success("Artikel baru berhasil dibuat!");
       }
       fetchData();
@@ -217,7 +215,7 @@ export default function KelolaBlogPage() {
   const handleDeletePost = async (id: number) => {
     if (!confirm("Apakah Anda yakin ingin menghapus artikel ini?")) return;
     try {
-      await axiosClient.delete(`/blog/admin/posts/${id}`);
+      await blogService.deleteAdminPost(id);
       toast.success("Artikel berhasil dihapus");
       fetchData();
     } catch (e) {
@@ -227,7 +225,7 @@ export default function KelolaBlogPage() {
 
   const handleRestorePost = async (id: number) => {
     try {
-      await axiosClient.post(`/blog/admin/posts/${id}/restore`);
+      await blogService.restoreAdminPost(id);
       toast.success("Artikel berhasil dipulihkan");
       fetchData();
     } catch (e) {
@@ -236,40 +234,18 @@ export default function KelolaBlogPage() {
   };
 
   // --- Category Handlers ---
-  const resetCategoryForm = () => {
-    setEditingCategoryId(null);
-    setCatName("");
-    setCatSlug("");
-    setCatDesc("");
-  };
-
-  const handleEditCategoryClick = (cat: Category) => {
-    setEditingCategoryId(cat.id_category);
-    setCatName(cat.name);
-    setCatSlug(cat.slug);
-    setCatDesc(cat.description || "");
-  };
-
   const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!catName || !catSlug) return;
     try {
-      if (editingCategoryId) {
-        await axiosClient.put(`/blog/admin/categories/${editingCategoryId}`, {
-          name: catName,
-          slug: catSlug,
-          description: catDesc,
-        });
-        toast.success("Kategori berhasil diperbarui!");
-      } else {
-        await axiosClient.post("/blog/admin/categories", {
-          name: catName,
-          slug: catSlug,
-          description: catDesc,
-        });
-        toast.success("Kategori baru berhasil ditambahkan!");
-      }
-      resetCategoryForm();
+      await blogService.createAdminCategory({
+        nama: catName,
+        slug: catSlug,
+      });
+      toast.success("Kategori baru berhasil ditambahkan!");
+      setCatName("");
+      setCatSlug("");
+      setCatDesc("");
       fetchData();
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Gagal menyimpan kategori");
@@ -279,9 +255,8 @@ export default function KelolaBlogPage() {
   const handleDeleteCategory = async (id: number) => {
     if (!confirm("Hapus kategori ini?")) return;
     try {
-      await axiosClient.delete(`/blog/admin/categories/${id}`);
+      await blogService.deleteAdminCategory(id);
       toast.success("Kategori berhasil dihapus");
-      if (editingCategoryId === id) resetCategoryForm();
       fetchData();
     } catch (e) {
       toast.error("Gagal menghapus kategori");
@@ -289,36 +264,17 @@ export default function KelolaBlogPage() {
   };
 
   // --- Tag Handlers ---
-  const resetTagForm = () => {
-    setEditingTagId(null);
-    setTagName("");
-    setTagSlug("");
-  };
-
-  const handleEditTagClick = (tag: Tag) => {
-    setEditingTagId(tag.id_tag);
-    setTagName(tag.name);
-    setTagSlug(tag.slug);
-  };
-
   const handleSaveTag = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!tagName || !tagSlug) return;
     try {
-      if (editingTagId) {
-        await axiosClient.put(`/blog/admin/tags/${editingTagId}`, {
-          name: tagName,
-          slug: tagSlug,
-        });
-        toast.success("Tag berhasil diperbarui!");
-      } else {
-        await axiosClient.post("/blog/admin/tags", {
-          name: tagName,
-          slug: tagSlug,
-        });
-        toast.success("Tag baru berhasil ditambahkan!");
-      }
-      resetTagForm();
+      await blogService.createAdminTag({
+        nama: tagName,
+        slug: tagSlug,
+      });
+      toast.success("Tag baru berhasil ditambahkan!");
+      setTagName("");
+      setTagSlug("");
       fetchData();
     } catch (err: any) {
       toast.error(err.response?.data?.message || "Gagal menyimpan tag");
@@ -328,9 +284,8 @@ export default function KelolaBlogPage() {
   const handleDeleteTag = async (id: number) => {
     if (!confirm("Hapus tag ini?")) return;
     try {
-      await axiosClient.delete(`/blog/admin/tags/${id}`);
+      await blogService.deleteAdminTag(id);
       toast.success("Tag berhasil dihapus");
-      if (editingTagId === id) resetTagForm();
       fetchData();
     } catch (e) {
       toast.error("Gagal menghapus tag");
@@ -424,33 +379,37 @@ export default function KelolaBlogPage() {
   const seoAudit = runSeoAudit();
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto animate-in fade-in duration-500 text-left">
+    <div className="w-full space-y-6 text-left">
       
       {/* HEADER */}
-      <div className="flex items-center justify-between border-b pb-6">
-        <div className="flex items-center gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
           <Button
             type="button"
             variant="outline"
             size="icon"
             onClick={() => navigate("/superadmin")}
-            className="rounded-full h-10 w-10 shrink-0"
+            className="rounded-full h-9 w-9 shrink-0"
           >
-            <ChevronLeft className="h-5 w-5" />
+            <ChevronLeft className="h-4 w-4" />
           </Button>
-          <div className="space-y-1">
-            <h1 className="text-2xl font-bold tracking-tight">Content Management & Blog</h1>
-            <p className="text-muted-foreground text-sm">
-              Buat artikel promosi, tips tahfidz, kelola kategori, tag, dan optimasi metadata SEO web utama.
+          <div>
+            <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0">
+              Content Management & Blog
+            </h3>
+            <p className="text-sm text-muted-foreground mt-1 mb-0">
+              Buat artikel promosi, tips tahfidz, kelola kategori, tag, dan optimasi metadata SEO.
             </p>
           </div>
         </div>
 
         {activeTab !== "editor" && (
-          <Button onClick={handleOpenNewPost} className="flex items-center gap-2">
-            <Plus size={16} />
-            <span>Tulis Artikel Baru</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button onClick={handleOpenNewPost} size="sm" className="flex items-center gap-2 shadow-sm">
+              <Plus size={16} />
+              <span>Tulis Artikel Baru</span>
+            </Button>
+          </div>
         )}
       </div>
 
@@ -530,7 +489,7 @@ export default function KelolaBlogPage() {
                             </span>
                           )}
                         </td>
-                        <td className="p-3 text-slate-600 dark:text-slate-400">
+                        <td className="p-3 text-slate-550">
                           {post.category?.name || <span className="text-slate-300">-</span>}
                         </td>
                         <td className="p-3">
@@ -607,16 +566,12 @@ export default function KelolaBlogPage() {
       {activeTab === "categories" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           
-          {/* Add / Edit Category Form */}
+          {/* Add Category Form */}
           <div className="lg:col-span-4">
             <Card className="border border-primary/5">
               <CardHeader>
-                <CardTitle className="text-lg">
-                  {editingCategoryId ? "Edit Kategori" : "Tambah Kategori"}
-                </CardTitle>
-                <CardDescription>
-                  {editingCategoryId ? "Perbarui kategori terpilih." : "Buat kategori blog baru."}
-                </CardDescription>
+                <CardTitle className="text-lg">Tambah Kategori</CardTitle>
+                <CardDescription>Buat kategori blog baru.</CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleSaveCategory} className="space-y-4 text-left">
@@ -627,7 +582,7 @@ export default function KelolaBlogPage() {
                       value={catName}
                       onChange={(e) => {
                         setCatName(e.target.value);
-                        if (!editingCategoryId) setCatSlug(generateSlug(e.target.value));
+                        setCatSlug(generateSlug(e.target.value));
                       }}
                       placeholder="Contoh: Tips & Trik"
                       required
@@ -652,16 +607,9 @@ export default function KelolaBlogPage() {
                       placeholder="Kumpulan tips bagi asatidz..."
                     />
                   </div>
-                  <div className="flex gap-2">
-                    <Button type="submit" className="flex-1 font-bold">
-                      {editingCategoryId ? "Update Kategori" : "Simpan Kategori"}
-                    </Button>
-                    {editingCategoryId && (
-                      <Button type="button" variant="outline" onClick={resetCategoryForm}>
-                        Batal
-                      </Button>
-                    )}
-                  </div>
+                  <Button type="submit" className="w-full font-bold">
+                    Simpan Kategori
+                  </Button>
                 </form>
               </CardContent>
             </Card>
@@ -687,24 +635,14 @@ export default function KelolaBlogPage() {
                     <tbody className="divide-y">
                       {categories.map((cat) => (
                         <tr key={cat.id_category} className="hover:bg-slate-50/50 dark:hover:bg-slate-900/30">
-                          <td className="p-3 font-bold text-slate-900 dark:text-white">{cat.name}</td>
+                          <td className="p-3 font-bold text-slate-850 dark:text-white">{cat.name}</td>
                           <td className="p-3 text-slate-500 font-mono text-xs">{cat.slug}</td>
                           <td className="p-3 text-slate-400 text-xs">{cat.description || "-"}</td>
-                          <td className="p-3 text-right space-x-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-blue-600"
-                              title="Edit Kategori"
-                              onClick={() => handleEditCategoryClick(cat)}
-                            >
-                              <Edit2 size={14} />
-                            </Button>
+                          <td className="p-3 text-right">
                             <Button
                               variant="ghost"
                               size="icon"
                               className="h-8 w-8 text-red-600"
-                              title="Hapus Kategori"
                               onClick={() => handleDeleteCategory(cat.id_category)}
                             >
                               <Trash2 size={14} />
@@ -726,16 +664,12 @@ export default function KelolaBlogPage() {
       {activeTab === "tags" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           
-          {/* Add / Edit Tag Form */}
+          {/* Add Tag Form */}
           <div className="lg:col-span-4">
             <Card className="border border-primary/5">
               <CardHeader>
-                <CardTitle className="text-lg">
-                  {editingTagId ? "Edit Tag" : "Tambah Tag"}
-                </CardTitle>
-                <CardDescription>
-                  {editingTagId ? "Perbarui nama/slug tag." : "Buat tag postingan baru."}
-                </CardDescription>
+                <CardTitle className="text-lg">Tambah Tag</CardTitle>
+                <CardDescription>Buat tag postingan baru.</CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleSaveTag} className="space-y-4 text-left">
@@ -746,7 +680,7 @@ export default function KelolaBlogPage() {
                       value={tagName}
                       onChange={(e) => {
                         setTagName(e.target.value);
-                        if (!editingTagId) setTagSlug(generateSlug(e.target.value));
+                        setTagSlug(generateSlug(e.target.value));
                       }}
                       placeholder="Contoh: Tahfidz"
                       required
@@ -762,16 +696,9 @@ export default function KelolaBlogPage() {
                       required
                     />
                   </div>
-                  <div className="flex gap-2">
-                    <Button type="submit" className="flex-1 font-bold">
-                      {editingTagId ? "Update Tag" : "Simpan Tag"}
-                    </Button>
-                    {editingTagId && (
-                      <Button type="button" variant="outline" onClick={resetTagForm}>
-                        Batal
-                      </Button>
-                    )}
-                  </div>
+                  <Button type="submit" className="w-full font-bold">
+                    Simpan Tag
+                  </Button>
                 </form>
               </CardContent>
             </Card>
@@ -788,22 +715,12 @@ export default function KelolaBlogPage() {
                   {tags.map((tag) => (
                     <div
                       key={tag.id_tag}
-                      className="px-3.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200/50 dark:border-slate-800/50 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-2"
+                      className="px-3.5 py-1.5 bg-slate-50 dark:bg-slate-900 border border-slate-200/50 dark:border-slate-800/50 rounded-xl text-xs font-bold text-slate-650 dark:text-slate-350 flex items-center gap-2"
                     >
                       <span>#{tag.name}</span>
                       <button
-                        type="button"
-                        onClick={() => handleEditTagClick(tag)}
-                        title="Edit Tag"
-                        className="text-blue-500 hover:text-blue-600 shrink-0"
-                      >
-                        <Edit2 size={12} />
-                      </button>
-                      <button
-                        type="button"
                         onClick={() => handleDeleteTag(tag.id_tag)}
-                        title="Hapus Tag"
-                        className="text-red-500 hover:text-red-600 shrink-0 font-bold"
+                        className="text-red-500 hover:text-red-650 shrink-0 font-bold"
                       >
                         ×
                       </button>
@@ -1052,7 +969,7 @@ export default function KelolaBlogPage() {
                             className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-all ${
                               isSelected
                                 ? "bg-primary text-white border-primary"
-                                : "bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-100"
+                                : "bg-white dark:bg-slate-950 text-slate-650 dark:text-slate-400 border-slate-200 dark:border-slate-800 hover:bg-slate-100"
                             }`}
                           >
                             #{tag.name}

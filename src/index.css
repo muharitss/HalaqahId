@@ -6,26 +6,6 @@
   themes: false;
 }
 
-@font-face {
-  font-family: "KFGQPC Uthmanic Script HAFS";
-  src: local("KFGQPC Uthmanic Script HAFS"), url("/fonts/kfgqpc-uthmanic-hafs.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Amiri Quran";
-  src: local("Amiri Quran"), url("/fonts/amiri-quran.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-[dir="rtl"] {
-  font-family: "KFGQPC Uthmanic Script HAFS", "Amiri Quran", "Scheherazade New", serif;
-}
-
 @layer base {
   :root {
     --radius: 0.65rem;
@@ -40,11 +20,13 @@
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.141 0.005 285.823);
 
-    /* Primary Hijau */
+    /* Primary Hijau (Tenant Customizable) */
     --primary: oklch(0.648 0.2 131.684);
+    --color-primary: var(--primary);
     --primary-foreground: oklch(0.985 0 0); /* Teks di atas hijau harus Putih */
 
     --secondary: oklch(0.967 0.001 286.375);
+    --color-secondary: var(--secondary);
     --secondary-foreground: oklch(0.21 0.006 285.885);
 
     --muted: oklch(0.967 0.001 286.375);
@@ -69,6 +51,25 @@
     --sidebar-accent-foreground: oklch(0.45 0.15 131.684);
     --sidebar-border: oklch(0.92 0.004 286.32);
     --sidebar-ring: oklch(0.648 0.2 131.684);
+
+    /* Hero Section Tokens (Light) */
+    --hero-bg: #ffffff;
+    --hero-surface: #ffffff;
+    --hero-surface-subtle: #fafbf9;
+    --hero-surface-float: rgba(255, 255, 255, 0.95);
+    --hero-text: #202820;
+    --hero-text-muted: #737b70;
+    --hero-border: #e9ede6;
+    --hero-soft-green: #eaf2e2;
+    --hero-brand: #60a50e;
+    --hero-cta-bg: #60a50e;
+    --hero-cta-hover: #518e0b;
+    --hero-dot: #dce3d7;
+    --hero-bar-soft: #b7d594;
+    --hero-ambient-glow: radial-gradient(ellipse at 70% 30%, rgba(234, 242, 226, 0.7) 0%, rgba(255, 255, 255, 0) 70%);
+    --hero-mockup-glow: radial-gradient(ellipse at 55% 45%, rgba(96, 165, 14, 0.12) 0%, rgba(234, 242, 226, 0.55) 42%, rgba(255, 255, 255, 0) 74%);
+    --hero-window-shadow: 0 28px 70px -20px rgba(32, 40, 32, 0.14), 0 8px 24px -12px rgba(96, 165, 14, 0.1);
+    --hero-float-shadow: 0 18px 40px -12px rgba(32, 40, 32, 0.14);
   }
 
   .dark {
@@ -110,6 +111,25 @@
     --sidebar-accent-foreground: oklch(0.85 0.1 131.684);
     --sidebar-border: oklch(0.21 0.006 285.885);
     --sidebar-ring: oklch(0.405 0.101 131.063);
+
+    /* Hero Section Tokens (Dark) */
+    --hero-bg: var(--background);
+    --hero-surface: #121613;
+    --hero-surface-subtle: #181e19;
+    --hero-surface-float: rgba(20, 26, 21, 0.94);
+    --hero-text: #f3f6f2;
+    --hero-text-muted: #9aa698;
+    --hero-border: #252e26;
+    --hero-soft-green: rgba(118, 193, 26, 0.15);
+    --hero-brand: #7bc71e;
+    --hero-cta-bg: #60a50e;
+    --hero-cta-hover: #6eb813;
+    --hero-dot: #2e3830;
+    --hero-bar-soft: #4e7328;
+    --hero-ambient-glow: radial-gradient(ellipse at 70% 30%, rgba(96, 165, 14, 0.16) 0%, rgba(9, 11, 10, 0) 70%);
+    --hero-mockup-glow: radial-gradient(ellipse at 55% 45%, rgba(123, 199, 30, 0.18) 0%, rgba(96, 165, 14, 0.06) 44%, rgba(9, 11, 10, 0) 74%);
+    --hero-window-shadow: 0 32px 80px -20px rgba(0, 0, 0, 0.68), 0 0 0 1px rgba(123, 199, 30, 0.08);
+    --hero-float-shadow: 0 22px 48px -12px rgba(0, 0, 0, 0.68);
   }
 }
 
@@ -158,6 +178,8 @@
 
   /* Custom Display Font for Landing Page */
   --font-display: "Plus Jakarta Sans", sans-serif;
+  --font-hero-heading: "Manrope", "Plus Jakarta Sans", sans-serif;
+  --font-hero-body: "Inter", system-ui, -apple-system, sans-serif;
 }
 
 @layer base {
@@ -307,6 +329,60 @@
   background: color-mix(in oklch, var(--card) 80%, transparent);
   backdrop-filter: blur(12px);
   border: 1px solid var(--border);
+}
+
+/* Hero Section Animations */
+@keyframes hero-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hero-float-slow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes hero-float-alt {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+.hero-animate-in {
+  animation: hero-fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.hero-float {
+  animation: hero-float-slow 6.5s ease-in-out infinite;
+}
+
+.hero-float-alt {
+  animation: hero-float-alt 7.8s ease-in-out 0.9s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-animate-in,
+  .hero-float,
+  .hero-float-alt {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
 

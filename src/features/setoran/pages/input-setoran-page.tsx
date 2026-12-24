@@ -14,12 +14,12 @@ import { AlertCircle, FileText, ClipboardList, Save, RefreshCw, HelpCircle } fro
 import { useSetoran } from "../hooks/useSetoran";
 import { SetoranForm } from "../modules/form/components/SetoranForm";
 import { DynamicExamForm } from "../components/DynamicExamForm";
-import { Setoran } from "@/components/custom/typed-text";
 import { type FormMode } from "../hooks/useSmartSetoranMode";
 import { ModeBadge } from "../components/SetoranModeBanner";
-import { useAuth } from "@/features/auth";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useTour } from "@/hooks/useTour";
 import { type DriveStep } from "driver.js";
+import { FeatureGate } from "@/components/ui/FeatureGate";
 
 export function InputSetoranPage({
   hideHeader = false,
@@ -33,7 +33,6 @@ export function InputSetoranPage({
     loading,
     fetchSantri,
     addSetoran,
-    halaqahId,
   } = useSetoran();
 
   const [isFormValid, setIsFormValid] = useState(true);
@@ -100,17 +99,14 @@ export function InputSetoranPage({
   const SubmitIcon = isEditMode ? RefreshCw : Save;
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="w-full space-y-6">
       {!hideHeader && (
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b pb-8">
-          <div className="space-y-1">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
             <div className="flex items-center gap-2">
-              <Setoran />
-              {halaqahId && (
-                <span className="inline-flex items-center rounded-md bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary border border-primary/20">
-                  Filter Halaqah #{halaqahId}
-                </span>
-              )}
+              <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0">
+                Setoran Hafalan
+              </h3>
               <Button
                 onClick={restartTour}
                 variant="ghost"
@@ -121,6 +117,9 @@ export function InputSetoranPage({
                 <HelpCircle className="h-4 w-4" />
               </Button>
             </div>
+            <p className="text-sm text-muted-foreground mt-1 mb-0">
+              Catat setoran hafalan harian dan evaluasi ujian tahfiz santri.
+            </p>
           </div>
         </div>
       )}
@@ -135,14 +134,16 @@ export function InputSetoranPage({
           <ClipboardList className="h-4 w-4" />
           Setoran Harian
         </Button>
-        <Button
-          variant={activeTab === "ujian" ? "default" : "outline"}
-          onClick={() => setActiveTab("ujian")}
-          className="font-bold flex items-center gap-2 h-10 shadow-sm"
-        >
-          <FileText className="h-4 w-4" />
-          Ujian Tahfiz
-        </Button>
+        <FeatureGate code="UJIAN">
+          <Button
+            variant={activeTab === "ujian" ? "default" : "outline"}
+            onClick={() => setActiveTab("ujian")}
+            className="font-bold flex items-center gap-2 h-10 shadow-sm"
+          >
+            <FileText className="h-4 w-4" />
+            Ujian Tahfiz
+          </Button>
+        </FeatureGate>
       </div>
 
       <div className="grid gap-6 md:grid-cols-1">
@@ -212,25 +213,34 @@ export function InputSetoranPage({
             </div>
           </>
         ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle>Evaluasi &amp; Ujian Tahfiz</CardTitle>
-              <CardDescription>
-                Form penilaian ujian santri tahfiz berdasarkan jadwal
-                pelaksanaan aktif.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <DynamicExamForm
-                santriList={santriList}
-                sesiList={sesiList}
-                onSuccess={() => {
-                  setActiveTab("setoran");
-                  fetchSantri();
-                }}
-              />
-            </CardContent>
-          </Card>
+          <FeatureGate
+            code="UJIAN"
+            fallback={
+              <div className="p-8 text-center text-muted-foreground text-sm">
+                Fitur ujian tidak diaktifkan untuk lembaga ini.
+              </div>
+            }
+          >
+            <Card>
+              <CardHeader>
+                <CardTitle>Evaluasi &amp; Ujian Tahfiz</CardTitle>
+                <CardDescription>
+                  Form penilaian ujian santri tahfiz berdasarkan jadwal
+                  pelaksanaan aktif.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <DynamicExamForm
+                  santriList={santriList}
+                  sesiList={sesiList}
+                  onSuccess={() => {
+                    setActiveTab("setoran");
+                    fetchSantri();
+                  }}
+                />
+              </CardContent>
+            </Card>
+          </FeatureGate>
         )}
       </div>
     </div>

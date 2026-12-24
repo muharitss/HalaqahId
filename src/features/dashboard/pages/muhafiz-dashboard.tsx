@@ -19,13 +19,35 @@ import { ActivityChart } from "../components/ActivityChart";
 import { AttendanceDonutChart } from "../components/AttendanceDonutChart";
 import { format } from "date-fns";
 import { id } from "date-fns/locale";
-import { useAuth } from "@/features/auth";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useTour } from "@/hooks/useTour";
 import { type DriveStep } from "driver.js";
+import { Term } from "@/components/ui/Term";
+import { useTerminology } from "@/hooks/useTerminology";
+
+import { useQuery } from "@tanstack/react-query";
+import { pengumumanService } from "@/features/pengumuman";
+import { PengumumanRecentCard, type PengumumanItem } from "../components/PengumumanRecentCard";
+
+interface RecentSetoranItem {
+  id_setoran: number;
+  santriName?: string;
+  tanggal_setoran: string;
+  juz: number;
+  surat: string | number;
+  ayat: string | number;
+  taqwim: number;
+  keterangan?: string;
+  kategori?: { nama_kategori?: string } | string;
+}
 
 export function MuhafizDashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const labelSantri = useTerminology("SANTRI");
+  const labelHalaqah = useTerminology("HALAQAH");
+  const labelMuhafiz = useTerminology("MUHAFIZ");
+
   const {
     isLoading,
     halaqahName,
@@ -44,12 +66,25 @@ export function MuhafizDashboard() {
     setAbsensiView,
   } = useMuhafizDashboard();
 
+  // Fetch active announcements/notifications
+  const { data: pengumumanList = [], isLoading: isPengumumanLoading } = useQuery<PengumumanItem[]>({
+    queryKey: ["muhafiz-dashboard-pengumuman"],
+    queryFn: async () => {
+      try {
+        const res = await pengumumanService.getPengumumanList({ active_only: true });
+        return (res?.data || []) as PengumumanItem[];
+      } catch {
+        return [];
+      }
+    },
+  });
+
   const steps: DriveStep[] = [
     {
       element: '[data-tour="dashboard-header"]',
       popover: {
-        title: "Dashboard Muhafiz 🌟",
-        description: "Selamat datang di halaman utama Anda! Di sini Anda dapat memantau perkembangan hafalan dan kehadiran santri secara cepat.",
+        title: `Dashboard ${labelMuhafiz}`,
+        description: `Selamat datang di halaman utama Anda! Pantau perkembangan hafalan dan kehadiran ${labelSantri.toLowerCase()} secara cepat.`,
         side: "bottom",
         align: "start"
       }
@@ -57,8 +92,8 @@ export function MuhafizDashboard() {
     {
       element: '[data-tour="dashboard-actions"]',
       popover: {
-        title: "Aksi Cepat ⚡",
-        description: "Gunakan tombol ini untuk mencatat kehadiran halaqah atau merekam setoran hafalan baru santri Anda secara langsung.",
+        title: "Aksi Cepat",
+        description: `Gunakan tombol ini untuk mencatat kehadiran ${labelHalaqah.toLowerCase()} atau merekam setoran hafalan baru ${labelSantri.toLowerCase()} Anda secara langsung.`,
         side: "bottom",
         align: "end"
       }
@@ -66,8 +101,8 @@ export function MuhafizDashboard() {
     {
       element: '[data-tour="dashboard-kpis"]',
       popover: {
-        title: "Statistik Utama 📈",
-        description: "Pantau jumlah santri aktif, persentase kehadiran hari ini, jumlah setoran pekan ini, dan pencapaian target hafalan.",
+        title: "Statistik Utama",
+        description: `Pantau jumlah ${labelSantri.toLowerCase()} aktif, persentase kehadiran hari ini, jumlah setoran pekan ini, dan pencapaian target hafalan.`,
         side: "bottom",
         align: "center"
       }
@@ -75,8 +110,8 @@ export function MuhafizDashboard() {
     {
       element: '[data-tour="dashboard-charts"]',
       popover: {
-        title: "Visualisasi Grafik 📊",
-        description: "Analisis grafik aktivitas setoran pekan/bulanan serta diagram lingkaran kehadiran halaqah Anda.",
+        title: "Visualisasi Grafik",
+        description: `Analisis grafik aktivitas setoran pekan/bulanan serta diagram lingkaran kehadiran ${labelHalaqah.toLowerCase()} Anda.`,
         side: "top",
         align: "center"
       }
@@ -84,8 +119,8 @@ export function MuhafizDashboard() {
     {
       element: '[data-tour="dashboard-progress"]',
       popover: {
-        title: "Progres Target Santri 🎯",
-        description: "Lihat daftar capaian real-time santri Anda terhadap target hafalan sekolah untuk memastikan kelancaran belajar.",
+        title: `Progres Target ${labelSantri}`,
+        description: `Lihat daftar capaian real-time ${labelSantri.toLowerCase()} Anda terhadap target hafalan sekolah untuk memastikan kelancaran belajar.`,
         side: "top",
         align: "start"
       }
@@ -128,37 +163,38 @@ export function MuhafizDashboard() {
     return (
       <div className="space-y-6 animate-pulse">
         {/* Header Skeleton */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b pb-8">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-2">
             <Skeleton className="h-8 w-64" />
             <Skeleton className="h-4 w-96" />
           </div>
-          <div className="flex gap-3">
+          <div className="flex gap-2">
             <Skeleton className="h-9 w-32" />
             <Skeleton className="h-9 w-32" />
           </div>
         </div>
         
         {/* KPI Cards Skeleton */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
           {[...Array(4)].map((_, i) => (
-            <Card key={i}>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-4 w-4" />
+            <Card key={i} className="py-3.5 gap-2 md:py-6 md:gap-6">
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 px-3.5 pb-0 md:px-6 md:pb-2">
+                <Skeleton className="h-3.5 md:h-4 w-16 md:w-24" />
+                <Skeleton className="h-3.5 md:h-4 w-3.5 md:w-4" />
               </CardHeader>
-              <CardContent>
-                <Skeleton className="h-8 w-16 mt-1" />
-                <Skeleton className="h-3 w-32 mt-2" />
+              <CardContent className="px-3.5 md:px-6">
+                <Skeleton className="h-6 md:h-8 w-12 md:w-16 mt-1" />
+                <Skeleton className="h-2.5 md:h-3 w-20 md:w-32 mt-1 md:mt-2" />
               </CardContent>
             </Card>
           ))}
         </div>
 
         {/* Charts Skeleton */}
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
-          <div className="lg:col-span-3 h-80 rounded-xl bg-muted" />
-          <div className="lg:col-span-2 h-80 rounded-xl bg-muted" />
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-12">
+          <div className="lg:col-span-5 h-80 rounded-xl bg-muted" />
+          <div className="lg:col-span-4 h-80 rounded-xl bg-muted" />
+          <div className="md:col-span-2 lg:col-span-3 h-80 rounded-xl bg-muted" />
         </div>
 
         {/* Lists Skeleton */}
@@ -171,13 +207,15 @@ export function MuhafizDashboard() {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="w-full space-y-6">
       
       {/* 1. HEADER */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b pb-8">
-        <div className="space-y-1" data-tour="dashboard-header">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div data-tour="dashboard-header">
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">Dashboard Muhafiz</h1>
+            <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0">
+              Dashboard <Term code="MUHAFIZ" />
+            </h3>
             <Button
               onClick={restartTour}
               variant="ghost"
@@ -188,12 +226,12 @@ export function MuhafizDashboard() {
               <HelpCircle className="h-4 w-4" />
             </Button>
           </div>
-          <p className="text-muted-foreground text-sm">
-            Kelola perkembangan setoran hafalan dan kehadiran santri di halaqah{" "}
+          <p className="text-sm text-muted-foreground mt-1 mb-0">
+            Kelola perkembangan setoran hafalan dan kehadiran {labelSantri.toLowerCase()} di {labelHalaqah.toLowerCase()}{" "}
             <span className="font-semibold text-foreground">{halaqahName}</span>
           </p>
         </div>
-        <div className="flex gap-3" data-tour="dashboard-actions">
+        <div className="flex items-center gap-2" data-tour="dashboard-actions">
           <Button
             onClick={() => navigate("/muhafidz/absensi")}
             variant="outline"
@@ -222,66 +260,73 @@ export function MuhafizDashboard() {
       </div>
 
       {/* 2. KPI CARDS */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4" data-tour="dashboard-kpis">
+      <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4" data-tour="dashboard-kpis">
         {/* CARD 1: TOTAL SANTRI */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Santri</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
+        <Card className="py-3.5 gap-2 md:py-6 md:gap-6">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 px-3.5 pb-0 md:px-6 md:pb-2">
+            <CardTitle className="text-xs md:text-sm font-medium">Total <Term code="SANTRI" /></CardTitle>
+            <Users className="h-3.5 w-3.5 md:h-4 md:w-4 text-muted-foreground shrink-0" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{progresData.length}</div>
-            <p className="text-xs text-muted-foreground mt-1">Aktif di halaqah ini</p>
+          <CardContent className="px-3.5 md:px-6">
+            <div className="text-xl md:text-2xl font-bold">{progresData.length}</div>
+            <p className="text-[11px] md:text-xs text-muted-foreground mt-0.5 md:mt-1 truncate md:whitespace-normal">
+              Aktif di {labelHalaqah.toLowerCase()} ini
+            </p>
           </CardContent>
         </Card>
 
         {/* CARD 2: KEHADIRAN HARI INI */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Kehadiran Hari Ini</CardTitle>
-            <ClipboardCheck className="h-4 w-4 text-muted-foreground" />
+        <Card className="py-3.5 gap-2 md:py-6 md:gap-6">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 px-3.5 pb-0 md:px-6 md:pb-2">
+            <CardTitle className="text-xs md:text-sm font-medium">Kehadiran Hari Ini</CardTitle>
+            <ClipboardCheck className="h-3.5 w-3.5 md:h-4 md:w-4 text-muted-foreground shrink-0" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{todayAttendanceStats.percentage}%</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {todayAttendanceStats.present} dari {todayAttendanceStats.total} santri hadir
+          <CardContent className="px-3.5 md:px-6">
+            <div className="text-xl md:text-2xl font-bold">{todayAttendanceStats.percentage}%</div>
+            <p className="text-[11px] md:text-xs text-muted-foreground mt-0.5 md:mt-1 truncate md:whitespace-normal">
+              {todayAttendanceStats.present} dari {todayAttendanceStats.total} {labelSantri.toLowerCase()} hadir
             </p>
           </CardContent>
         </Card>
 
         {/* CARD 3: SETORAN PEKAN INI */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Setoran Pekan Ini</CardTitle>
-            <BookOpen className="h-4 w-4 text-muted-foreground" />
+        <Card className="py-3.5 gap-2 md:py-6 md:gap-6">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 px-3.5 pb-0 md:px-6 md:pb-2">
+            <CardTitle className="text-xs md:text-sm font-medium">Setoran Pekan Ini</CardTitle>
+            <BookOpen className="h-3.5 w-3.5 md:h-4 md:w-4 text-muted-foreground shrink-0" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{weeklySetoranCount}</div>
-            <p className="text-xs text-muted-foreground mt-1">Penyetoran berhasil tercatat</p>
+          <CardContent className="px-3.5 md:px-6">
+            <div className="text-xl md:text-2xl font-bold">{weeklySetoranCount}</div>
+            <p className="text-[11px] md:text-xs text-muted-foreground mt-0.5 md:mt-1 truncate md:whitespace-normal">
+              Total riwayat hafalan tercatat
+            </p>
           </CardContent>
         </Card>
 
         {/* CARD 4: TARGET TERCAPAI */}
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Target Tercapai</CardTitle>
-            <Award className="h-4 w-4 text-muted-foreground" />
+        <Card className="py-3.5 gap-2 md:py-6 md:gap-6">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 px-3.5 pb-0 md:px-6 md:pb-2">
+            <CardTitle className="text-xs md:text-sm font-medium">Target Tercapai</CardTitle>
+            <Award className="h-3.5 w-3.5 md:h-4 md:w-4 text-muted-foreground shrink-0" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{targetAchievedCount}</div>
-            <p className="text-xs text-muted-foreground mt-1">Santri menyelesaikan target</p>
+          <CardContent className="px-3.5 md:px-6">
+            <div className="text-xl md:text-2xl font-bold">{targetAchievedCount}</div>
+            <p className="text-[11px] md:text-xs text-muted-foreground mt-0.5 md:mt-1 truncate md:whitespace-normal">
+              {targetAchievedCount} dari {progresData.length} {labelSantri.toLowerCase()} tuntas
+            </p>
           </CardContent>
         </Card>
       </div>
 
-      {/* 3. CHARTS SECTION */}
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5" data-tour="dashboard-charts">
+      {/* 3. CHARTS & ANNOUNCEMENT SECTION */}
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-12 items-stretch" data-tour="dashboard-charts">
         <ActivityChart
           dataPekan={weeklyChartData}
           dataBulan={monthlyChartData}
           view={chartView}
           onViewChange={setChartView}
           loading={false}
+          className={isPengumumanLoading || pengumumanList.length > 0 ? "lg:col-span-5" : "lg:col-span-7"}
         />
         <AttendanceDonutChart
           data={absensiStats}
@@ -289,6 +334,12 @@ export function MuhafizDashboard() {
           totalCount={totalAbsensi}
           view={absensiView}
           onViewChange={setAbsensiView}
+          className={isPengumumanLoading || pengumumanList.length > 0 ? "lg:col-span-4" : "lg:col-span-5"}
+        />
+        <PengumumanRecentCard
+          items={pengumumanList}
+          isLoading={isPengumumanLoading}
+          className="md:col-span-2 lg:col-span-3"
         />
       </div>
 
@@ -375,7 +426,7 @@ export function MuhafizDashboard() {
               </div>
             ) : (
               <div className="divide-y max-h-[250px] sm:max-h-[400px] overflow-y-auto scrollbar-thin">
-                {recentSetorans.map((setoran: any) => (
+                {recentSetorans.map((setoran: RecentSetoranItem) => (
                   <div
                     key={setoran.id_setoran}
                     className="p-4 hover:bg-muted/30 transition-colors duration-200 flex items-start justify-between gap-4"
@@ -388,10 +439,14 @@ export function MuhafizDashboard() {
                         <Badge
                           variant="outline"
                           className={`text-[9px] px-1.5 py-0.5 font-bold tracking-wide uppercase ${getCategoryColor(
-                            setoran.kategori?.nama_kategori || setoran.kategori || ""
+                            typeof setoran.kategori === "string"
+                              ? setoran.kategori
+                              : (setoran.kategori as { nama_kategori?: string } | undefined)?.nama_kategori || ""
                           )}`}
                         >
-                          {setoran.kategori?.nama_kategori || setoran.kategori || "Hafalan"}
+                          {typeof setoran.kategori === "string"
+                            ? setoran.kategori || "Hafalan"
+                            : (setoran.kategori as { nama_kategori?: string } | undefined)?.nama_kategori || "Hafalan"}
                         </Badge>
                       </div>
 

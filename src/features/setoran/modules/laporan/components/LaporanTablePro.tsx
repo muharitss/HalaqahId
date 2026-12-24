@@ -20,8 +20,6 @@ import {
   Edit,
   Trash2,
   MoreVertical,
-  Award,
-  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,15 +32,8 @@ import type { GroupedData, GroupedSantriItem, SetoranItem, SetoranRecord } from 
 import { cn } from "@/lib/utils";
 import { EditSetoranModal } from "../../form/components/EditSetoranModal";
 import { useSetoran } from "../../../hooks/useSetoran";
-import { setoranService } from "../../../api/services/setoranService";
 import { useQuery } from "@tanstack/react-query";
 import { sekolahService } from "@/features/sekolah";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -67,6 +58,8 @@ interface SetoranRow {
   id_kategori: number;
   kategori: string;
   taqwim: number | null;
+  nilai?: number | null;
+  nilai_kriteria?: import("../../../types").SetoranNilaiKriteriaItem[];
   keterangan?: string;
   custom_values?: Record<string, any> | null;
 }
@@ -96,13 +89,6 @@ export function LaporanTablePro({
   const { updateSetoran, deleteSetoran } = useSetoran();
   const [editingSetoran, setEditingSetoran] = useState<SetoranRecord | null>(null);
   const [deletingSetoranId, setDeletingSetoranId] = useState<number | null>(null);
-  const [nilaiRow, setNilaiRow] = useState<SetoranRow | null>(null);
-
-  const { data: nilaiRubrikRes, isLoading: loadingNilaiRubrik } = useQuery({
-    queryKey: ["setoran-nilai-rubrik", nilaiRow?.id_setoran],
-    queryFn: () => setoranService.getNilaiRubrik(nilaiRow!.id_setoran),
-    enabled: Boolean(nilaiRow?.id_setoran),
-  });
 
   const { data: profileData } = useQuery({
     queryKey: ["schoolProfile"],
@@ -140,6 +126,8 @@ export function LaporanTablePro({
             id_kategori: s.id_kategori,
             kategori: kategoriName,
             taqwim: s.taqwim !== undefined ? s.taqwim : null,
+            nilai: s.nilai,
+            nilai_kriteria: s.nilai_kriteria,
             keterangan: s.keterangan || undefined,
             custom_values: s.custom_values || null,
           });
@@ -153,7 +141,11 @@ export function LaporanTablePro({
     return allRows.some((row) => row.taqwim !== null && row.taqwim !== undefined && row.taqwim !== 0);
   }, [allRows]);
 
-  const showEvaluasiColumn = customFields.length > 0 || hasHistoricalTaqwim;
+  const hasRubrikScore = useMemo(() => {
+    return allRows.some((row) => row.nilai_kriteria && row.nilai_kriteria.length > 0);
+  }, [allRows]);
+
+  const showEvaluasiColumn = customFields.length > 0 || hasHistoricalTaqwim || hasRubrikScore;
 
   const filteredRows = useMemo(() => {
     const q = search.toLowerCase();
@@ -401,6 +393,28 @@ export function LaporanTablePro({
                                     )
                                   }
 
+                                  {row.nilai_kriteria && row.nilai_kriteria.length > 0 && (
+                                    <div className="flex flex-col items-end gap-1 mt-0.5">
+                                      <Badge
+                                        variant="outline"
+                                        className="text-[10px] py-0 px-1.5 h-4 bg-primary/10 text-primary border-primary/20 font-semibold"
+                                      >
+                                        Nilai: {row.nilai ?? row.nilai_kriteria.reduce((s, k) => s + k.nilai, 0) / row.nilai_kriteria.length}
+                                      </Badge>
+                                      <div className="text-[10px] text-muted-foreground flex flex-wrap justify-end gap-1 max-w-[200px]">
+                                        {row.nilai_kriteria.map((nk) => (
+                                          <span
+                                            key={nk.id_kriteria}
+                                            className="bg-muted/60 px-1 py-0.2 rounded text-[9px]"
+                                            title={`Skala: ${nk.kriteria?.skala_min ?? 1}-${nk.kriteria?.skala_max ?? 4}`}
+                                          >
+                                            {nk.kriteria?.nama || "Kriteria"}: <b>{nk.nilai}</b>
+                                          </span>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+
                                   {row.keterangan && (
                                     <div className="text-[10px] text-muted-foreground mt-0.5 max-w-[150px] truncate" title={row.keterangan}>
                                       {row.keterangan}
@@ -418,14 +432,7 @@ export function LaporanTablePro({
                                       <span className="sr-only">Menu aksi</span>
                                     </Button>
                                   </DropdownMenuTrigger>
-                                  <DropdownMenuContent align="end" className="w-40">
-                                    <DropdownMenuItem
-                                      className="cursor-pointer gap-2"
-                                      onClick={() => setNilaiRow(row)}
-                                    >
-                                      <Award className="h-4 w-4 text-primary" />
-                                      <span>Nilai Rubrik</span>
-                                    </DropdownMenuItem>
+                                  <DropdownMenuContent align="end" className="w-32">
                                     <DropdownMenuItem
                                       className="cursor-pointer gap-2"
                                       onClick={() => {
@@ -440,6 +447,7 @@ export function LaporanTablePro({
                                           taqwim: row.taqwim ?? 0,
                                           keterangan: row.keterangan || "",
                                           nilai: 0,
+                                          custom_values: row.custom_values || null,
                                           santri: {
                                             nama_santri: row.nama_santri,
                                           }
@@ -504,66 +512,6 @@ export function LaporanTablePro({
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-
-          <Dialog open={Boolean(nilaiRow)} onOpenChange={(open) => !open && setNilaiRow(null)}>
-            <DialogContent className="sm:max-w-md">
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2 text-base">
-                  <Award className="h-4 w-4 text-primary" />
-                  Detail Nilai Rubrik Setoran
-                </DialogTitle>
-              </DialogHeader>
-              {nilaiRow && (
-                <div className="space-y-3 text-xs">
-                  <div className="rounded-md bg-muted/40 p-2.5">
-                    <div className="font-semibold">{nilaiRow.nama_santri}</div>
-                    <div className="text-muted-foreground">
-                      {nilaiRow.surat} (Ayat {nilaiRow.ayat}) • {nilaiRow.kategori}
-                    </div>
-                  </div>
-                  {loadingNilaiRubrik ? (
-                    <div className="py-6 flex items-center justify-center gap-2 text-muted-foreground">
-                      <Loader2 className="h-4 w-4 animate-spin" /> Memuat nilai rubrik...
-                    </div>
-                  ) : (() => {
-                    const list = Array.isArray(nilaiRubrikRes?.data) ? nilaiRubrikRes.data : [];
-                    if (list.length === 0) {
-                      return (
-                        <div className="py-6 text-center text-muted-foreground border rounded-md border-dashed">
-                          Setoran ini belum memiliki penilaian kriteria rubrik terstruktur.
-                        </div>
-                      );
-                    }
-                    const totalBobot = list.reduce((s, it) => s + (it.kriteria?.bobot ?? 0), 0);
-                    const weighted = list.reduce((s, it) => s + (it.kriteria?.bobot ?? 0) * it.nilai, 0);
-                    const nilaiAkhir = totalBobot > 0 ? Math.round((weighted / totalBobot) * 100) / 100 : null;
-                    return (
-                      <div className="space-y-2">
-                        {list.map((it) => (
-                          <div key={it.id_nilai} className="flex items-center justify-between rounded border p-2">
-                            <div>
-                              <div className="font-medium">{it.kriteria?.nama || `Kriteria #${it.id_nilai}`}</div>
-                              <div className="text-[10px] text-muted-foreground">
-                                Bobot {it.kriteria?.bobot ?? 0}% • Skala {it.kriteria?.skala_min ?? 0}-{it.kriteria?.skala_max ?? 100}
-                                {it.catatan ? ` • ${it.catatan}` : ""}
-                              </div>
-                            </div>
-                            <Badge variant="secondary" className="font-bold">{it.nilai}</Badge>
-                          </div>
-                        ))}
-                        {nilaiAkhir !== null && (
-                          <div className="flex items-center justify-between rounded-md bg-primary/10 px-3 py-2 font-semibold">
-                            <span>Nilai Akhir Terbobot</span>
-                            <span className="text-primary text-sm">{nilaiAkhir}</span>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
-                </div>
-              )}
-            </DialogContent>
-          </Dialog>
         </div>
         {(sortedRows.length > 10 || showAll) && (
           <div className="p-4 border-t flex flex-col sm:flex-row items-center justify-between gap-4 bg-muted/10 shadow-sm">

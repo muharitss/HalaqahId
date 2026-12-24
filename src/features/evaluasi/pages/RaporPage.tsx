@@ -15,7 +15,7 @@ import {
   evaluasiService,
   type RaporItem,
 } from "../api/evaluasiService";
-import { kurikulumService } from "@/features/akademik/api/kurikulumService";
+import { akademikService } from "@/features/akademik";
 import { santriService } from "@/features/santri/api/services/santriService";
 import { halaqahManagementService } from "@/features/halaqah/api/halaqahManagementService";
 import {
@@ -81,15 +81,17 @@ export default function RaporPage() {
 
   const { data: tahunList = [] } = useQuery({
     queryKey: ["kurikulum-tahun-ajaran"],
-    queryFn: kurikulumService.getTahunAjaran,
+    queryFn: async () => (await akademikService.getTahunAjaranList()).data || [],
   });
 
   const { data: semesters = [] } = useQuery({
     queryKey: ["kurikulum-semesters", genForm.id_tahun_ajaran || batchForm.id_tahun_ajaran],
-    queryFn: () =>
-      kurikulumService.getSemesters(
-        Number(genForm.id_tahun_ajaran || batchForm.id_tahun_ajaran)
-      ),
+    queryFn: async () =>
+      (
+        await akademikService.getSemesters(
+          Number(genForm.id_tahun_ajaran || batchForm.id_tahun_ajaran)
+        )
+      ).data || [],
     enabled: Boolean(genForm.id_tahun_ajaran || batchForm.id_tahun_ajaran),
   });
 

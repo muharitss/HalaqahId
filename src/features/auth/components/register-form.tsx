@@ -28,10 +28,7 @@ export function RegisterForm() {
     setShowConfirmPassword,
     showSuccessDialog,
     setShowSuccessDialog,
-    slugStatus,
-    emailStatus,
-    onSlugChange,
-    registeredSlug,
+    emailSent,
     onSubmit,
     navigate,
   } = useRegisterForm();
@@ -74,9 +71,6 @@ export function RegisterForm() {
               {...register("email")}
             />
           </div>
-          {emailStatus === "checking" && <p className="text-xs text-muted-foreground">Memeriksa ketersediaan email...</p>}
-          {emailStatus === "taken" && <p className="text-xs text-destructive">Email sudah digunakan akun lain.</p>}
-          {emailStatus === "available" && <p className="text-xs text-emerald-600 dark:text-emerald-400">Email tersedia.</p>}
           {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
         </div>
 
@@ -159,28 +153,6 @@ export function RegisterForm() {
         </div>
 
         <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <Label htmlFor="slug">Slug / Subdomain Lembaga</Label>
-            <span className="text-[11px] text-muted-foreground font-mono">
-              {registeredSlug ? `${registeredSlug}.halaqah.id` : "ponpes-al-hikmah.halaqah.id"}
-            </span>
-          </div>
-          <Input
-            id="slug"
-            placeholder="ponpes-al-hikmah"
-            disabled={isLoading}
-            {...register("slug", {
-              onChange: () => onSlugChange(),
-            })}
-            className="font-mono text-sm"
-          />
-          {slugStatus === "checking" && <p className="text-xs text-muted-foreground">Memeriksa ketersediaan slug...</p>}
-          {slugStatus === "available" && <p className="text-xs text-emerald-600 dark:text-emerald-400">Slug tersedia.</p>}
-          {slugStatus === "taken" && <p className="text-xs text-destructive">Slug sudah digunakan, pilih yang lain.</p>}
-          {errors.slug && <p className="text-xs text-destructive">{errors.slug.message}</p>}
-        </div>
-
-        <div className="space-y-2">
           <Label htmlFor="alamat">Alamat Lembaga (Opsional)</Label>
           <div className="relative">
             <div className="absolute left-3 top-2 text-muted-foreground">
@@ -219,10 +191,21 @@ export function RegisterForm() {
       <AlertDialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>
         <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-center text-2xl font-bold text-primary">Pendaftaran Berhasil!</AlertDialogTitle>
+            <AlertDialogTitle className="text-center text-2xl font-bold text-primary">
+              {emailSent ? "Pendaftaran Berhasil!" : "Akun Terdaftar, Email Verifikasi Gagal"}
+            </AlertDialogTitle>
             <AlertDialogDescription className="text-center text-base mt-2">
-              Akun & tenant lembaga (<strong>{registeredSlug}</strong>) Anda telah berhasil didaftarkan. <br/><br/>
-              Silakan periksa kotak masuk (inbox) atau folder spam email Anda untuk <strong>memverifikasi akun</strong> sebelum melakukan login.
+              {emailSent ? (
+                <>
+                  Akun Anda telah berhasil didaftarkan. <br/><br/>
+                  Silakan periksa kotak masuk (inbox) atau folder spam email Anda untuk <strong>memverifikasi akun</strong> sebelum melakukan login.
+                </>
+              ) : (
+                <>
+                  Akun Anda telah dibuat, tetapi sistem gagal mengirim email verifikasi. <br/><br/>
+                  Silakan ke halaman login dan klik <strong>Verifikasi Ulang</strong> saat mencoba masuk, atau hubungi administrator.
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="sm:justify-center mt-6">

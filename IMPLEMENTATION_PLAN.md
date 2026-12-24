@@ -185,8 +185,8 @@
 - [x] Update `src/index.css`: tambah CSS variables untuk tenant theming
   ```css
   :root {
-    --color-primary: #4F46E5;     /* default, overridden by tenant */
-    --color-secondary: #7C3AED;   /* default, overridden by tenant */
+    --color-primary: oklch(0.648 0.2 131.684);    /* default, overridden by tenant */
+    --color-secondary: oklch(0.967 0.001 286.375);  /* default, overridden by tenant */
   }
   ```
 - [x] Update `DashboardLayout`:
@@ -210,12 +210,12 @@
 **Objektif**: Label entity bisa dikustomisasi per-tenant.
 
 **Tasks**:
-- [x] Buat `src/lib/hooks/useTerminology.ts`:
+- [x] Buat `src/lib/hooks/useTerminology.ts` & `src/hooks/useTerminology.ts`:
   ```ts
-  export function useTerminology(kode: string): string {
+  export function useTerminology(kode: string, fallback?: string): string {
     const { terminology } = useTenant();
     const term = terminology.find(t => t.kode_entity === kode);
-    return term?.label_custom || term?.label_default || kode;
+    return term?.label_custom || term?.label_default || fallback || kode;
   }
   
   // Contoh: useTerminology('SANTRI') → "Santri" atau "Murid" atau "Siswa"
@@ -238,10 +238,14 @@
   - Sidebar/navigation labels
   - Page titles
   - Form labels utama
+  - Pengaturan Terminologi Lembaga (UI & API)
 
 **Files to create/modify**:
 - `src/lib/hooks/useTerminology.ts` [NEW]
+- `src/hooks/useTerminology.ts` [NEW]
 - `src/components/ui/Term.tsx` [NEW]
+- `src/features/settings/modules/terminology/` [NEW]
+- `src/features/settings/pages/TerminologySettingsPage.tsx` [NEW]
 - Multiple pages [MODIFY — gradual]
 
 ---
@@ -839,8 +843,10 @@
 
 **Files to create/modify**:
 - `src/components/ui/SekolahSwitcher.tsx` [NEW]
-- `src/features/auth/hooks/useAuth.ts` [MODIFY]
+- `src/features/auth/hooks/useAuth.ts` [NEW]
 - `src/layouts/DashboardLayout.tsx` [MODIFY — add switcher]
+- `src/features/auth/components/UserSchoolManager.tsx` [NEW]
+- `src/features/auth/pages/KelolaUserPage.tsx` [MODIFY]
 
 ---
 
@@ -950,6 +956,9 @@
   - `components/LevelEditor.tsx`:
     - Sortable list of levels
     - Per level: nama, target juz min/max
+  - Routes:
+    - `/kepala-muhafidz/akademik/program`
+    - `/kepala-muhafidz/program`
 
 ---
 
@@ -1002,7 +1011,7 @@
 
 ### Hari 41-42 — Notification Center
 **Tasks**:
-- [x] Buat `src/features/notifikasi/`:
+- [ ] Buat `src/features/notifikasi/`:
   - `components/NotificationBell.tsx`:
     - Bell icon di header
     - Badge unread count
@@ -1023,7 +1032,7 @@
 
 ### Hari 43-44 — Rapor Generation & View
 **Tasks**:
-- [x] Buat `src/features/rapor/`:
+- [ ] Buat `src/features/rapor/`:
   - `pages/KelolaRaporPage.tsx`:
     - List rapor per semester
     - Generate rapor (single / batch)
@@ -1039,7 +1048,7 @@
 
 ### Hari 45-46 — Progress Snapshot & Charts
 **Tasks**:
-- [x] Update `src/features/progress/`:
+- [ ] Update `src/features/progress/`:
   - `components/ProgressTimelineChart.tsx`:
     - Line chart: progress hafalan over time (dari snapshots)
     - Multiple metrics: juz, halaman, rata-rata harian
@@ -1054,7 +1063,7 @@
 
 ### Hari 47-48 — Ijazah Management
 **Tasks**:
-- [x] Buat `src/features/ijazah/`:
+- [ ] Buat `src/features/ijazah/`:
   - `pages/KelolaIjazahPage.tsx`:
     - List ijazah, create dari hasil ujian, view
     - Generate nomor ijazah
@@ -1067,7 +1076,7 @@
 
 ### Hari 49-50 — Sanad Management
 **Tasks**:
-- [x] Buat `src/features/sanad/`:
+- [ ] Buat `src/features/sanad/`:
   - `pages/KelolaSanadPage.tsx`:
     - List sanad santri
     - Input rantai sanad (text area / structured input)
@@ -1080,15 +1089,15 @@
 
 ### Hari 51-60 — Stabilisasi Phase 2
 **Tasks**:
-- [x] Full regression testing
-- [x] Portal wali: tambah rapor, pengumuman
-- [x] Build verification
-- [x] Performance optimization
-- [x] Bundle analysis & code splitting
-- [x] Accessibility review
-- [x] Mobile responsive review semua page baru
-- [x] Update routes/index.tsx dengan semua route baru
-- [x] Update sidebar navigation
+- [ ] Full regression testing
+- [ ] Portal wali: tambah rapor, pengumuman
+- [ ] Build verification
+- [ ] Performance optimization
+- [ ] Bundle analysis & code splitting
+- [ ] Accessibility review
+- [ ] Mobile responsive review semua page baru
+- [ ] Update routes/index.tsx dengan semua route baru
+- [ ] Update sidebar navigation
 
 ---
 
@@ -1100,7 +1109,7 @@
 
 ### Hari 61-64 — Billing & Subscription Pages
 **Tasks**:
-- [x] Buat `src/features/billing/`:
+- [ ] Buat `src/features/billing/`:
   - `pages/PricingPage.tsx` (public):
     - Tampilkan plans (card comparison)
     - CTA: pilih plan → onboarding
@@ -1123,10 +1132,10 @@
 
 ### Hari 65-66 — Limit Enforcement UI
 **Tasks**:
-- [x] Buat `src/components/ui/LimitGuard.tsx`:
+- [ ] Buat `src/components/ui/LimitGuard.tsx`:
   - Jika limit tercapai (e.g. max santri), disable button create dan tampilkan pesan upgrade
-- [x] Update create forms: cek limit sebelum allow submit
-- [x] Banner: "Anda telah mencapai batas 100 santri. Upgrade plan untuk menambah lebih banyak."
+- [ ] Update create forms: cek limit sebelum allow submit
+- [ ] Banner: "Anda telah mencapai batas 100 santri. Upgrade plan untuk menambah lebih banyak."
 
 ---
 
@@ -1134,7 +1143,7 @@
 
 ### Hari 67-70 — Event Management
 **Tasks**:
-- [x] Buat `src/features/event/`:
+- [ ] Buat `src/features/event/`:
   - `pages/KelolaEventPage.tsx`:
     - Calendar view / list view events
     - Create event (dialog)
@@ -1148,7 +1157,7 @@
 
 ### Hari 71-72 — Dokumen Management
 **Tasks**:
-- [x] Buat `src/features/dokumen/`:
+- [ ] Buat `src/features/dokumen/`:
   - `components/DokumenUploader.tsx`:
     - Drag & drop upload
     - File type icon
@@ -1164,7 +1173,7 @@
 
 ### Hari 73-76 — API & Webhook Management
 **Tasks**:
-- [x] Buat `src/features/api-management/`:
+- [ ] Buat `src/features/api-management/`:
   - `pages/ApiClientPage.tsx`:
     - List API clients, create, revoke
     - Show client_id, generate secret (shown once)
@@ -1181,7 +1190,7 @@
 
 ### Hari 77-78 — Approval Workflow UI
 **Tasks**:
-- [x] Buat `src/features/approval/`:
+- [ ] Buat `src/features/approval/`:
   - `components/ApprovalBanner.tsx`:
     - Inline banner pada entity yang pending approval
   - `pages/ApprovalQueuePage.tsx`:
@@ -1193,13 +1202,13 @@
 
 ### Hari 79-84 — Final Stabilization
 **Tasks**:
-- [x] Complete regression testing
-- [x] Performance optimization & code splitting
-- [x] Accessibility audit final
-- [x] SEO audit (meta tags semua page)
-- [x] Production build verification
-- [x] Cross-browser/device testing
-- [x] Documentation update
+- [ ] Complete regression testing
+- [ ] Performance optimization & code splitting
+- [ ] Accessibility audit final
+- [ ] SEO audit (meta tags semua page)
+- [ ] Production build verification
+- [ ] Cross-browser/device testing
+- [ ] Documentation update
 
 ---
 

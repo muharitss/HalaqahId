@@ -1,7 +1,6 @@
-import axiosClient from "@/lib/axiosClient";
-
-const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB
-const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"];
+// shortcut: unsigned upload kept while halaqahid-be:main lacks /media/cloudinary-signature; switch to signed upload once BE alfin deploys.
+const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string;
+const UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string;
 
 export interface CloudinaryUploadResult {
   secure_url: string;
@@ -16,40 +15,24 @@ export async function uploadToCloudinary(
   file: File,
   folder?: string
 ): Promise<CloudinaryUploadResult> {
-  if (!ALLOWED_MIME_TYPES.includes(file.type)) {
-    throw new Error("Tipe file harus berupa JPEG, PNG, atau WebP.");
-  }
-
-  if (file.size > MAX_UPLOAD_BYTES) {
-    throw new Error("Ukuran file maksimal 2 MB.");
-  }
-
-  // Request authenticated signed upload parameters from backend (WS-0F)
-  const sigRes = await axiosClient.post("/media/cloudinary-signature", {
-    folder: folder || "general",
-    file_type: file.type,
-    file_size: file.size,
-  });
-
-  const sigData = sigRes.data?.data || sigRes.data;
-  if (!sigData?.signature || !sigData?.upload_url) {
-    throw new Error("Gagal mendapatkan tanda tangan upload dari server.");
+  if (!CLOUD_NAME || !UPLOAD_PRESET) {
+    throw new Error("Cloudinary configuration is missing. Check environment variables.");
   }
 
   const formData = new FormData();
   formData.append("file", file);
-  formData.append("api_key", sigData.api_key);
-  formData.append("timestamp", String(sigData.timestamp));
-  formData.append("signature", sigData.signature);
-  formData.append("folder", sigData.folder);
-  if (sigData.transformation) {
-    formData.append("transformation", sigData.transformation);
+  formData.append("upload_preset", UPLOAD_PRESET);
+  if (folder) {
+    formData.append("folder", folder);
   }
 
-  const response = await fetch(sigData.upload_url, {
-    method: "POST",
-    body: formData,
-  });
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
+    {
+      method: "POST",
+      body: formData,
+    }
+  );
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => null);

@@ -4,7 +4,7 @@ import { absensiService } from "../services/absensiService";
 import { type CreateAbsensiSantriRequest as AbsensiPayload } from "@/types/domain/absensi";
 import { getErrorMessage } from "@/utils/error";
 import { absensiKeys } from "../queries/queryKeys";
-import { useAuth } from "@/features/auth";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import { enqueueOfflineMutation } from "@/lib/offline/mutationQueue";
 import { notifyOfflineQueueChanged } from "@/lib/offline/syncEngine";
 
@@ -23,7 +23,7 @@ export const useAbsensiMutation = () => {
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         throw new Error("OFFLINE_MODE");
       }
-      await Promise.all(payloads.map((p) => absensiService.catatAbsensi(p)));
+      await absensiService.catatAbsensi(payloads);
     },
     onSuccess: (_, variables) => {
       toast.success("Berhasil menyimpan absensi");

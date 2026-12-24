@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import axiosClient from "@/lib/axiosClient";
+import { landingService } from "../api";
 import { SEO } from "@/components/custom/seo/SEO";
 import { Header } from "../components/Header";
 import { Hero } from "../components/Hero";
@@ -76,9 +76,9 @@ export default function LandingPage() {
   // Detect matching SEO keyword from path config
   const path = location.pathname;
   const config = KEYWORD_CONFIGS[path] || {
-    title: "Aplikasi Halaqah & Tahfidz Quran Modern",
-    subtitle: "Solusi digital terbaik untuk mengaktifkan monitoring hafalan santri secara real-time, pencatatan setoran, dan laporan progres otomatis.",
-    keyword: "Aplikasi Halaqah",
+    title: "Mengelola Halaqah, Lebih Mudah dan Terarah.",
+    subtitle: "Platform digital untuk membantu pengelolaan halaqah, santri, pengajar, dan perkembangan hafalan Al-Qur'an dalam satu tempat.",
+    keyword: "Platform Manajemen Halaqah",
     metaDesc: "Halaqah ID adalah sistem manajemen halaqah dan monitoring hafalan santri terbaik untuk pondok pesantren, rumah tahfidz, dan sekolah Islam.",
   };
 
@@ -86,10 +86,10 @@ export default function LandingPage() {
     // Fetch landing page configs from DB if they exist
     const fetchSections = async () => {
       try {
-        const res = await axiosClient.get("/landing/sections");
-        if (res.data && res.data.success) {
+        const res = await landingService.getSections();
+        if (res && res.success) {
           const map: Record<string, any> = {};
-          res.data.data.forEach((sec: any) => {
+          res.data.forEach((sec: any) => {
             map[sec.section_key] = sec;
           });
           setDbSections(map);
@@ -107,25 +107,17 @@ export default function LandingPage() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     "name": "Halaqah ID",
+    "alternateName": ["HalaqahId", "Halaqah-ID"],
     "url": "https://halaqah-id.vercel.app",
-    "potentialAction": {
-      "@type": "SearchAction",
-      "target": "https://halaqah-id.vercel.app/blog?search={search_term_string}",
-      "query-input": "required name=search_term_string",
-    },
+    "inLanguage": "id",
   };
 
   const softwareSchema = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "Halaqah ID",
-    "operatingSystem": "All",
+    "operatingSystem": "Web",
     "applicationCategory": "EducationalApplication",
-    "aggregateRating": {
-      "@type": "AggregateRating",
-      "ratingValue": "4.9",
-      "ratingCount": "120",
-    },
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -138,21 +130,22 @@ export default function LandingPage() {
     "@type": "Organization",
     "name": "Halaqah ID",
     "url": "https://halaqah-id.vercel.app",
-    "logo": "https://halaqah-id.vercel.app/logo.png",
-    "sameAs": [
-      "https://facebook.com/halaqahid",
-      "https://instagram.com/halaqahid",
-    ],
+    "logo": "https://halaqah-id.vercel.app/icon-192.png",
+    "description": "Platform manajemen tahfidz dan monitoring hafalan santri modern.",
   };
 
   // Determine actual rendered strings (DB-overridden or keyword default)
   const heroTitle = dbSections["hero"]?.title || config.title;
   const heroSubtitle = dbSections["hero"]?.subtitle || config.subtitle;
 
+  const pageTitle = path === "/"
+    ? "Halaqah ID - Aplikasi Manajemen Halaqah & Tahfidz Quran Modern"
+    : (heroTitle.startsWith("Halaqah ID") ? heroTitle : `Halaqah ID - ${heroTitle}`);
+
   return (
     <div className="flex flex-col min-h-screen text-foreground bg-background font-sans">
       <SEO
-        title={heroTitle}
+        title={pageTitle}
         description={config.metaDesc}
         keywords={`${config.keyword.toLowerCase()}, aplikasi halaqah, aplikasi tahfidz, monitoring hafalan, setoran hafalan quran`}
         jsonLd={[websiteSchema, softwareSchema, orgSchema]}

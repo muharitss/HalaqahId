@@ -1,6 +1,5 @@
 export interface Ayah {
   text: string;
-  surahNumber?: number;
   surahName: string;
   numberInSurah: number;
   normalizedText: string;
@@ -17,7 +16,6 @@ export interface AlQuranCloudAyah {
 }
 
 export interface AlQuranCloudSurah {
-  number?: number;
   englishName: string;
   ayahs: AlQuranCloudAyah[];
 }

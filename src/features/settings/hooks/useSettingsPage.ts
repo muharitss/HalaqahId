@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 export function useSettingsPage() {
   const navigate = useNavigate();
-  const { user, logout, isImpersonating, stopImpersonating } = useAuth();
+  const { user, isLoading, logout, isImpersonating, stopImpersonating } = useAuth();
   const isKepala = user ? isKepalaRole(user.role) : false;
 
   const basePath = isKepala ? "/kepala-muhafidz/settings" : "/muhafidz/settings";
@@ -28,38 +28,16 @@ export function useSettingsPage() {
   const handleCopyDisplayLink = async () => {
     try {
       const profile = await sekolahService.getProfile();
-      const slug = profile.data?.slug;
-      
-      if (!slug) {
-        toast.error("Slug belum diatur. Perbarui profil sekolah terlebih dahulu untuk mendapatkan link publik.");
-        return;
-      }
-
       const token = profile.data?.display_token;
-      const publicLink = token
-        ? `${window.location.origin}/display/${slug}?token=${token}`
-        : `${window.location.origin}/display/${slug}`;
-      await navigator.clipboard.writeText(publicLink);
-      toast.success("Link Display Layar Kelas (Smart TV) berhasil disalin!");
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Terjadi kesalahan";
-      toast.error(`Terjadi kesalahan saat menyalin link: ${message}`);
-    }
-  };
-
-  const handleCopyPortalWaliLink = async () => {
-    try {
-      const profile = await sekolahService.getProfile();
-      const slug = profile.data?.slug;
-
-      if (!slug) {
-        toast.error("Slug belum diatur. Perbarui profil sekolah terlebih dahulu.");
+      
+      if (!token) {
+        toast.error("Display token belum diatur. Perbarui profil sekolah terlebih dahulu untuk mendapatkan link publik.");
         return;
       }
 
-      const portalLink = `${window.location.origin}/portal/${slug}`;
-      await navigator.clipboard.writeText(portalLink);
-      toast.success("Link Portal Wali Santri berhasil disalin!");
+      const publicLink = `${window.location.origin}/display/${token}`;
+      await navigator.clipboard.writeText(publicLink);
+      toast.success("Link portal publik berhasil disalin ke clipboard!");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Terjadi kesalahan";
       toast.error(`Terjadi kesalahan saat menyalin link: ${message}`);
@@ -69,6 +47,7 @@ export function useSettingsPage() {
   return {
     navigate,
     user,
+    isLoading,
     logout,
     isImpersonating,
     isKepala,
@@ -76,6 +55,5 @@ export function useSettingsPage() {
     dashboardPath,
     handleBackToSuperadmin,
     handleCopyDisplayLink,
-    handleCopyPortalWaliLink,
   };
 }

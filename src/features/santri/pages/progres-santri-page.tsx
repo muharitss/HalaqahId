@@ -2,11 +2,7 @@ import { useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { SnapshotChartSection } from "@/features/akademik/components/SnapshotChartSection";
-import { SurahProgressSection } from "@/features/santri/components/SurahProgressSection";
-import { kurikulumService } from "@/features/akademik/api/kurikulumService";
-import { isKepalaRole } from "@/types/domain/enums";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -233,8 +229,6 @@ function SantriProgresCollapsibleDetail({ santri, isOpen, filters }: SantriProgr
           </Table>
         </div>
       )}
-      <SnapshotChartSection santriId={santri.id_santri} enabled={isOpen} />
-      <SurahProgressSection santriId={santri.id_santri} enabled={isOpen} />
     </div>
   );
 }
@@ -264,19 +258,6 @@ export function ProgresSantriPage() {
   const [openSantriId, setOpenSantriId] = useState<string | undefined>(undefined);
   const { user } = useAuth();
   const { halaqahId } = useParams<{ halaqahId?: string }>();
-  const queryClient = useQueryClient();
-  const canGenerateSnapshot = user?.role ? isKepalaRole(user.role) : false;
-
-  const snapshotMutation = useMutation({
-    mutationFn: () => kurikulumService.generateDailySnapshot(),
-    onSuccess: (res) => {
-      toast.success(`Snapshot harian tersimpan (${res.generated_count} santri)`);
-      void queryClient.invalidateQueries({ queryKey: ["santri-snapshots-chart"] });
-    },
-    onError: () => {
-      toast.error("Gagal generate snapshot harian");
-    },
-  });
   const { progresData, loading: loadingProgres, fetchProgres } = useProgres(scope);
   const { getPdfDocument } = useProgresPdf();
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -588,14 +569,14 @@ export function ProgresSantriPage() {
   // };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
+    <div className="w-full space-y-6">
       {/* ── STANDARD PAGE HEADER ── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b pb-8" data-tour="progres-header">
-        <div className="space-y-1">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4" data-tour="progres-header">
+        <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0">
               Progres Hafalan Santri
-            </h1>
+            </h3>
             <Button
               onClick={restartTour}
               variant="ghost"
@@ -606,23 +587,12 @@ export function ProgresSantriPage() {
               <HelpCircle className="h-4 w-4" />
             </Button>
           </div>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-sm text-muted-foreground mt-1 mb-0">
             Realisasi target capaian setoran hafalan santri yang aktif saat ini.
           </p>
         </div>
 
         <div className="flex items-center gap-2" data-tour="progres-refresh-pdf-actions">
-          {canGenerateSnapshot && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => snapshotMutation.mutate()}
-              disabled={snapshotMutation.isPending}
-            >
-              {snapshotMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              Snapshot Harian
-            </Button>
-          )}
           <Button
             variant="outline"
             size="sm"

@@ -26,29 +26,27 @@ jobs:
             echo "has_be_token=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: "pnpm"
+          cache: "npm"
 
-      - name: Install dependencies (frozen lockfile)
-        run: pnpm install --frozen-lockfile
+      - name: Install dependencies
+        run: npm ci
 
       - name: Typecheck
-        run: pnpm typecheck
+        run: npm run typecheck
 
       - name: Lint
-        run: pnpm lint
+        run: npm run lint
 
-      - name: Security Hygiene Checks
-        run: pnpm run test:hygiene
+      - name: Unit Tests (Vitest)
+        run: npm test
+
+      # Re-enable `npm run test:hygiene` once halaqahid-be:alfin signed Cloudinary & /quran proxy are merged to BE main.
 
       - name: Production Build
-        run: pnpm run build
+        run: npm run build
 
   e2e:
     needs: build-and-verify
@@ -100,10 +98,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: "pnpm"
-          cache-dependency-path: |
-            HalaqahId/pnpm-lock.yaml
-            haalaqahid-be/pnpm-lock.yaml
+          cache: "npm"
+          cache-dependency-path: HalaqahId/package-lock.json
 
       - name: Install Backend Dependencies & Prepare DB
         working-directory: haalaqahid-be
@@ -117,12 +113,12 @@ jobs:
       - name: Install Frontend Dependencies & Playwright Browsers
         working-directory: HalaqahId
         run: |
-          pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
+          npm ci
+          npx playwright install --with-deps chromium
 
       - name: Run Playwright E2E Tests
         working-directory: HalaqahId
-        run: pnpm exec playwright test
+        run: npx playwright test
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}

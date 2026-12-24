@@ -55,7 +55,6 @@ export const Header: React.FC = () => {
         {/* Actions */}
         <div className="flex items-center gap-2 sm:gap-3">
           <ThemeToggle />
-
           {user ? (
             <Button asChild size="sm">
               <Link to="/dashboard">Ke Dashboard</Link>

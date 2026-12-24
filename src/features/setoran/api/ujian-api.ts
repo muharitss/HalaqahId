@@ -2,8 +2,82 @@ import axiosClient from "@/lib/axiosClient";
 import { getErrorMessage } from "@/utils/error";
 import { type ApiResponse } from "@/features/halaqah/api/halaqahService";
 import { surahNumberToName } from "@/utils/mushafUtils";
+import type { RubrikKriteria } from "@/features/rubrik/types";
 
 export type ExamMode = "MULTI_SOAL" | "SINGLE_PASS";
+
+export type ExamRubrikKriteria = RubrikKriteria;
+
+export interface ExamRubrikDetail {
+  id_rubrik: number;
+  nama: string;
+  deskripsi?: string;
+  kriteria: RubrikKriteria[];
+}
+
+export interface ExamInputSchemaField {
+  key: string;
+  label: string;
+  type: "COUNTER" | "SLIDER" | "TEXTAREA" | "NUMBER";
+  min?: number;
+  max?: number;
+  default?: any;
+}
+
+export function normalizeInputSchema(rawSchema: unknown): ExamInputSchemaField[] {
+  if (!rawSchema) return [];
+
+  let parsed: unknown = rawSchema;
+  if (typeof rawSchema === "string") {
+    try {
+      parsed = JSON.parse(rawSchema);
+    } catch {
+      return [];
+    }
+  }
+
+  let fields: unknown[] = [];
+  if (Array.isArray(parsed)) {
+    fields = parsed;
+  } else if (parsed && typeof parsed === "object") {
+    const obj = parsed as Record<string, unknown>;
+    if (Array.isArray(obj.fields)) {
+      fields = obj.fields;
+    } else if (Array.isArray(obj.kriteria)) {
+      fields = obj.kriteria;
+    } else if (Array.isArray(obj.items)) {
+      fields = obj.items;
+    } else {
+      fields = Object.entries(obj).map(([k, v]) => {
+        if (v && typeof v === "object") {
+          return { key: k, ...(v as Record<string, unknown>) };
+        }
+        return { key: k, label: k, type: "NUMBER" };
+      });
+    }
+  }
+
+  return fields
+    .filter((f): f is Record<string, unknown> => typeof f === "object" && f !== null)
+    .map((f) => {
+      const rawType = String(f.type || "NUMBER").toUpperCase();
+      const validTypes = ["COUNTER", "SLIDER", "TEXTAREA", "NUMBER"];
+      const type = (validTypes.includes(rawType) ? rawType : "NUMBER") as ExamInputSchemaField["type"];
+
+      const key = String(f.key || f.name || "");
+      const label = String(f.label || f.name || f.key || key);
+
+      return {
+        key,
+        label,
+        type,
+        ...(f.min !== undefined ? { min: Number(f.min) } : {}),
+        ...(f.max !== undefined ? { max: Number(f.max) } : {}),
+        ...(f.default !== undefined ? { default: f.default } : {}),
+      };
+    })
+    .filter((f) => Boolean(f.key));
+}
 
 export interface ExamTemplate {
   id_template: number;
@@ -13,17 +87,13 @@ export interface ExamTemplate {
   jenis_ujian: ExamMode;
   exam_mode?: ExamMode; // backward compatibility
   tipe_ujian?: "PEKANAN" | "BULANAN" | "HARIAN" | "KUSTOM";
+  metode_penilaian?: "FORMULA" | "RUBRIK";
+  id_rubrik?: number | null;
+  rubrik?: ExamRubrikDetail | null;
   filter_jenis_kategori?: string[];
   jumlah_soal?: number;
   soal_acak_tanpa_detail?: boolean;
-  input_schema: Array<{
-    key: string;
-    label: string;
-    type: "COUNTER" | "SLIDER" | "TEXTAREA" | "NUMBER";
-    min?: number;
-    max?: number;
-    default?: any;
-  }>;
+  input_schema: ExamInputSchemaField[];
   formula_expression: string;
   aturan_kelulusan?: {
     kkm?: number;
@@ -46,6 +116,9 @@ export interface ExamSchedule {
   template?: {
     nama_template: string;
     jenis_ujian: ExamMode;
+    metode_penilaian?: "FORMULA" | "RUBRIK";
+    id_rubrik?: number | null;
+    rubrik?: ExamRubrikDetail | null;
     input_schema: any;
     formula_expression: string;
     tipe_ujian?: "PEKANAN" | "BULANAN" | "HARIAN" | "KUSTOM";
@@ -64,7 +137,12 @@ export interface SubmitExamPayload {
   catatan?: string;
   tipe_percobaan?: "UTAMA" | "REMEDIAL" | "SUSULAN";
   id_parent_hasil?: number;
-  input_data: Record<string, any>;
+  input_data?: Record<string, any>;
+  nilai_kriteria?: Array<{
+    id_kriteria: number;
+    nilai: number;
+    catatan?: string;
+  }>;
   questions?: Array<{
     nomor_soal: number;
     start_surat_id?: number;
@@ -141,7 +219,16 @@ export interface ExamSession {
       default?: any;
     }>;
     formula_expression: string;
+    metode_penilaian?: "FORMULA" | "RUBRIK";
+    rubrik?: ExamRubrikDetail | null;
   };
+  nilai_rubrik?: Array<{
+    id_nilai_rubrik?: number;
+    id_kriteria: number;
+    nilai: number;
+    catatan?: string | null;
+    kriteria?: ExamRubrikKriteria;
+  }>;
   jawaban_soal: Array<{
     id_jawaban: number;
     id_sesi_ujian: number;
@@ -173,6 +260,7 @@ export const ujianService = {
           ...t,
           nama_ujian: t.nama_template,
           exam_mode: t.jenis_ujian,
+          input_schema: normalizeInputSchema(t.input_schema),
         }));
       }
       return response.data;
@@ -212,6 +300,15 @@ export const ujianService = {
   getExamSchedules: async (params?: { start_date?: string; end_date?: string }): Promise<ApiResponse<ExamSchedule[]>> => {
     try {
       const response = await axiosClient.get<ApiResponse<ExamSchedule[]>>("/ujian/jadwal", { params });
+      if (response.data && response.data.data) {
+        response.data.data = response.data.data.map(s => ({
+          ...s,
+          template: s.template ? {
+            ...s.template,
+            input_schema: normalizeInputSchema(s.template.input_schema),
+          } : undefined,
+        }));
+      }
       return response.data;
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error, "Gagal mengambil jadwal ujian"));
@@ -319,9 +416,25 @@ export const ujianService = {
             template: {
               nama_ujian: session.jadwal?.template?.nama_template || "Ujian",
               exam_mode: session.jadwal?.template?.jenis_ujian || "SINGLE_PASS",
-              input_schema: session.jadwal?.template?.input_schema || [],
+              input_schema: normalizeInputSchema(session.jadwal?.template?.input_schema),
               formula_expression: session.jadwal?.template?.formula_expression || "",
+              metode_penilaian: session.jadwal?.template?.metode_penilaian || "FORMULA",
+              rubrik: session.jadwal?.template?.rubrik,
             },
+            nilai_rubrik: (session.nilai_rubrik || []).map((nr: any) => ({
+              id_nilai_rubrik: nr.id_nilai_rubrik,
+              id_kriteria: nr.id_kriteria,
+              nilai: nr.nilai,
+              catatan: nr.catatan,
+              kriteria: nr.kriteria ? {
+                id_kriteria: nr.kriteria.id_kriteria,
+                nama: nr.kriteria.nama,
+                bobot: nr.kriteria.bobot,
+                skala_min: nr.kriteria.skala_min,
+                skala_max: nr.kriteria.skala_max,
+                deskripsi: nr.kriteria.deskripsi,
+              } : undefined,
+            })),
             jawaban_soal: (session.detail_jawaban || []).map((j: any) => ({
               id_jawaban: j.id_detail,
               id_sesi_ujian: j.id_hasil,

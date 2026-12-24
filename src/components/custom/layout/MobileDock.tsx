@@ -2,6 +2,8 @@ import { useState, useMemo } from "react";
 import { useAuth } from "@/features/auth/components/auth-provider";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Term } from "@/components/ui/Term";
+import { FeatureGate } from "@/components/ui/FeatureGate";
+import { PermissionGate } from "@/components/ui/PermissionGate";
 import {
   getMobileQuickItems,
   getNavigationGroups,
@@ -53,7 +55,7 @@ export function MobileDock() {
       {quickItems.map((item) => {
         const IconComp = item.icon;
         const isActive = isRouteActive(item.path);
-        return (
+        const dockLink = (
           <Link
             key={item.path}
             to={item.path}
@@ -68,6 +70,16 @@ export function MobileDock() {
             </span>
           </Link>
         );
+
+        if (item.permission) {
+          return (
+            <PermissionGate key={item.path} permission={item.permission}>
+              {dockLink}
+            </PermissionGate>
+          );
+        }
+
+        return dockLink;
       })}
 
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
@@ -118,7 +130,7 @@ export function MobileDock() {
                   {group.items.map((item) => {
                     const IconComp = item.icon;
                     const isActive = isRouteActive(item.path);
-                    return (
+                    let node = (
                       <Link
                         key={item.path}
                         to={item.path}
@@ -143,6 +155,24 @@ export function MobileDock() {
                         </span>
                       </Link>
                     );
+
+                    if (item.featureCode) {
+                      node = (
+                        <FeatureGate key={`feature-${item.path}`} code={item.featureCode}>
+                          {node}
+                        </FeatureGate>
+                      );
+                    }
+
+                    if (item.permission) {
+                      node = (
+                        <PermissionGate key={`perm-${item.path}`} permission={item.permission}>
+                          {node}
+                        </PermissionGate>
+                      );
+                    }
+
+                    return node;
                   })}
                 </div>
               </div>
@@ -151,15 +181,13 @@ export function MobileDock() {
             <Separator />
 
             <div className="grid grid-cols-2 gap-2">
-              {profilePath && (
-                <Link
-                  to={profilePath}
-                  onClick={() => setDrawerOpen(false)}
-                  className="flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium bg-card hover:bg-muted/50"
-                >
-                  <UserCircle className="h-4 w-4 text-primary" /> Profil Saya
-                </Link>
-              )}
+              <Link
+                to={profilePath}
+                onClick={() => setDrawerOpen(false)}
+                className="flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium bg-card hover:bg-muted/50"
+              >
+                <UserCircle className="h-4 w-4 text-primary" /> Profil Saya
+              </Link>
               <Link
                 to={settingsPath}
                 onClick={() => setDrawerOpen(false)}

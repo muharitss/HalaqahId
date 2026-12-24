@@ -4,7 +4,6 @@ import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -20,22 +19,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Loader2, User, Users } from "lucide-react";
-import { type Santri } from "@/features/santri/types";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Loader2, Sparkles, User, Users, History } from "lucide-react";
+import { type Santri, type StatusSantri, STATUS_SANTRI_LABELS } from "@/features/santri/types";
 import { type Halaqah } from "@/features/halaqah/api/halaqahService";
-import { useTargetList } from "@/features/settings/modules/target/hooks/useTarget";
+import { useTargetList } from "@/features/settings";
 import { TIPE_TARGET_LABELS, SATUAN_TARGET_LABELS, type TargetSekolah } from "@/types/domain/target";
 import { Term } from "@/components/ui/Term";
-import { SantriWaliManager } from "./SantriWaliManager";
-import { SantriAkademikTab } from "./SantriAkademikTab";
+import { useTerminology } from "@/hooks/useTerminology";
+import { SantriWaliSection } from "../../../components/SantriWaliSection";
+import { RiwayatHalaqahSection } from "../../../components/RiwayatHalaqahSection";
 
 interface SantriModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSave: (data: {
     nama_santri: string;
-    nomor_telepon?: string | null;
     nomor_induk_santri?: string | null;
+    status?: StatusSantri;
+    nomor_telepon?: string | null;
     id_target: number | null;
     id_halaqah: number | undefined;
   }) => void;
@@ -43,6 +45,7 @@ interface SantriModalProps {
   isAdmin: boolean;
   halaqahList: Halaqah[];
   isSubmitting: boolean;
+  onPindahHalaqahClick?: (santri: Santri) => void;
 }
 
 export function SantriModal({
@@ -53,30 +56,39 @@ export function SantriModal({
   isSubmitting,
   isAdmin,
   halaqahList,
+  onPindahHalaqahClick,
 }: SantriModalProps) {
   const [halaqahId, setHalaqahId] = useState<string>("");
   const [targetId, setTargetId] = useState<string>("__none__");
   const [namaSantri, setNamaSantri] = useState("");
+  const [nomorIndukSantri, setNomorIndukSantri] = useState("");
+  const [status, setStatus] = useState<StatusSantri>("AKTIF");
   const [nomorTelepon, setNomorTelepon] = useState("");
-  const [nis, setNis] = useState("");
-  const [activeTab, setActiveTab] = useState<"profil" | "wali" | "akademik">("profil");
 
   const { data: targetList = [] as TargetSekolah[], isLoading: isLoadingTargets } = useTargetList();
+  const labelSantri = useTerminology("SANTRI");
 
+  // Reset form saat modal dibuka atau santri berubah
   useEffect(() => {
     if (isOpen) {
       const timer = setTimeout(() => {
         setNamaSantri(selectedSantri?.nama_santri ?? "");
+        setNomorIndukSantri(selectedSantri?.nomor_induk_santri ?? "");
+        setStatus(selectedSantri?.status ?? "AKTIF");
         setNomorTelepon(selectedSantri?.nomor_telepon ?? "");
-        setNis(selectedSantri?.nomor_induk_santri ?? "");
         setHalaqahId(selectedSantri?.id_halaqah?.toString() ?? "");
         const existingTarget = selectedSantri?.id_target;
         setTargetId(existingTarget ? existingTarget.toString() : "__none__");
-        setActiveTab("profil");
       }, 0);
       return () => clearTimeout(timer);
     }
   }, [isOpen, selectedSantri]);
+
+  const handleGenerateNIS = () => {
+    const year = new Date().getFullYear();
+    const randomNum = Math.floor(1000 + Math.random() * 9000);
+    setNomorIndukSantri(`NIS-${year}-${randomNum}`);
+  };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -86,41 +98,24 @@ export function SantriModal({
 
     onSave({
       nama_santri: namaSantri,
+      nomor_induk_santri: nomorIndukSantri.trim() || null,
+      status,
       nomor_telepon: nomorTelepon,
-      nomor_induk_santri: nis.trim() ? nis.trim() : undefined,
       id_target: parsedTargetId,
       id_halaqah: parsedHalaqahId,
     });
   };
 
-  const isEditing = Boolean(selectedSantri?.id_santri);
-  const isAutoHalaqah = !isEditing && selectedSantri?.id_halaqah;
+  const isAutoHalaqah = !selectedSantri?.id_santri && selectedSantri?.id_halaqah;
+  const isEditing = !!selectedSantri?.id_santri;
 
   const selectedTarget = targetList.find(
     (t) => t.id_target.toString() === targetId
   );
 
-  const profileForm = (
+  const formFields = (
     <form onSubmit={handleSubmit}>
-      <div className="grid gap-4 py-3">
-        {/* NIS */}
-        <div className="grid gap-2">
-          <Label htmlFor="nomor_induk_santri">
-            Nomor Induk Santri (NIS)
-            <span className="ml-1 text-xs text-muted-foreground font-normal">
-              (opsional — otomatis dibuat sistem jika dikosongkan)
-            </span>
-          </Label>
-          <Input
-            id="nomor_induk_santri"
-            name="nomor_induk_santri"
-            value={nis}
-            onChange={(e) => setNis(e.target.value)}
-            placeholder="Contoh: 20260001"
-            className="font-mono"
-          />
-        </div>
-
+      <div className="grid gap-4 py-4">
         {/* Nama */}
         <div className="grid gap-2">
           <Label htmlFor="nama_santri">Nama Lengkap *</Label>
@@ -134,10 +129,56 @@ export function SantriModal({
           />
         </div>
 
+        {/* Nomor Induk Santri (NIS) & Status */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid gap-2">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="nomor_induk_santri">
+                Nomor Induk Santri (NIS)
+                <span className="ml-1 text-xs text-muted-foreground font-normal">(opsional)</span>
+              </Label>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleGenerateNIS}
+                className="h-6 px-1.5 text-xs text-primary hover:text-primary gap-1"
+                title="Generate NIS otomatis"
+              >
+                <Sparkles className="h-3 w-3" />
+                Auto
+              </Button>
+            </div>
+            <Input
+              id="nomor_induk_santri"
+              name="nomor_induk_santri"
+              value={nomorIndukSantri}
+              onChange={(e) => setNomorIndukSantri(e.target.value)}
+              placeholder="Contoh: NIS-2026-001"
+              className="font-mono"
+            />
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="status">Status Santri</Label>
+            <Select value={status} onValueChange={(val: StatusSantri) => setStatus(val)}>
+              <SelectTrigger id="status">
+                <SelectValue placeholder="Pilih status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="AKTIF">{STATUS_SANTRI_LABELS.AKTIF}</SelectItem>
+                <SelectItem value="LULUS">{STATUS_SANTRI_LABELS.LULUS}</SelectItem>
+                <SelectItem value="KELUAR">{STATUS_SANTRI_LABELS.KELUAR}</SelectItem>
+                <SelectItem value="CUTI">{STATUS_SANTRI_LABELS.CUTI}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
         {/* Nomor Telepon */}
         <div className="grid gap-2">
           <Label htmlFor="nomor_telepon">
-            Nomor Telepon Santri / Kontak
+            Nomor Telepon
             <span className="ml-1 text-xs text-muted-foreground font-normal">(opsional)</span>
           </Label>
           <Input
@@ -174,7 +215,7 @@ export function SantriModal({
                 </SelectItem>
                 {targetList.length === 0 ? (
                   <div className="px-3 py-2 text-xs text-muted-foreground">
-                    Belum ada target. Buat target di menu Target Setoran.
+                    Belum ada target. Buat target di Pengaturan → Target Setoran.
                   </div>
                 ) : (
                   targetList.map((target) => (
@@ -196,6 +237,7 @@ export function SantriModal({
             </Select>
           )}
 
+          {/* Preview target terpilih */}
           {selectedTarget && (
             <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/50 rounded-md px-3 py-2">
               <span>
@@ -210,7 +252,7 @@ export function SantriModal({
           )}
         </div>
 
-        {/* Halaqah */}
+        {/* Halaqah — hanya admin & bukan auto-halaqah */}
         {isAdmin && !isAutoHalaqah && (
           <div className="grid gap-2">
             <Label htmlFor="id_halaqah">Pilih <Term code="HALAQAH" /></Label>
@@ -229,6 +271,7 @@ export function SantriModal({
           </div>
         )}
 
+        {/* Info halaqah otomatis */}
         {isAutoHalaqah && (
           <div className="bg-muted/50 p-3 rounded-md border border-dashed">
             <p className="text-[10px] uppercase text-muted-foreground font-bold">
@@ -243,7 +286,7 @@ export function SantriModal({
         )}
       </div>
 
-      <DialogFooter className="pt-2">
+      <DialogFooter>
         <Button
           type="button"
           variant="outline"
@@ -262,49 +305,57 @@ export function SantriModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className={isEditing ? "sm:max-w-lg" : "sm:max-w-md"}>
+      <DialogContent className={isEditing ? "sm:max-w-2xl max-h-[90vh] overflow-y-auto" : "sm:max-w-md"}>
         <DialogHeader>
           <DialogTitle>
-            {isEditing ? <>Kelola <Term code="SANTRI" /></> : <>Tambah <Term code="SANTRI" /> Baru</>}
+            {isEditing ? <>Edit Data <Term code="SANTRI" /></> : <>Tambah <Term code="SANTRI" /> Baru</>}
           </DialogTitle>
           <DialogDescription>
             {isEditing
-              ? "Perbarui profil santri, NIS, target, serta data orang tua / wali untuk akses Portal Wali."
-              : <>Isi data <Term code="SANTRI" /> di bawah ini. NIS & Target setoran bersifat opsional.</>}
+              ? `Kelola informasi profil, wali, dan riwayat ${labelSantri.toLowerCase()}.`
+              : <>Isi data <Term code="SANTRI" /> di bawah ini. Target setoran bersifat opsional.</>}
           </DialogDescription>
         </DialogHeader>
 
         {isEditing && selectedSantri?.id_santri ? (
-          <Tabs
-            value={activeTab}
-            onValueChange={(v) => setActiveTab(v as "profil" | "wali" | "akademik")}
-            className="w-full"
-          >
-            <TabsList className="grid w-full grid-cols-3 mb-2">
+          <Tabs defaultValue="profil" className="w-full mt-2">
+            <TabsList className="grid w-full grid-cols-3">
               <TabsTrigger value="profil" className="gap-1.5 text-xs">
-                <User className="h-3.5 w-3.5" /> Profil & NIS
+                <User className="h-3.5 w-3.5" />
+                Profil
               </TabsTrigger>
               <TabsTrigger value="wali" className="gap-1.5 text-xs">
-                <Users className="h-3.5 w-3.5" /> Wali Santri ({selectedSantri.wali?.length || 0})
+                <Users className="h-3.5 w-3.5" />
+                Wali
               </TabsTrigger>
-              <TabsTrigger value="akademik" className="gap-1.5 text-xs">
-                Level Akademik
+              <TabsTrigger value="riwayat" className="gap-1.5 text-xs">
+                <History className="h-3.5 w-3.5" />
+                Riwayat <Term code="HALAQAH" />
               </TabsTrigger>
             </TabsList>
-
-            <TabsContent value="profil">{profileForm}</TabsContent>
-            <TabsContent value="wali" className="pt-2">
-              <SantriWaliManager santriId={selectedSantri.id_santri} />
+            <TabsContent value="profil" className="pt-2">
+              {formFields}
             </TabsContent>
-            <TabsContent value="akademik" className="pt-2">
-              <SantriAkademikTab
+            <TabsContent value="wali" className="pt-2">
+              <SantriWaliSection
                 santriId={selectedSantri.id_santri}
-                currentLevelId={(selectedSantri as { id_level?: number | null }).id_level}
+                santriName={selectedSantri.nama_santri}
+              />
+            </TabsContent>
+            <TabsContent value="riwayat" className="pt-2">
+              <RiwayatHalaqahSection
+                santriId={selectedSantri.id_santri}
+                santriName={selectedSantri.nama_santri}
+                onPindahHalaqahClick={
+                  onPindahHalaqahClick
+                    ? () => onPindahHalaqahClick(selectedSantri as Santri)
+                    : undefined
+                }
               />
             </TabsContent>
           </Tabs>
         ) : (
-          profileForm
+          formFields
         )}
       </DialogContent>
     </Dialog>

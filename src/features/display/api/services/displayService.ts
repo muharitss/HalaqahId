@@ -29,9 +29,19 @@ export const displayService = {
     return response.data.data || [];
   },
 
-  getSantriDetail: async (slug: string, id: number | string, token?: string): Promise<SantriDetailData> => {
+  getSantriDetail: async (
+    slug: string,
+    id: number | string,
+    month?: number | string,
+    year?: number | string,
+    token?: string,
+  ): Promise<SantriDetailData> => {
+    const params = new URLSearchParams();
+    if (month !== undefined && month !== null && month !== "") params.append("month", String(month));
+    if (year !== undefined && year !== null && year !== "") params.append("year", String(year));
+    const qs = params.toString() ? `?${params.toString()}` : "";
     const config = token ? { headers: { "x-display-token": token } } : undefined;
-    const response = await axiosClient.get(`/display/${slug}/santri/${id}`, config);
+    const response = await axiosClient.get(`/display/${slug}/santri/${id}${qs}`, config);
     return response.data.data;
   }
 };

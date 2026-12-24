@@ -19,20 +19,16 @@ import {
   FileText,
   BookMarked,
   CalendarDays,
-  Repeat,
   FileSpreadsheet,
   Award,
   GitBranch,
   Megaphone,
   CalendarOff,
-  CalendarHeart,
-  FolderArchive,
-  CheckSquare,
   CreditCard,
-  Code2,
-  Shield,
   ShieldAlert,
   Globe,
+  Map,
+  Languages,
   type LucideIcon,
 } from "lucide-react";
 
@@ -42,6 +38,8 @@ export interface NavItem {
   termPrefix?: string;
   path: string;
   icon: LucideIcon;
+  featureCode?: string;
+  permission?: string | string[];
 }
 
 export interface NavGroup {
@@ -51,7 +49,7 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-export function getNavigationGroups(role?: Role | string): NavGroup[] {
+export function getNavigationGroups(role?: Role): NavGroup[] {
   if (role === Role.SUPERADMIN) {
     return [
       {
@@ -62,8 +60,8 @@ export function getNavigationGroups(role?: Role | string): NavGroup[] {
           { label: "Dashboard", path: "/superadmin", icon: LayoutDashboard },
           { label: "Kelola Tenant", path: "/superadmin/tenants", icon: Globe },
           { label: "Kelola Sekolah", termCode: "SEKOLAH", termPrefix: "Kelola ", path: "/superadmin/sekolah", icon: Building2 },
-          { label: "Kelola Pengguna", path: "/superadmin/users", icon: Users },
-          { label: "Kelola Blog", path: "/superadmin/blog", icon: FileText },
+          { label: "Kelola Pengguna", path: "/superadmin/users", icon: Users, permission: "user.manage" },
+          { label: "Kelola Blog", path: "/superadmin/blog", icon: FileText, featureCode: "BLOG" },
           { label: "Audit Logs", path: "/superadmin/audit-logs", icon: Clock },
         ],
       },
@@ -72,8 +70,8 @@ export function getNavigationGroups(role?: Role | string): NavGroup[] {
         title: "Sistem Global",
         defaultOpen: true,
         items: [
-          { label: "Role & Permission", path: "/superadmin/roles", icon: ShieldAlert },
-          { label: "API & Webhooks", path: "/superadmin/developer", icon: Code2 },
+          { label: "Role & Permission", path: "/superadmin/roles", icon: ShieldAlert, permission: "user.manage" },
+          { label: "Terminologi", path: "/superadmin/settings/terminology", icon: Languages },
           { label: "Tempat Sampah", path: "/superadmin/settings/trash", icon: Trash2 },
           { label: "Pengaturan Platform", path: "/superadmin/settings", icon: ShieldCheck },
         ],
@@ -92,8 +90,8 @@ export function getNavigationGroups(role?: Role | string): NavGroup[] {
           { label: "Absensi Santri", path: "/kepala-muhafidz/absensi", icon: ClipboardCheck },
           { label: "Input Setoran", path: "/kepala-muhafidz/setoran", icon: BookOpen },
           { label: "Lihat Laporan", path: "/kepala-muhafidz/laporan", icon: FileText },
+          { label: "Progress Hafalan", path: "/kepala-muhafidz/progress", icon: Map },
           { label: "Leaderboard", path: "/kepala-muhafidz/leaderboard", icon: Trophy },
-          { label: "Murajaah SRS", path: "/kepala-muhafidz/murajaah", icon: Repeat },
           { label: "Rapor Santri", path: "/kepala-muhafidz/rapor", icon: FileSpreadsheet },
           { label: "Ijazah Tahfidz", path: "/kepala-muhafidz/ijazah", icon: Award },
           { label: "Silsilah Sanad", path: "/kepala-muhafidz/sanad", icon: GitBranch },
@@ -107,17 +105,17 @@ export function getNavigationGroups(role?: Role | string): NavGroup[] {
         title: "Kurikulum & Lembaga",
         defaultOpen: true,
         items: [
-          { label: "Kelola Muhafiz", termCode: "MUHAFIZ", termPrefix: "Kelola ", path: "/kepala-muhafidz/muhafiz", icon: UserCheck },
+          { label: "Kelola Muhafiz", termCode: "MUHAFIZ", termPrefix: "Kelola ", path: "/kepala-muhafidz/muhafiz", icon: UserCheck, permission: "user.manage" },
           { label: "Kelola Halaqah", termCode: "HALAQAH", termPrefix: "Kelola ", path: "/kepala-muhafidz/halaqah", icon: Layers },
           { label: "Kelola Sesi", path: "/kepala-muhafidz/sesi", icon: Clock },
-          { label: "Program & Level", path: "/kepala-muhafidz/program", icon: BookMarked },
-          { label: "Tahun Ajaran", path: "/kepala-muhafidz/tahun-ajaran", icon: CalendarDays },
-          { label: "Event Tahfidz", path: "/kepala-muhafidz/events", icon: CalendarHeart },
-          { label: "Rubrik Penilaian", path: "/kepala-muhafidz/rubrik", icon: ClipboardCheck },
+          { label: "Program Tahfidz", path: "/kepala-muhafidz/program", icon: BookMarked },
+          { label: "Kalender Akademik", path: "/kepala-muhafidz/akademik", icon: CalendarDays },
+          { label: "Hari Libur", path: "/kepala-muhafidz/akademik/hari-libur", icon: CalendarOff },
+          { label: "Rubrik Penilaian", path: "/kepala-muhafidz/settings/rubrik", icon: ClipboardCheck },
           { label: "Kategori Setoran", path: "/kepala-muhafidz/settings/kategori", icon: Layers },
           { label: "Form Setoran", path: "/kepala-muhafidz/settings/form-setoran", icon: Sliders },
-          { label: "Target Setoran", path: "/kepala-muhafidz/settings/target", icon: Target },
-          { label: "Pengaturan Ujian", path: "/kepala-muhafidz/settings/ujian", icon: GraduationCap },
+          { label: "Target Setoran", path: "/kepala-muhafidz/settings/target", icon: Target, featureCode: "TARGET" },
+          { label: "Pengaturan Ujian", path: "/kepala-muhafidz/settings/ujian", icon: GraduationCap, featureCode: "UJIAN" },
         ],
       },
       {
@@ -126,12 +124,10 @@ export function getNavigationGroups(role?: Role | string): NavGroup[] {
         defaultOpen: false,
         items: [
           { label: "Profil Sekolah", path: "/kepala-muhafidz/profil-sekolah", icon: Building2 },
-          { label: "Arsip Dokumen", path: "/kepala-muhafidz/dokumen", icon: FolderArchive },
-          { label: "Persetujuan", path: "/kepala-muhafidz/approvals", icon: CheckSquare },
           { label: "Langganan & Kuota", path: "/kepala-muhafidz/subscription", icon: CreditCard },
-          { label: "Role & Permission", path: "/kepala-muhafidz/roles", icon: ShieldAlert },
-          { label: "API & Webhooks", path: "/kepala-muhafidz/developer", icon: Code2 },
-          { label: "Privasi UU PDP", path: "/kepala-muhafidz/privacy", icon: Shield },
+          { label: "Role & Permission", path: "/kepala-muhafidz/settings/roles", icon: ShieldAlert, permission: "user.manage" },
+          { label: "Terminologi", path: "/kepala-muhafidz/settings/terminology", icon: Languages },
+          { label: "Audit Logs", path: "/kepala-muhafidz/audit-logs", icon: Clock },
           { label: "Informasi & SOP", path: "/kepala-muhafidz/settings/info", icon: Info },
           { label: "Tempat Sampah", path: "/kepala-muhafidz/settings/trash", icon: Trash2 },
         ],
@@ -148,17 +144,16 @@ export function getNavigationGroups(role?: Role | string): NavGroup[] {
       items: [
         { label: "Dashboard", path: "/muhafidz", icon: LayoutDashboard },
         { label: "Absensi Hari Ini", path: "/muhafidz/absensi", icon: ClipboardCheck },
+        { label: "Perizinan Santri", path: "/muhafidz/izin", icon: CalendarOff },
         { label: "Input Setoran", path: "/muhafidz/setoran", icon: BookOpen },
         { label: "Kelola Santri", termCode: "SANTRI", termPrefix: "Kelola ", path: "/muhafidz/santri", icon: Users },
         { label: "Progres Santri", termCode: "SANTRI", termPrefix: "Progres ", path: "/muhafidz/progres", icon: GraduationCap },
+        { label: "Peta Hafalan", path: "/muhafidz/progress-hafalan", icon: Map },
         { label: "Leaderboard", path: "/muhafidz/leaderboard", icon: Trophy },
-        { label: "Murajaah SRS", path: "/muhafidz/murajaah", icon: Repeat },
         { label: "Rapor Santri", path: "/muhafidz/rapor", icon: FileSpreadsheet },
         { label: "Ijazah Tahfidz", path: "/muhafidz/ijazah", icon: Award },
         { label: "Silsilah Sanad", path: "/muhafidz/sanad", icon: GitBranch },
         { label: "Pengumuman", path: "/muhafidz/pengumuman", icon: Megaphone },
-        { label: "Perizinan Santri", path: "/muhafidz/izin", icon: CalendarOff },
-        { label: "Event Tahfidz", path: "/muhafidz/events", icon: CalendarHeart },
         { label: "Tahfidz AI", path: "/muhafidz/tahfidzai", icon: Bot },
       ],
     },
@@ -167,28 +162,25 @@ export function getNavigationGroups(role?: Role | string): NavGroup[] {
       title: "Panduan",
       defaultOpen: false,
       items: [
-        { label: "Arsip Dokumen", path: "/muhafidz/dokumen", icon: FolderArchive },
-        { label: "Pengajuan Approval", path: "/muhafidz/approvals", icon: CheckSquare },
-        { label: "Privasi UU PDP", path: "/muhafidz/privacy", icon: Shield },
         { label: "Informasi & SOP", path: "/muhafidz/settings/info", icon: Info },
       ],
     },
   ];
 }
 
-export function getMobileQuickItems(role?: Role | string): NavItem[] {
+export function getMobileQuickItems(role?: Role): NavItem[] {
   if (role === Role.SUPERADMIN) {
     return [
       { label: "Dash", path: "/superadmin", icon: LayoutDashboard },
       { label: "Sekolah", termCode: "SEKOLAH", path: "/superadmin/sekolah", icon: Building2 },
-      { label: "Pengguna", path: "/superadmin/users", icon: Users },
+      { label: "Pengguna", path: "/superadmin/users", icon: Users, permission: "user.manage" },
       { label: "Audit", path: "/superadmin/audit-logs", icon: Clock },
     ];
   }
   if (role && isKepalaRole(role)) {
     return [
       { label: "Dash", path: "/kepala-muhafidz", icon: LayoutDashboard },
-      { label: "Muhafiz", termCode: "MUHAFIZ", path: "/kepala-muhafidz/muhafiz", icon: UserCheck },
+      { label: "Muhafiz", termCode: "MUHAFIZ", path: "/kepala-muhafidz/muhafiz", icon: UserCheck, permission: "user.manage" },
       { label: "Halaqah", termCode: "HALAQAH", path: "/kepala-muhafidz/halaqah", icon: Layers },
       { label: "Setoran", path: "/kepala-muhafidz/setoran", icon: BookOpen },
     ];
@@ -201,14 +193,14 @@ export function getMobileQuickItems(role?: Role | string): NavItem[] {
   ];
 }
 
-export function getSettingsPath(role?: Role | string): string {
+export function getSettingsPath(role?: Role): string {
   if (role === Role.SUPERADMIN) return "/superadmin/settings";
   if (role && isKepalaRole(role)) return "/kepala-muhafidz/settings";
   return "/muhafidz/settings";
 }
 
-export function getProfilePath(role?: Role | string): string | null {
-  if (role === Role.SUPERADMIN) return null;
+export function getProfilePath(role?: Role): string {
+  if (role === Role.SUPERADMIN) return "/superadmin/profil";
   if (role && isKepalaRole(role)) return "/kepala-muhafidz/profil";
   return "/muhafidz/profil";
 }

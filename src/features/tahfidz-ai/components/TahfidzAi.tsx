@@ -15,7 +15,7 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useTahfidzAi } from "../hooks/useTahfidzAi";
-import { useAuth } from "@/features/auth";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useTour } from "@/hooks/useTour";
 import { type DriveStep } from "driver.js";
 
@@ -31,6 +31,7 @@ export const TahfidzAi = () => {
   const {
     liveTranscript,
     detectedAyah,
+    errorMessage,
     isProcessing,
     isDataLoaded,
     status,
@@ -179,6 +180,10 @@ export const TahfidzAi = () => {
                     </div>
                   )}
                 </div>
+              ) : errorMessage ? (
+                <div className="text-center space-y-2 py-10">
+                  <p className="text-sm text-destructive font-semibold">{errorMessage}</p>
+                </div>
               ) : (
                 <div className="text-center space-y-3 opacity-30 py-10">
                   {detectedAyah === "not_found" ? (
@@ -215,7 +220,7 @@ export const TahfidzAi = () => {
         </CardContent>
       </Card>
 
-      {(detectedAyah || liveTranscript) && !isProcessing && (
+      {(detectedAyah || liveTranscript || errorMessage) && !isProcessing && (
         <Button 
           variant="ghost" 
           size="sm" 

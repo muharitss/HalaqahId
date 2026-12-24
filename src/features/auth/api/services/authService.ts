@@ -3,8 +3,6 @@ import { type LoginFormValues, type RegisterFormValues } from "@/features/auth/v
 import { 
   type AuthResponse, 
   type RegisterAdminResponse, 
-  type RegisterTenantRequest,
-  type RegisterTenantResponse,
   type VerifyEmailResponse, 
 } from "@/types/domain/auth";
 import { type GlobalResponse, type GlobalResponseWithPagination } from "@/types/api/response";
@@ -21,18 +19,13 @@ export const authService = {
     return response.data;
   },
 
-  refreshSession: async (): Promise<AuthResponse> => {
-    const response = await axiosClient.post<AuthResponse>("/halaqah/auth/refresh", {});
-    return response.data;
-  },
-
   getCurrentUser: async (): Promise<AuthResponse> => {
     const response = await axiosClient.get<AuthResponse>("/halaqah/auth/me");
     return response.data;
   },
 
   registerAdmin: async (
-    data: Omit<RegisterFormValues, "confirmPassword">
+    data: Omit<RegisterFormValues, "confirmPassword"> & { id_tenant?: number; tenant_slug?: string }
   ): Promise<GlobalResponse<RegisterAdminResponse>> => {
     const response = await axiosClient.post<GlobalResponse<RegisterAdminResponse>>(
       "/halaqah/auth/register-admin",
@@ -41,66 +34,23 @@ export const authService = {
     return response.data;
   },
 
-  registerTenant: async (
-    data: RegisterTenantRequest
-  ): Promise<GlobalResponse<RegisterTenantResponse>> => {
-    const response = await axiosClient.post<GlobalResponse<RegisterTenantResponse>>(
-      "/onboarding/register",
-      data
-    );
-    return response.data;
-  },
-
-  checkSlugAvailability: async (
-    slug: string
-  ): Promise<GlobalResponse<{ slug: string; available: boolean }>> => {
-    const response = await axiosClient.get<GlobalResponse<{ slug: string; available: boolean }>>(
-      `/onboarding/check-slug/${encodeURIComponent(slug)}`
-    );
-    return response.data;
-  },
-
-  checkEmailAvailability: async (
-    email: string
-  ): Promise<GlobalResponse<{ email: string; available: boolean }>> => {
-    const response = await axiosClient.get<GlobalResponse<{ email: string; available: boolean }>>(
-      `/onboarding/check-email/${encodeURIComponent(email)}`
-    );
-    return response.data;
-  },
-
-  forgotPassword: async (email: string): Promise<GlobalResponse<null>> => {
-    const response = await axiosClient.post<GlobalResponse<null>>(
-      "/halaqah/auth/forgot-password",
-      { email }
-    );
-    return response.data;
-  },
-
-  resetPasswordPublic: async (
-    token: string,
-    password_baru: string
-  ): Promise<GlobalResponse<null>> => {
-    const response = await axiosClient.post<GlobalResponse<null>>(
-      "/halaqah/auth/reset-password",
-      { token, password_baru }
-    );
-    return response.data;
-  },
-
-  logout: async (): Promise<void> => {
-    try {
-      await axiosClient.post("/halaqah/auth/logout", {});
-    } catch (e) {
-      console.warn("Backend logout call failed or offline:", e);
-    } finally {
-      localStorage.removeItem("user");
-      localStorage.removeItem("superadmin_session");
-      localStorage.removeItem("token");
-      localStorage.removeItem("refresh_token");
-      localStorage.removeItem("halaqah_refresh");
-      sessionStorage.clear();
+  logout: (): void => {
+    const userStr = localStorage.getItem("user");
+    let refreshToken = localStorage.getItem("refresh_token");
+    if (userStr) {
+      try {
+        const u = JSON.parse(userStr);
+        if (u.refresh_token) refreshToken = u.refresh_token;
+      } catch {}
     }
+    if (refreshToken) {
+      axiosClient.post("/halaqah/auth/logout", { refresh_token: refreshToken }).catch(() => {});
+    }
+    localStorage.removeItem("user");
+    localStorage.removeItem("superadmin_session");
+    localStorage.removeItem("token");
+    localStorage.removeItem("refresh_token");
+    sessionStorage.clear();
   },
 
   verifyEmail: async (token: string): Promise<GlobalResponse<VerifyEmailResponse>> => {
@@ -115,6 +65,34 @@ export const authService = {
       "/halaqah/auth/resend-verification",
       { email }
     );
+    return response.data;
+  },
+
+  forgotPassword: async (data: { email: string }): Promise<GlobalResponse<null>> => {
+    const response = await axiosClient.post<GlobalResponse<null>>(
+      "/halaqah/auth/forgot-password",
+      data
+    );
+    return response.data;
+  },
+
+  resetPasswordPublic: async (data: {
+    token: string;
+    password_baru: string;
+  }): Promise<GlobalResponse<null>> => {
+    const response = await axiosClient.post<GlobalResponse<null>>(
+      "/halaqah/auth/reset-password",
+      data
+    );
+    return response.data;
+  },
+
+  refreshToken: async (
+    refresh_token: string
+  ): Promise<GlobalResponse<{ token: string; refresh_token: string }>> => {
+    const response = await axiosClient.post<
+      GlobalResponse<{ token: string; refresh_token: string }>
+    >("/halaqah/auth/refresh", { refresh_token });
     return response.data;
   },
 
