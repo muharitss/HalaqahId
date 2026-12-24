@@ -1,0 +1,187 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { format } from "date-fns";
+import { FolderArchive, Plus, Trash2, Loader2 } from "lucide-react";
+import { komunikasiService } from "../api/komunikasiService";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+export default function DokumenPage() {
+  const queryClient = useQueryClient();
+  const [modalOpen, setModalOpen] = useState(false);
+  const [judul, setJudul] = useState("");
+  const [kategori, setKategori] = useState("ARSIP");
+  const [file, setFile] = useState<File | null>(null);
+
+  const { data: docs = [], isLoading } = useQuery({
+    queryKey: ["dokumen-list"],
+    queryFn: komunikasiService.getDokumen,
+  });
+
+  const uploadMutation = useMutation({
+    mutationFn: async () => {
+      const fileName = file?.name || `${judul.toLowerCase().replace(/\s+/g, "-")}.pdf`;
+      const contentType = file?.type || "application/pdf";
+      const presigned = await komunikasiService.presignDokumen({
+        judul_dokumen: judul.trim(),
+        file_name: fileName,
+        content_type: contentType,
+        kategori,
+      });
+
+      return komunikasiService.saveDokumen({
+        judul_dokumen: judul.trim(),
+        kategori,
+        storage_key: presigned.storageKey,
+        mime_type: contentType,
+        ukuran_bytes: file?.size || 0,
+      });
+    },
+    onSuccess: () => {
+      toast.success("Metadata dokumen berhasil diarsipkan");
+      setModalOpen(false);
+      setJudul("");
+      setFile(null);
+      void queryClient.invalidateQueries({ queryKey: ["dokumen-list"] });
+    },
+    onError: (err: unknown) => {
+      toast.error(
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          "Gagal mengarsipkan dokumen"
+      );
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: komunikasiService.deleteDokumen,
+    onSuccess: () => {
+      toast.success("Dokumen dihapus");
+      void queryClient.invalidateQueries({ queryKey: ["dokumen-list"] });
+    },
+  });
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-300">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-5">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
+            <FolderArchive className="h-6 w-6 text-primary" />
+            Arsip Dokumen Lembaga
+          </h1>
+          <p className="text-sm text-muted-foreground mt-1">
+            Kelola berkas SK, sertifikat, dan arsip digital terenkripsi.
+          </p>
+        </div>
+
+        <Button size="sm" onClick={() => setModalOpen(true)}>
+          <Plus className="h-4 w-4 mr-1.5" /> Tambah Dokumen
+        </Button>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Daftar Dokumen Arsip</CardTitle>
+          <CardDescription className="text-xs">Total {docs.length} dokumen tersimpan.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="py-10 flex justify-center text-muted-foreground gap-2 text-sm">
+              <Loader2 className="h-4 w-4 animate-spin" /> Memuat arsip...
+            </div>
+          ) : docs.length === 0 ? (
+            <div className="py-10 text-center text-xs text-muted-foreground border rounded-md border-dashed">
+              Belum ada dokumen yang diarsipkan.
+            </div>
+          ) : (
+            <div className="rounded-md border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Judul Dokumen</TableHead>
+                    <TableHead>Kategori</TableHead>
+                    <TableHead>Storage Key</TableHead>
+                    <TableHead>Tanggal</TableHead>
+                    <TableHead className="w-16 text-right">Hapus</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {docs.map((doc) => (
+                    <TableRow key={doc.id_dokumen}>
+                      <TableCell className="font-medium text-sm">{doc.judul_dokumen}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className="text-[10px]">{doc.kategori}</Badge>
+                      </TableCell>
+                      <TableCell className="font-mono text-xs text-muted-foreground max-w-xs truncate">
+                        {doc.storage_key}
+                      </TableCell>
+                      <TableCell className="text-xs text-muted-foreground">
+                        {format(new Date(doc.created_at), "dd/MM/yyyy")}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-destructive"
+                          onClick={() => deleteMutation.mutate(doc.id_dokumen)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Arsipkan Dokumen Baru</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Judul Dokumen</Label>
+              <Input
+                value={judul}
+                onChange={(e) => setJudul(e.target.value)}
+                placeholder="Contoh: SK Kelulusan Wisuda 2026"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Kategori</Label>
+              <Select value={kategori} onValueChange={setKategori}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ARSIP">ARSIP</SelectItem>
+                  <SelectItem value="SK">SK</SelectItem>
+                  <SelectItem value="RAPOR">RAPOR</SelectItem>
+                  <SelectItem value="IJAZAH">IJAZAH</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Pilih File (opsional untuk generate key)</Label>
+              <Input type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setModalOpen(false)}>Batal</Button>
+            <Button disabled={!judul.trim() || uploadMutation.isPending} onClick={() => uploadMutation.mutate()}>
+              Simpan Arsip
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

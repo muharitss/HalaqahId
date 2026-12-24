@@ -32,6 +32,7 @@ const TerminologySettingsPage = lazy(() =>
 const KelolaBlogPage = lazy(() =>
   import("@/features/blog/pages/KelolaBlogPage")
 );
+const DeveloperPage = lazy(() => import("@/features/ekosistem/pages/DeveloperPage"));
 
 const ProfilPage = lazy(() =>
   import("@/features/profil/pages/UserProfilePage").then((m) => ({ default: m.UserProfilePage }))
@@ -66,4 +67,5 @@ export const superadminRoutes: RouteObject[] = [
       </FeatureRouteGuard>
     ),
   },
+  { path: "/superadmin/developer", element: <DeveloperPage /> },
 ];

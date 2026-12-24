@@ -1,0 +1,11 @@
+tests
+playwright-report
+test-results
+.auth
+node_modules
+dist
+dist-ssr
+.git
+.env
+.env.*
+!.env.example

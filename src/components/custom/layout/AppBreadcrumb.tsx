@@ -178,7 +178,7 @@ export function AppBreadcrumb({ items, className }: AppBreadcrumbProps) {
       cumulativePath += `/${seg}`;
       const isLast = i === segments.length - 1;
 
-      let label: React.ReactNode = segmentLabels[seg] || seg;
+      const label: React.ReactNode = segmentLabels[seg] || seg;
       crumbs.push({
         label,
         href: isLast ? undefined : cumulativePath,

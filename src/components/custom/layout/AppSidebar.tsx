@@ -2,22 +2,14 @@ import { useAuth } from "@/features/auth/components/auth-provider";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  faChartPie,
-  faUsers,
-  faBook,
-  faClipboardCheck,
-  faUserTie,
   faSignOutAlt,
   faBookOpen,
   faArrowLeft,
   faUserShield,
-  faBuilding,
-  faClock,
+  faUserTie,
   faGear,
-  faTrophy,
-  faGraduationCap,
-  faCalendarDays,
 } from "@fortawesome/free-solid-svg-icons";
+import { ChevronDown } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -32,17 +24,16 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
-import React, { useEffect } from "react";
-import { Megaphone, FileCheck2, type LucideIcon } from "lucide-react";
-import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-import { isKepalaRole, Role } from "@/types/domain/enums";
-import { cn } from "@/lib/utils";
-
+import { useEffect, useState, useMemo } from "react";
+import { Role } from "@/types/domain/enums";
 import { useTenant } from "@/store/tenant-context";
-import { useTerminology } from "@/lib/hooks/useTerminology";
 import { Term } from "@/components/ui/Term";
 import { FeatureGate } from "@/components/ui/FeatureGate";
 import { PermissionGate } from "@/components/ui/PermissionGate";
+import { getNavigationGroups, getSettingsPath } from "@/config/navigation";
+import { cn } from "@/lib/utils";
+
+const DASHBOARD_ROOTS = ["/superadmin", "/kepala-muhafidz", "/muhafidz"];
 
 export function AppSidebar() {
   const { user, logout, stopImpersonating, isImpersonating } = useAuth();
@@ -51,16 +42,25 @@ export function AppSidebar() {
   const navigate = useNavigate();
   const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar();
 
+  const navGroups = useMemo(() => getNavigationGroups(user?.role), [user?.role]);
+  const settingsPath = getSettingsPath(user?.role);
+
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+
   useEffect(() => {
     if (isMobile) {
       setOpenMobile(false);
     }
   }, [location.pathname, isMobile, setOpenMobile]);
 
+  const toggleGroup = (id: string, currentlyOpen: boolean) => {
+    setOpenGroups((prev) => ({ ...prev, [id]: !currentlyOpen }));
+  };
+
   const handleBackToSuperadmin = async () => {
     const originalRole = user?.originalUser?.role;
     await stopImpersonating();
-    
+
     if (originalRole === Role.SUPERADMIN) {
       navigate("/superadmin");
     } else {
@@ -68,214 +68,12 @@ export function AppSidebar() {
     }
   };
 
-  const isSuperAdmin = user?.role === Role.SUPERADMIN;
-
-  const settingsPath = isSuperAdmin
-    ? "/superadmin/settings"
-    : user && isKepalaRole(user.role)
-      ? "/kepala-muhafidz/settings"
-      : "/muhafidz/settings";
-
-  const labelSantri = useTerminology("SANTRI");
-  const labelHalaqah = useTerminology("HALAQAH");
-  const labelMuhafiz = useTerminology("MUHAFIZ");
-  const labelSekolah = useTerminology("SEKOLAH");
-
-  type SidebarIcon =
-    | IconDefinition
-    | LucideIcon
-    | React.ComponentType<{ className?: string }>
-    | React.ReactNode;
-
-  interface MenuItem {
-    name: React.ReactNode;
-    tooltip?: string;
-    path: string;
-    icon: SidebarIcon;
-    featureCode?: string;
-    permission?: string | string[];
-  }
-
-  const menuItems: MenuItem[] = isSuperAdmin
-    ? [
-        { name: "Dashboard", tooltip: "Dashboard", path: "/superadmin", icon: faChartPie },
-        {
-          name: "Kelola Tenant",
-          tooltip: "Kelola Lembaga / Tenant",
-          path: "/superadmin/tenants",
-          icon: faBuilding,
-        },
-        {
-          name: <>Kelola <Term code="SEKOLAH" /></>,
-          tooltip: `Kelola ${labelSekolah}`,
-          path: "/superadmin/sekolah",
-          icon: faBuilding,
-        },
-        {
-          name: "Kelola Pengguna",
-          tooltip: "Kelola Pengguna",
-          path: "/superadmin/users",
-          icon: faUsers,
-          permission: "user.manage",
-        },
-        // {
-        //   name: "Kelola Role",
-        //   tooltip: "Kelola Role & Perizinan",
-        //   path: "/superadmin/roles",
-        //   icon: faUserShield,
-        //   permission: "user.manage",
-        // },
-        {
-          name: "Audit Logs",
-          tooltip: "Audit Logs",
-          path: "/superadmin/audit-logs",
-          icon: faClock,
-        },
-        {
-          name: "Kelola Blog",
-          tooltip: "Kelola Blog",
-          path: "/superadmin/blog",
-          icon: faBook,
-          featureCode: "BLOG",
-        },
-      ]
-    : user && isKepalaRole(user.role)
-      ? [
-          { name: "Dashboard", tooltip: "Dashboard", path: "/kepala-muhafidz", icon: faChartPie },
-          {
-            name: <>Kelola <Term code="MUHAFIZ" /></>,
-            tooltip: `Kelola ${labelMuhafiz}`,
-            path: "/kepala-muhafidz/muhafiz",
-            icon: faUserTie,
-            permission: "user.manage",
-          },
-          // {
-          //   name: "Kelola Role",
-          //   tooltip: "Kelola Role & Perizinan",
-          //   path: "/kepala-muhafidz/settings/roles",
-          //   icon: faUserShield,
-          //   permission: "user.manage",
-          // },
-          {
-            name: <>Kelola <Term code="HALAQAH" /></>,
-            tooltip: `Kelola ${labelHalaqah}`,
-            path: "/kepala-muhafidz/halaqah",
-            icon: faBook,
-          },
-          // { name: "Kelola Sesi", tooltip: "Kelola Sesi", path: "/kepala-muhafidz/sesi", icon: faClock },
-          {
-            name: "Kalender Akademik",
-            tooltip: "Kalender Akademik & Hari Libur",
-            path: "/kepala-muhafidz/akademik",
-            icon: faCalendarDays,
-          },
-          {
-            name: "Program Tahfidz",
-            tooltip: "Program & Level Tahfidz",
-            path: "/kepala-muhafidz/akademik/program",
-            icon: faGraduationCap,
-          },
-          // {
-          //   name: <>Izin <Term code="SANTRI" /></>,
-          //   tooltip: `Kelola Izin ${labelSantri}`,
-          //   path: "/kepala-muhafidz/izin",
-          //   icon: FileCheck2,
-          // },
-          {
-            name: "Lihat Laporan",
-            tooltip: "Lihat Laporan",
-            path: "/kepala-muhafidz/laporan",
-            icon: faClipboardCheck,
-          },
-          {
-            name: "Progress Hafalan",
-            tooltip: `Peta Progress Hafalan ${labelSantri}`,
-            path: "/kepala-muhafidz/progress",
-            icon: faBookOpen,
-          },
-          {
-            name: "Leaderboard",
-            tooltip: "Leaderboard",
-            path: "/kepala-muhafidz/leaderboard",
-            icon: faTrophy,
-          },
-          // {
-          //   name: "Ujian",
-          //   tooltip: "Ujian",
-          //   path: "/kepala-muhafidz/settings/ujian",
-          //   icon: faGraduationCap,
-          //   featureCode: "UJIAN",
-          // },
-          // {
-          //   name: "Target",
-          //   tooltip: "Target",
-          //   path: "/kepala-muhafidz/settings/target",
-          //   icon: faBullseye,
-          //   featureCode: "TARGET",
-          // },
-          {
-            name: "Pengumuman",
-            tooltip: "Kelola Pengumuman",
-            path: "/kepala-muhafidz/pengumuman",
-            icon: Megaphone,
-          },
-        ]
-      : [
-          {
-            name: "Dashboard",
-            tooltip: "Dashboard",
-            path: "/muhafidz",
-            icon: faChartPie,
-          },
-          {
-            name: "Absensi Hari Ini",
-            tooltip: "Absensi Hari Ini",
-            path: "/muhafidz/absensi",
-            icon: faClipboardCheck,
-          },
-          {
-            name: <>Izin <Term code="SANTRI" /></>,
-            tooltip: `Kelola Izin ${labelSantri}`,
-            path: "/muhafidz/izin",
-            icon: FileCheck2,
-          },
-          {
-            name: "Input Setoran",
-            tooltip: "Input Setoran",
-            path: "/muhafidz/setoran",
-            icon: faBookOpen,
-          },
-          {
-            name: <>Kelola <Term code="SANTRI" /></>,
-            tooltip: `Kelola ${labelSantri}`,
-            path: "/muhafidz/santri",
-            icon: faUsers,
-          },
-          {
-            name: <>Progres <Term code="SANTRI" /></>,
-            tooltip: `Progres ${labelSantri}`,
-            path: "/muhafidz/progres",
-            icon: faChartPie,
-          },
-          {
-            name: "Peta Hafalan",
-            tooltip: `Peta Hafalan 114 Surat ${labelSantri}`,
-            path: "/muhafidz/progress-hafalan",
-            icon: faBookOpen,
-          },
-          {
-            name: "Leaderboard",
-            tooltip: "Leaderboard",
-            path: "/muhafidz/leaderboard",
-            icon: faTrophy,
-          },
-          {
-            name: "Pengumuman",
-            tooltip: "Pusat Pengumuman",
-            path: "/muhafidz/pengumuman",
-            icon: Megaphone,
-          },
-        ];
+  const isRouteActive = (path: string) => {
+    if (DASHBOARD_ROOTS.includes(path)) {
+      return location.pathname === path;
+    }
+    return location.pathname === path || location.pathname.startsWith(`${path}/`);
+  };
 
   return (
     <Sidebar collapsible="icon" className="bg-sidebar text-sidebar-foreground">
@@ -314,8 +112,8 @@ export function AppSidebar() {
         <div className="flex flex-col overflow-hidden whitespace-nowrap group-data-[collapsible=icon]:hidden">
           <span className="font-bold tracking-tight">{brand?.nama_aplikasi || "HalaqahId"}</span>
           {isImpersonating && (
-            <span className="text-[10px] text-yellow-500 font-semibold uppercase">
-              Muhafidz Mode
+            <span className="text-[10px] text-amber-500 font-semibold uppercase">
+              Mode Impersonasi
             </span>
           )}
         </div>
@@ -341,65 +139,78 @@ export function AppSidebar() {
           </SidebarGroup>
         )}
 
-        <SidebarGroup>
-          <SidebarGroupLabel>Main Menu</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {menuItems.map((item) => {
-                const isDashboard = [
-                  "/superadmin",
-                  "/kepala-muhafidz",
-                  "/muhafidz",
-                ].includes(item.path);
-                const isActive = isDashboard
-                  ? location.pathname === item.path
-                  : location.pathname === item.path ||
-                    location.pathname.startsWith(item.path + "/");
+        {navGroups.map((group) => {
+          const hasActiveItem = group.items.some((item) => isRouteActive(item.path));
+          const isOpen = openGroups[group.id] ?? (group.defaultOpen || hasActiveItem);
 
-                let node = (
-                  <SidebarMenuItem key={item.path}>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={isActive}
-                      tooltip={item.tooltip || (typeof item.name === "string" ? item.name : undefined)}
-                    >
-                      <Link to={item.path}>
-                        {React.isValidElement(item.icon) ? (
-                          item.icon
-                        ) : typeof item.icon === "object" && item.icon !== null && "prefix" in item.icon ? (
-                          <FontAwesomeIcon icon={item.icon as IconDefinition} />
-                        ) : (
-                          React.createElement(item.icon as React.ComponentType<{ className?: string }>, {
-                            className: "h-4 w-4 shrink-0",
-                          })
-                        )}
-                        <span>{item.name}</span>
-                      </Link>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
+          return (
+            <SidebarGroup key={group.id} className="py-1">
+              <SidebarGroupLabel asChild>
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.id, isOpen)}
+                  className="flex w-full items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  <span>{group.title}</span>
+                  <ChevronDown
+                    className={cn(
+                      "h-3.5 w-3.5 transition-transform duration-200",
+                      isOpen ? "rotate-0" : "-rotate-90"
+                    )}
+                  />
+                </button>
+              </SidebarGroupLabel>
 
-                if (item.featureCode) {
-                  node = (
-                    <FeatureGate key={`feature-${item.path}`} code={item.featureCode}>
-                      {node}
-                    </FeatureGate>
-                  );
-                }
+              {isOpen && (
+                <SidebarGroupContent>
+                  <SidebarMenu>
+                    {group.items.map((item) => {
+                      const IconComp = item.icon;
+                      const isActive = isRouteActive(item.path);
+                      let node = (
+                        <SidebarMenuItem key={item.path}>
+                          <SidebarMenuButton asChild isActive={isActive} tooltip={item.label}>
+                            <Link to={item.path}>
+                              <IconComp className="h-4 w-4 shrink-0" />
+                              <span>
+                                {item.termCode ? (
+                                  <>
+                                    {item.termPrefix || ""}
+                                    <Term code={item.termCode} />
+                                  </>
+                                ) : (
+                                  item.label
+                                )}
+                              </span>
+                            </Link>
+                          </SidebarMenuButton>
+                        </SidebarMenuItem>
+                      );
 
-                if (item.permission) {
-                  node = (
-                    <PermissionGate key={`perm-${item.path}`} permission={item.permission}>
-                      {node}
-                    </PermissionGate>
-                  );
-                }
+                      if (item.featureCode) {
+                        node = (
+                          <FeatureGate key={`feature-${item.path}`} code={item.featureCode}>
+                            {node}
+                          </FeatureGate>
+                        );
+                      }
 
-                return node;
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+                      if (item.permission) {
+                        node = (
+                          <PermissionGate key={`perm-${item.path}`} permission={item.permission}>
+                            {node}
+                          </PermissionGate>
+                        );
+                      }
+
+                      return node;
+                    })}
+                  </SidebarMenu>
+                </SidebarGroupContent>
+              )}
+            </SidebarGroup>
+          );
+        })}
       </SidebarContent>
 
       <SidebarFooter className="border-t p-4 group-data-[collapsible=icon]:p-2">
@@ -408,16 +219,12 @@ export function AppSidebar() {
             <div className="flex items-center gap-3 px-2 py-2 group-data-[collapsible=icon]:hidden">
               <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                 <FontAwesomeIcon
-                  icon={
-                    user?.role === Role.SUPERADMIN ? faUserShield : faUserTie
-                  }
+                  icon={user?.role === Role.SUPERADMIN ? faUserShield : faUserTie}
                   className="text-primary"
                 />
               </div>
               <div className="flex flex-1 flex-col overflow-hidden text-left">
-                <span className="text-sm font-medium truncate">
-                  {user?.name}
-                </span>
+                <span className="text-sm font-medium truncate">{user?.name}</span>
                 <span className="text-xs text-muted-foreground capitalize">
                   {user?.role?.toLowerCase()}
                 </span>

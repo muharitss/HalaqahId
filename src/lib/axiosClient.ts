@@ -9,19 +9,51 @@ const axiosClient = axios.create({
   },
 });
 
-// Request interceptor untuk menambahkan token dan tenant context dari berbagai sumber
+const PUBLIC_PAGE_PREFIXES = [
+  "/",
+  "/about",
+  "/features",
+  "/contact",
+  "/faq",
+  "/blog",
+  "/login",
+  "/register",
+  "/register-tenant",
+  "/verify-email",
+  "/forgot-password",
+  "/reset-password",
+  "/display",
+  "/portal",
+  "/ijazah/verify",
+  "/privacy-policy",
+  "/aplikasi-halaqah",
+  "/aplikasi-tahfidz",
+  "/aplikasi-rumah-tahfidz",
+  "/aplikasi-pondok-pesantren",
+  "/aplikasi-tpq",
+  "/aplikasi-setoran-hafalan",
+  "/administrasi-tahfidz",
+  "/monitoring-hafalan-santri",
+];
+
+function isPublicPathname(pathname: string): boolean {
+  if (pathname === "/") return true;
+  if (/^\/[^/]+\/portal(\/|$)/.test(pathname)) return true;
+  return PUBLIC_PAGE_PREFIXES.some(
+    (prefix) => prefix !== "/" && (pathname === prefix || pathname.startsWith(`${prefix}/`))
+  );
+}
+
+// shortcut: token storage stays in localStorage until halaqahid-be:alfin HttpOnly cookie auth is deployed to production.
 axiosClient.interceptors.request.use(
   (config) => {
-    // Tambahkan X-Tenant-Slug dari context/url
     const tenantSlug = getTenantSlugFromUrl();
     if (tenantSlug) {
       config.headers["X-Tenant-Slug"] = tenantSlug;
     }
 
-    // Coba ambil token dari localStorage dengan berbagai cara
-    let token = null;
-    
-    // Cara 1: Dari user object
+    let token: string | null = null;
+
     const userStr = localStorage.getItem("user");
     if (userStr) {
       try {
@@ -37,13 +69,11 @@ axiosClient.interceptors.request.use(
         console.error("Gagal parse user:", e);
       }
     }
-    
-    // Cara 2: Dari token langsung (jika ada)
+
     if (!token) {
       token = localStorage.getItem("token");
     }
-    
-    // Cara 3: Dari superadmin session (untuk impersonate)
+
     if (!token) {
       const superadminStr = localStorage.getItem("superadmin_session");
       if (superadminStr) {
@@ -55,18 +85,23 @@ axiosClient.interceptors.request.use(
         }
       }
     }
-    
+
+    const displayToken =
+      sessionStorage.getItem("display_token") || localStorage.getItem("display_token");
+    if (displayToken && config.url?.includes("/display/") && !config.headers["x-display-token"]) {
+      config.headers["x-display-token"] = displayToken;
+    }
+
     const isAuthBypassRequest =
       config.url?.includes("/login") ||
       config.url?.includes("/forgot-password") ||
       config.url?.includes("/reset-password") ||
       config.url?.includes("/refresh");
 
-    // Jika token ditemukan dan bukan auth bypass, tambahkan ke header
     if (token && !isAuthBypassRequest) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    
+
     return config;
   },
   (error) => {
@@ -121,33 +156,37 @@ const performLogout = () => {
   window.location.href = "/login?reason=session_expired";
 };
 
-// Response interceptor untuk handle error & refresh token
+// Response interceptor: handle 402 subscription paywall, public 401s, and body/cookie refresh token rotation
 axiosClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config as (typeof error.config & { _retry?: boolean }) | undefined;
 
+    if (error.response?.status === 402 && typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("halaqah:subscription-required", {
+          detail: error.response?.data || {},
+        })
+      );
+      return Promise.reject(error);
+    }
+
     if (error.response?.status === 401) {
       const pathname = window.location.pathname;
-      const isPublicPage =
-        pathname === "/login" ||
-        pathname.startsWith("/login/") ||
-        pathname === "/register" ||
-        pathname.startsWith("/register/") ||
-        pathname === "/verify-email" ||
-        pathname.startsWith("/verify-email/") ||
-        pathname === "/forgot-password" ||
-        pathname.startsWith("/forgot-password/") ||
-        pathname === "/reset-password" ||
-        pathname.startsWith("/reset-password/");
+      const isPublicPage = isPublicPathname(pathname);
 
-      const isAuthBypassRequest =
-        originalRequest?.url?.includes("/login") ||
-        originalRequest?.url?.includes("/forgot-password") ||
-        originalRequest?.url?.includes("/reset-password") ||
-        originalRequest?.url?.includes("/refresh");
+      const url = originalRequest?.url || "";
+      const isAuthOrPublicApi =
+        url.includes("/login") ||
+        url.includes("/refresh") ||
+        url.includes("/register") ||
+        url.includes("/forgot-password") ||
+        url.includes("/reset-password") ||
+        url.includes("/onboarding/") ||
+        url.includes("/display/") ||
+        url.includes("/portal/");
 
-      if (isAuthBypassRequest || isPublicPage) {
+      if (isAuthOrPublicApi || isPublicPage) {
         return Promise.reject(error);
       }
 
@@ -245,4 +284,3 @@ axiosClient.interceptors.response.use(
 );
 
 export default axiosClient;
-

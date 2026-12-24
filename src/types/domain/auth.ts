@@ -82,6 +82,38 @@ export interface RegisterAdminResponse {
   verification_email_sent?: boolean;
 }
 
+export interface RegisterTenantRequest {
+  nama_tenant: string;
+  slug: string;
+  email_admin: string;
+  password: string;
+  nama_sekolah: string;
+  name?: string;
+  alamat?: string;
+}
+
+export interface RegisterTenantResponse {
+  status: string;
+  message: string;
+  tenant: {
+    id_tenant: number;
+    nama_tenant: string;
+    slug: string;
+    status: string;
+  };
+  user: {
+    id_user: number;
+    name: string;
+    email: string;
+    role: Role;
+    is_verified: boolean;
+  };
+  sekolah: {
+    id_sekolah: number;
+    nama_sekolah: string;
+  };
+}
+
 export interface VerifyEmailResponse {
   id_user: number;
   name: string;
@@ -112,6 +144,7 @@ export interface AuthResponse {
       role: Role;
       id_sekolah?: number | null;
       id_tenant?: number | null;
+      tenant_slug?: string | null;
       id_halaqah?: number | null;
       has_halaqah?: boolean;
       is_verified?: boolean;
@@ -130,6 +163,7 @@ export interface AuthUser {
   name: string;
   id_sekolah?: number | null;
   id_tenant?: number | null;
+  tenant_slug?: string | null;
   id_halaqah?: number | null;
   has_halaqah?: boolean;
   is_verified?: boolean;

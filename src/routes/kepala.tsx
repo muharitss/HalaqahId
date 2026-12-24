@@ -72,6 +72,18 @@ const KelolaAuditLogPage = lazy(() =>
   import("@/features/auth/pages/KelolaAuditLogPage")
 );
 
+// Modul baru dari branch alfin
+const MurajaahPage = lazy(() => import("@/features/evaluasi/pages/MurajaahPage"));
+const RaporPage = lazy(() => import("@/features/evaluasi/pages/RaporPage"));
+const IjazahPage = lazy(() => import("@/features/evaluasi/pages/IjazahPage"));
+const SanadPage = lazy(() => import("@/features/evaluasi/pages/SanadPage"));
+const EventPage = lazy(() => import("@/features/ekosistem/pages/EventPage"));
+const DokumenPage = lazy(() => import("@/features/ekosistem/pages/DokumenPage"));
+const ApprovalsPage = lazy(() => import("@/features/ekosistem/pages/ApprovalsPage"));
+const SubscriptionPage = lazy(() => import("@/features/ekosistem/pages/SubscriptionPage"));
+const DeveloperPage = lazy(() => import("@/features/ekosistem/pages/DeveloperPage"));
+const PrivacyPage = lazy(() => import("@/features/ekosistem/pages/PrivacyPage"));
+
 export const kepalaRoutes: RouteObject[] = [
   {
     path: "/kepala-muhafidz",
@@ -231,4 +243,16 @@ export const kepalaRoutes: RouteObject[] = [
     path: "/kepala-muhafidz/halaqah/:halaqahId/progres",
     element: <ProgresSantriPage />,
   },
+
+  // Evaluasi, Sertifikasi & SaaS (dari branch alfin)
+  { path: "/kepala-muhafidz/murajaah", element: <MurajaahPage /> },
+  { path: "/kepala-muhafidz/rapor", element: <RaporPage /> },
+  { path: "/kepala-muhafidz/ijazah", element: <IjazahPage /> },
+  { path: "/kepala-muhafidz/sanad", element: <SanadPage /> },
+  { path: "/kepala-muhafidz/events", element: <EventPage /> },
+  { path: "/kepala-muhafidz/dokumen", element: <DokumenPage /> },
+  { path: "/kepala-muhafidz/approvals", element: <ApprovalsPage /> },
+  { path: "/kepala-muhafidz/subscription", element: <SubscriptionPage /> },
+  { path: "/kepala-muhafidz/developer", element: <DeveloperPage /> },
+  { path: "/kepala-muhafidz/privacy", element: <PrivacyPage /> },
 ];

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Upload, X, ImageIcon, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { uploadToCloudinary } from "@/lib/cloudinary";
@@ -34,6 +34,10 @@ export const ImageUploadField = ({
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [preview, setPreview] = useState<string>(value);
   const [isDragging, setIsDragging] = useState(false);
+
+  useEffect(() => {
+    setPreview(value);
+  }, [value]);
 
   const handleFile = async (file: File) => {
     // Quick size guard (max 5 MB)

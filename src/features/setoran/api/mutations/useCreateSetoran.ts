@@ -3,20 +3,29 @@ import { setoranService } from "../services/setoranService";
 import { type SetoranPayload } from "../../types";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/utils/error";
+import { enqueueOfflineMutation } from "@/lib/offline/mutationQueue";
+import { notifyOfflineQueueChanged } from "@/lib/offline/syncEngine";
+
+function isOfflineOrNetworkError(error: unknown): boolean {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return true;
+  const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  return msg.includes("network") || msg.includes("failed to fetch") || msg.includes("timeout");
+}
 
 export function useCreateSetoran() {
   const queryClient = useQueryClient();
 
   const mutation = useMutation({
-    mutationFn: (values: SetoranPayload) =>
-      setoranService.createSetoran(values),
+    mutationFn: async (values: SetoranPayload) => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        throw new Error("OFFLINE_MODE");
+      }
+      return setoranService.createSetoran(values);
+    },
     onSuccess: (data) => {
       toast.success(data.message || "Setoran berhasil dicatat");
       queryClient.invalidateQueries({ queryKey: ["setoran-history"] });
       queryClient.invalidateQueries({ queryKey: ["all-setoran"] });
-    },
-    onError: (error) => {
-      toast.error(getErrorMessage(error, "Gagal mencatat setoran"));
     },
   });
 
@@ -24,7 +33,23 @@ export function useCreateSetoran() {
     try {
       await mutation.mutateAsync(values);
       return { success: true };
-    } catch {
+    } catch (error) {
+      if (isOfflineOrNetworkError(error)) {
+        try {
+          await enqueueOfflineMutation({
+            client_mutation_id: crypto.randomUUID(),
+            type: "SETORAN_UPSERT",
+            client_recorded_at: new Date().toISOString(),
+            payload: values as unknown as Record<string, unknown>,
+          });
+          notifyOfflineQueueChanged();
+          toast.info("Koneksi offline: setoran disimpan di antrean lokal & akan disinkronkan otomatis.");
+          return { success: true };
+        } catch {
+          // Fall through to error toast
+        }
+      }
+      toast.error(getErrorMessage(error, "Gagal mencatat setoran"));
       return { success: false };
     }
   };

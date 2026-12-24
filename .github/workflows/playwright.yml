@@ -1,27 +1,128 @@
-name: Playwright Tests
+name: Frontend CI & Playwright E2E
+
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, development, alfin ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, master, development ]
+
 jobs:
-  test:
-    timeout-minutes: 60
+  build-and-verify:
+    timeout-minutes: 20
     runs-on: ubuntu-latest
+    outputs:
+      has_be_token: ${{ steps.check-be-token.outputs.has_be_token }}
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
-      with:
-        node-version: lts/*
-    - name: Install dependencies
-      run: npm ci
-    - name: Install Playwright Browsers
-      run: npx playwright install --with-deps
-    - name: Run Playwright tests
-      run: npx playwright test
-    - uses: actions/upload-artifact@v4
-      if: ${{ !cancelled() }}
-      with:
-        name: playwright-report
-        path: playwright-report/
-        retention-days: 30
+      - uses: actions/checkout@v4
+
+      - name: Check optional backend E2E token
+        id: check-be-token
+        env:
+          BE_REPO_TOKEN: ${{ secrets.BE_REPO_TOKEN }}
+        run: |
+          if [ -n "$BE_REPO_TOKEN" ]; then
+            echo "has_be_token=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_be_token=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Unit Tests (Vitest)
+        run: npm test
+
+      # Re-enable `npm run test:hygiene` once halaqahid-be:alfin signed Cloudinary & /quran proxy are merged to BE main.
+
+      - name: Production Build
+        run: npm run build
+
+  e2e:
+    needs: build-and-verify
+    if: ${{ needs.build-and-verify.outputs.has_be_token == 'true' }}
+    timeout-minutes: 45
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres_ci_password
+          POSTGRES_DB: halaqah_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://postgres:postgres_ci_password@localhost:5432/halaqah_ci
+      DIRECT_URL: postgresql://postgres:postgres_ci_password@localhost:5432/halaqah_ci
+      JWT_SECRET: ci-jwt-secret-minimum-32-chars-length-123456
+      PORTAL_JWT_SECRET: ci-portal-jwt-secret-distinct-32-chars-789012
+      VERIFICATION_SECRET: ci-verification-secret-32-chars-abcdef123456
+
+    steps:
+      - name: Checkout Frontend (HalaqahId)
+        uses: actions/checkout@v4
+        with:
+          path: HalaqahId
+
+      - name: Checkout Backend (haalaqahid-be)
+        uses: actions/checkout@v4
+        with:
+          repository: muharitss/halaqahid-be
+          ref: ${{ github.head_ref || github.ref_name }}
+          token: ${{ secrets.BE_REPO_TOKEN }}
+          path: haalaqahid-be
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "npm"
+          cache-dependency-path: HalaqahId/package-lock.json
+
+      - name: Install Backend Dependencies & Prepare DB
+        working-directory: haalaqahid-be
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm prisma generate
+          pnpm prisma migrate deploy
+          pnpm db:seed-quran
+          pnpm db:seed
+
+      - name: Install Frontend Dependencies & Playwright Browsers
+        working-directory: HalaqahId
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run Playwright E2E Tests
+        working-directory: HalaqahId
+        run: npx playwright test
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-report
+          path: HalaqahId/playwright-report/
+          retention-days: 30

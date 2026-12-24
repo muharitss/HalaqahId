@@ -1,3 +1,4 @@
+// shortcut: unsigned upload kept while halaqahid-be:main lacks /media/cloudinary-signature; switch to signed upload once BE alfin deploys.
 const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string;
 const UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string;
 

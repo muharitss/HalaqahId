@@ -8,6 +8,7 @@ const PortalLoginPage = lazy(() => import("@/features/portal/pages/PortalLoginPa
 const PortalDashboard = lazy(() => import("@/features/portal/pages/PortalDashboard"));
 const PublicDisplay = lazy(() => import("@/features/display/pages/PublicDisplay"));
 const SantriDetail = lazy(() => import("@/features/display/pages/SantriDetail"));
+const VerifyIjazahPage = lazy(() => import("@/features/evaluasi/pages/VerifyIjazahPage"));
 
 // Public Marketing & SEO Pages
 const LandingPage = lazy(() => import("@/features/landing/pages/LandingPage"));
@@ -60,6 +61,24 @@ export const publicRoutes: RouteObject[] = [
         element: <PortalDashboard />,
       },
     ],
+  },
+
+  // ── Public: Verifikasi Ijazah (dari branch alfin) ────────────────────────
+  {
+    path: "/ijazah/verify",
+    element: (
+      <PublicSuspense>
+        <VerifyIjazahPage />
+      </PublicSuspense>
+    ),
+  },
+  {
+    path: "/ijazah/verify/:nomor",
+    element: (
+      <PublicSuspense>
+        <VerifyIjazahPage />
+      </PublicSuspense>
+    ),
   },
 
   // ── Public: Display Portal (tidak butuh login) ───────────────────────────

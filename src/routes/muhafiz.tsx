@@ -37,6 +37,16 @@ const PengumumanListPage = lazy(() =>
   import("@/features/pengumuman").then((m) => ({ default: m.PengumumanListPage }))
 );
 
+// Modul baru dari branch alfin
+const MurajaahPage = lazy(() => import("@/features/evaluasi/pages/MurajaahPage"));
+const RaporPage = lazy(() => import("@/features/evaluasi/pages/RaporPage"));
+const IjazahPage = lazy(() => import("@/features/evaluasi/pages/IjazahPage"));
+const SanadPage = lazy(() => import("@/features/evaluasi/pages/SanadPage"));
+const EventPage = lazy(() => import("@/features/ekosistem/pages/EventPage"));
+const DokumenPage = lazy(() => import("@/features/ekosistem/pages/DokumenPage"));
+const ApprovalsPage = lazy(() => import("@/features/ekosistem/pages/ApprovalsPage"));
+const PrivacyPage = lazy(() => import("@/features/ekosistem/pages/PrivacyPage"));
+
 export const muhafizRoutes: RouteObject[] = [
   // Route yang butuh halaqah aktif — guard akan tampilkan NoHalaqahView jika belum punya
   {
@@ -52,11 +62,19 @@ export const muhafizRoutes: RouteObject[] = [
       { path: "/muhafidz/progress-hafalan", element: <ProgressDashboard /> },
       { path: "/muhafidz/leaderboard", element: <LeaderboardPage role="muhafiz" /> },
       { path: "/muhafidz/tahfidzai", element: <TahfidzAi /> },
+      { path: "/muhafidz/murajaah", element: <MurajaahPage /> },
+      { path: "/muhafidz/rapor", element: <RaporPage /> },
+      { path: "/muhafidz/ijazah", element: <IjazahPage /> },
+      { path: "/muhafidz/sanad", element: <SanadPage /> },
+      { path: "/muhafidz/events", element: <EventPage /> },
+      { path: "/muhafidz/dokumen", element: <DokumenPage /> },
+      { path: "/muhafidz/approvals", element: <ApprovalsPage /> },
     ],
   },
   // Settings & Profil & Pengumuman selalu bisa diakses meski belum punya halaqah
   { path: "/muhafidz/pengumuman", element: <PengumumanListPage /> },
   { path: "/muhafidz/settings", element: <SettingsPage /> },
   { path: "/muhafidz/settings/info", element: <InfoPage /> },
+  { path: "/muhafidz/privacy", element: <PrivacyPage /> },
   { path: "/muhafidz/profil", element: <ProfilMuhafizPage /> },
 ];

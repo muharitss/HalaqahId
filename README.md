@@ -1,67 +1,32 @@
-# HalaqahId — Platform Manajemen Halaqah & Tahfidz Al-Qur'an (Frontend)
+# HalaqahID Frontend (`HalaqahId`)
 
-Modern, high-performance enterprise frontend application for Islamic schools, pesantren, and tahfidz institutions to manage Quran memorization (tahfidz), attendance, multi-tenant academic tracking, examinations, and rubrics.
-
----
-
-## 🌟 Tech Stack & Architecture
-
-- **Core**: React 19, TypeScript, Vite
-- **Styling**: Tailwind CSS, shadcn/ui component library, Lucide React icons
-- **State & Data Fetching**: TanStack Query (React Query v5), Zustand
-- **Architecture**: Modular Feature-Driven Architecture (Feature-Sliced inspired)
-- **Forms & Validation**: React Hook Form, Zod
-- **Reports & PDF**: @react-pdf/renderer
-- **Charts**: Recharts
+Frontend web aplikasi manajemen tahfidz multi-tenant berbasis **React 19**, **TypeScript**, **Vite**, **TanStack Query v5**, **Zustand**, **Tailwind CSS**, dan **shadcn/ui (Radix UI)**.
 
 ---
 
-## 🚀 Key Modules (Phase 1 Completed)
+## Arsitektur Utama
 
-1. **Multi-Tenant & Organization**
-   - Tenant & School management with custom branding (logo, colors, app name)
-   - Dynamic Terminology Engine (`<Term />`) adapted to each institution type
-   - Multi-school switching for users associated with multiple institutions
-
-2. **User & Role Management (RBAC)**
-   - Granular permission system (Superadmin, Kepala Muhafidz, Muhafiz, Wali Santri)
-   - Impersonation support for administrator troubleshooting
-   - Audit trail and security logs
-
-3. **Santri & Halaqah Management**
-   - Santri directory with NIS generation, status tracking, and halaqah assignment history
-   - Parent/Guardian (Wali Santri) portal with OTP/verification login and progress viewer
-   - Sesi and halaqah scheduling
-
-4. **Setoran & Examination (Ujian)**
-   - Daily tahfidz/ziyadah & muraja'ah recording with digital mushaf viewer
-   - Multi-rubrik assessment criteria and dynamic scoring templates
-   - Single-pass and multi-question examination simulator and evaluation
+- **Feature-Based Structure (`src/features/`)**: Modul domain terpisah untuk `auth`, `dashboard`, `halaqah`, `santri`, `setoran`, `absensi`, `akademik`, `program`, `rubrik`, `progress`, `izin`, `pengumuman`, `role`, `evaluasi`, `ekosistem`, `portal` (Portal Wali & Public Display), `tenant`, `onboarding`, `blog`, `tahfidz-ai`, dan `settings`.
+- **Multi-Tenant & Keamanan Token (`src/lib/axiosClient.ts`, `src/store/useAuthStore.ts`)**:
+  - Resolusi tenant melalui query param, subdomain (dengan guard domain platform seperti `.vercel.app`), atau default fallback via `src/utils/tenant.ts`, disertai header `X-Tenant-Slug`, `X-Sekolah-Id`, dan `X-Tenant-Id`.
+  - Mendukung `withCredentials: true` dan `{ refresh_token }` body refresh untuk kompatibilitas penuh dengan backend `main` maupun `alfin`, serta deduplikasi `refreshUserInFlight` untuk mencegah race refresh.
+- **Offline-First Queue (`src/lib/offline/mutationQueue.ts`, `syncEngine.ts`)**:
+  - Antrean IndexedDB untuk mutasi setoran & absensi saat koneksi terganggu.
+  - Mendukung status dari server (`APPLIED`, `DUPLICATE_IDEMPOTENT`, `CONFLICT_NEEDS_REVIEW`, `DISCARDED`, `REJECTED` beserta `error_reason`).
 
 ---
 
-## 🛠️ Development & Build
+## Scripts (`npm`)
 
-### Prerequisites
-- Node.js >= 18
-- npm or pnpm
-
-### Getting Started
-```bash
-# Install dependencies
-npm install
-
-# Start development server
-npm run dev
-
-# Run ESLint check
-npm run lint
-
-# Production Build
-npm run build
-```
-
----
-
-## 📄 License
-Private & Confidential — Halaqah.id
+| Script | Kegunaan |
+| :--- | :--- |
+| `npm run dev` | Menjalankan server pengembangan Vite (`http://localhost:5173`) |
+| `npm run typecheck` | Validasi TypeScript strict (`tsc -b`) |
+| `npm run lint` | Pemeriksaan ESLint pada seluruh proyek |
+| `npm test` | Menjalankan unit test Vitest |
+| `npm run build` | Typecheck (`tsc -b`) dan build bundle produksi Vite (`dist/`) |
+| `npm run preview` | Menjalankan preview hasil build produksi |
+| `npm run test:hygiene` | Pemeriksaan security hygiene (aktif penuh setelah backend `alfin` di-deploy) |
+| `npm run test:e2e` | Menjalankan seluruh suite pengujian End-to-End Playwright |
+| `npm run test:e2e:setup` | Menjalankan autentikasi awal multi-role Playwright |
+| `npm run test:e2e:ui` | Membuka antarmuka interaktif Playwright Test UI |

@@ -68,6 +68,7 @@ const saveSuperadminSession = (superadminData: AuthUser) => {
         roles: superadminData.roles,
         permissions: superadminData.permissions,
         id_tenant: superadminData.id_tenant,
+        tenant_slug: superadminData.tenant_slug,
         is_verified: superadminData.is_verified,
       })
     );
@@ -98,6 +99,9 @@ const initialActiveSekolah =
   initialSekolahList.find((s) => s.id_sekolah === initialUser?.id_sekolah)?.sekolah ||
   initialSekolahList.find((s) => s.is_primary)?.sekolah ||
   (initialSekolahList.length > 0 ? initialSekolahList[0].sekolah : null);
+
+// Deduplicate concurrent refreshUser() calls (e.g. React StrictMode double mount)
+let refreshUserInFlight: Promise<void> | null = null;
 
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: initialUser,
@@ -174,6 +178,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   login: async (values: LoginFormValues) => {
+    refreshUserInFlight = null;
     const response = await authService.login(values);
 
     if (!response.success) {
@@ -189,7 +194,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const userData: AuthUser = {
       ...userPayload,
       id_tenant: userPayload.id_tenant ?? tenantIdFromToken ?? null,
-      token: token,
+      token,
       refresh_token: response.data.refresh_token,
       name: userPayload.name || "User",
       isImpersonating: false,
@@ -208,6 +213,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: () => {
+    refreshUserInFlight = null;
     const user = get().user;
     const refreshToken = user?.refresh_token || localStorage.getItem("refresh_token");
     if (refreshToken) {
@@ -231,6 +237,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   refreshUser: async () => {
+    if (refreshUserInFlight) {
+      return refreshUserInFlight;
+    }
+
     const savedData = localStorage.getItem("user");
 
     if (!savedData) {
@@ -238,56 +248,65 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return;
     }
 
-    try {
-      const parsedData = JSON.parse(savedData) as AuthUser;
-
-      // Set initial user state from localStorage immediately to prevent layout thrashing
-      set({ user: parsedData, isImpersonating: parsedData.isImpersonating || false });
-
+    refreshUserInFlight = (async () => {
       try {
-        const response = await authService.getCurrentUser();
-        const userData = response.data?.user || response.data;
+        const parsedData = JSON.parse(savedData) as AuthUser;
 
-        if (!userData) {
-          throw new Error("No user data received from API");
-        }
+        // Set initial user state from localStorage immediately to prevent layout thrashing
+        set({ user: parsedData, isImpersonating: parsedData.isImpersonating || false });
 
-        const fullUser: AuthUser = {
-          ...userData,
-          id_tenant: userData.id_tenant ?? parsedData.id_tenant ?? extractTenantIdFromToken(parsedData.token) ?? null,
-          token: parsedData.token,
-          refresh_token: parsedData.refresh_token,
-          name: userData.name || "User",
-          isImpersonating: parsedData.isImpersonating,
-          originalUser: parsedData.originalUser,
-          roles: userData.roles || (userData.role ? [userData.role] : parsedData.roles || []),
-          permissions: userData.permissions || parsedData.permissions || [],
-        };
+        try {
+          const response = await authService.getCurrentUser();
+          const userData = response.data?.user || response.data;
 
-        set({ user: fullUser, isImpersonating: fullUser.isImpersonating || false });
-        saveUserToStorage(fullUser);
+          if (!userData) {
+            throw new Error("No user data received from API");
+          }
 
-        if (isKepalaRole(userData?.role)) {
-          saveSuperadminSession(fullUser);
-        }
+          const fullUser: AuthUser = {
+            ...userData,
+            id_tenant:
+              userData.id_tenant ??
+              parsedData.id_tenant ??
+              extractTenantIdFromToken(parsedData.token) ??
+              null,
+            tenant_slug: userData.tenant_slug ?? parsedData.tenant_slug ?? null,
+            token: parsedData.token,
+            refresh_token: parsedData.refresh_token,
+            name: userData.name || "User",
+            isImpersonating: parsedData.isImpersonating,
+            originalUser: parsedData.originalUser,
+            roles: userData.roles || (userData.role ? [userData.role] : parsedData.roles || []),
+            permissions: userData.permissions || parsedData.permissions || [],
+          };
 
-        await get().fetchUserSchools();
-      } catch (error: unknown) {
-        console.error("Failed to fetch user from API:", error);
-        // Clear session if API fetch fails with 401 (token expired/invalid)
-        if (typeof error === "object" && error !== null && "response" in error) {
-          const resp = (error as { response?: { status?: number } }).response;
-          if (resp?.status === 401) {
-            get().logout();
+          set({ user: fullUser, isImpersonating: fullUser.isImpersonating || false });
+          saveUserToStorage(fullUser);
+
+          if (isKepalaRole(userData?.role)) {
+            saveSuperadminSession(fullUser);
+          }
+
+          await get().fetchUserSchools();
+        } catch (error: unknown) {
+          console.error("Failed to fetch user from API:", error);
+          if (typeof error === "object" && error !== null && "response" in error) {
+            const resp = (error as { response?: { status?: number } }).response;
+            if (resp?.status === 401) {
+              get().logout();
+            }
           }
         }
+      } catch (error) {
+        console.error("Failed to parse user data:", error);
+        get().logout();
+      } finally {
+        set({ isLoading: false });
+        refreshUserInFlight = null;
       }
-    } catch (error) {
-      console.error("Failed to parse user data:", error);
-      get().logout();
-    } finally {
-      set({ isLoading: false });
-    }
+    })();
+
+    return refreshUserInFlight;
   },
 
   impersonate: async (impersonatedUser: AuthUser, originalUser: AuthUser) => {
@@ -295,7 +314,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
     const userData: AuthUser = {
       ...impersonatedUser,
-      id_tenant: impersonatedUser.id_tenant ?? extractTenantIdFromToken(impersonatedUser.token) ?? null,
+      id_tenant:
+        impersonatedUser.id_tenant ?? extractTenantIdFromToken(impersonatedUser.token) ?? null,
       isImpersonating: true,
       roles: impersonatedUser.roles || (impersonatedUser.role ? [impersonatedUser.role] : []),
       permissions: impersonatedUser.permissions || [],
@@ -325,7 +345,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         queryClient.clear();
 
         const sessionData = JSON.parse(superadminSession);
-        const originalRole = sessionData.role || get().user?.originalUser?.role || Role.SUPERADMIN;
+        const originalRole =
+          sessionData.role || get().user?.originalUser?.role || Role.SUPERADMIN;
 
         const superadminUser: AuthUser = {
           ...sessionData,

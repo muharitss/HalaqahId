@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { AppSidebar, AppBreadcrumb } from "@/components/custom/layout";
 import { MobileDock } from "@/components/custom/layout/MobileDock";
+import { OfflineSyncIndicator } from "@/components/custom/layout/OfflineSyncIndicator";
+import { SubscriptionRequiredModal } from "@/components/custom/SubscriptionRequiredModal";
 import { ThemeToggle } from "@/components/custom/theme/ThemeToggle";
 import { SekolahSwitcher } from "@/components/ui/SekolahSwitcher";
 import { NotificationBell } from "@/features/pengumuman/components/NotificationBell";
@@ -83,7 +85,8 @@ export default function DashboardLayout() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-3">
+          <div className="flex items-center gap-1 sm:gap-2.5">
+            <OfflineSyncIndicator enabled={!!user} />
             <NotificationBell />
             <SekolahSwitcher />
             <ThemeToggle />
@@ -136,7 +139,8 @@ export default function DashboardLayout() {
               <Outlet />
             </Suspense>
           </div>
-          
+          <SubscriptionRequiredModal />
+
           <footer className="py-4 px-4 md:px-6 text-center text-xs text-muted-foreground border-t bg-background/50">
             {brand?.copyright_text || `© ${new Date().getFullYear()} ${brand?.nama_aplikasi || "Halaqah.id"}. All rights reserved.`}
           </footer>

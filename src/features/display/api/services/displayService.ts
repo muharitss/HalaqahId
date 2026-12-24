@@ -3,24 +3,28 @@ import type { Halaqah } from "@/types/domain/halaqah";
 import type { SetoranRecord, AbsensiRecord, SantriDetailData, DisplaySantri } from "../../types";
 
 export const displayService = {
-  getSantriList: async (slug: string): Promise<DisplaySantri[]> => {
-    const response = await axiosClient.get(`/display/${slug}/santri`);
+  getSantriList: async (slug: string, token?: string): Promise<DisplaySantri[]> => {
+    const config = token ? { headers: { "x-display-token": token } } : undefined;
+    const response = await axiosClient.get(`/display/${slug}/santri`, config);
     return response.data.data; 
   },
 
-  getSetoranAll: async (slug: string): Promise<SetoranRecord[]> => {
-    const response = await axiosClient.get(`/display/${slug}/setoran/all`);
+  getSetoranAll: async (slug: string, token?: string): Promise<SetoranRecord[]> => {
+    const config = token ? { headers: { "x-display-token": token } } : undefined;
+    const response = await axiosClient.get(`/display/${slug}/setoran/all`, config);
     return response.data.data;
   },
 
-  getHalaqahList: async (slug: string): Promise<Halaqah[]> => {
-    const response = await axiosClient.get(`/display/${slug}/halaqah`);
+  getHalaqahList: async (slug: string, token?: string): Promise<Halaqah[]> => {
+    const config = token ? { headers: { "x-display-token": token } } : undefined;
+    const response = await axiosClient.get(`/display/${slug}/halaqah`, config);
     return response.data.data;
   },
 
-  getAbsensiByHalaqah: async (slug: string, halaqahId: string | number, date: string): Promise<AbsensiRecord[]> => {
+  getAbsensiByHalaqah: async (slug: string, halaqahId: string | number, date: string, token?: string): Promise<AbsensiRecord[]> => {
     // date format: YYYY-MM-DD
-    const response = await axiosClient.get(`/display/${slug}/absensi/halaqah/${halaqahId}?date=${date}`);
+    const config = token ? { headers: { "x-display-token": token } } : undefined;
+    const response = await axiosClient.get(`/display/${slug}/absensi/halaqah/${halaqahId}?date=${date}`, config);
     // Pastikan ini mengembalikan array AbsensiRecord
     return response.data.data || [];
   },
@@ -30,12 +34,14 @@ export const displayService = {
     id: number | string,
     month?: number | string,
     year?: number | string,
+    token?: string,
   ): Promise<SantriDetailData> => {
     const params = new URLSearchParams();
     if (month !== undefined && month !== null && month !== "") params.append("month", String(month));
     if (year !== undefined && year !== null && year !== "") params.append("year", String(year));
     const qs = params.toString() ? `?${params.toString()}` : "";
-    const response = await axiosClient.get(`/display/${slug}/santri/${id}${qs}`);
+    const config = token ? { headers: { "x-display-token": token } } : undefined;
+    const response = await axiosClient.get(`/display/${slug}/santri/${id}${qs}`, config);
     return response.data.data;
   }
 };

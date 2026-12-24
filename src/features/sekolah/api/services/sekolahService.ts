@@ -202,6 +202,17 @@ export const sekolahService = {
     }
   },
 
+  rotateDisplayToken: async (): Promise<ApiResponse<{ display_token: string }>> => {
+    try {
+      const res = await axiosClient.post<ApiResponse<{ display_token: string }>>(
+        "/sekolah/display-token/rotate"
+      );
+      return res.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal merotasi display token"));
+    }
+  },
+
   // ── Penugasan Multi-Sekolah Pengguna ──
   getUserSchools: async (userId: number): Promise<ApiResponse<UserSekolahItem[]>> => {
     try {

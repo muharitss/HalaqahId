@@ -8,16 +8,20 @@ export function useSantriDetail(
   id: string | number | undefined,
   month?: number | string,
   year?: number | string,
+  token?: string | null,
 ) {
   return useQuery({
-    queryKey: ["display-santri-detail", slug, id, month, year],
+    queryKey: ["display-santri-detail", slug, id, month, year, token],
     queryFn: async () => {
       if (!slug || id === undefined) return null;
       try {
-        return await displayService.getSantriDetail(slug, id, month, year);
+        return await displayService.getSantriDetail(slug, id, month, year, token || undefined);
       } catch (err: unknown) {
         console.error("Gagal load detail santri:", err);
-        toast.error(getErrorMessage(err, "Gagal memuat detail santri"));
+        const status = (err as any)?.response?.status;
+        if (status !== 401 && status !== 403) {
+          toast.error(getErrorMessage(err, "Gagal memuat detail santri"));
+        }
         throw err;
       }
     },
