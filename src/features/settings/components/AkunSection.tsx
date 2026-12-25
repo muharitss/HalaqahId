@@ -1,4 +1,5 @@
-import { Building2, Shield } from "lucide-react";
+import { Building2, Palette, Shield } from "lucide-react";
+import { Role } from "@/types/domain/enums";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import { SettingItem } from "./SettingItem";
@@ -60,6 +61,20 @@ export function AkunSection({
       onClick: () => onNavigate("/kepala-muhafidz/profil-sekolah"),
       keywords: `profil sekolah lembaga npsn yayasan alamat kontak logo kop surat mudir ${labelSekolah.toLowerCase()}`,
       visible: isKepala,
+    },
+    {
+      id: "branding-tema",
+      icon: <Palette className="h-4 w-4" />,
+      title: "Branding & Tema",
+      description: "Kustomisasi logo, warna tema, dan identitas aplikasi",
+      onClick: () =>
+        onNavigate(
+          user?.role === Role.SUPERADMIN
+            ? "/superadmin/settings/brand"
+            : "/kepala-muhafidz/settings/brand"
+        ),
+      keywords: "branding tema warna logo favicon white-label tampilan aplikasi",
+      visible: user?.role === Role.SUPERADMIN || user?.role === Role.ADMIN,
     },
     {
       id: "kelola-roles",

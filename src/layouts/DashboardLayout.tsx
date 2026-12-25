@@ -19,6 +19,8 @@ import { isKepalaRole, Role } from "@/types/domain/enums";
 import { useQuery } from "@tanstack/react-query";
 import { sekolahService } from "@/features/sekolah/api/services/sekolahService";
 import { useTenant } from "@/store/tenant-context";
+import { BrandLogo } from "@/components/ui/BrandLogo";
+import { DEFAULT_BRAND_NAME } from "@/utils/brand-theme";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBookOpen } from "@fortawesome/free-solid-svg-icons";
@@ -63,19 +65,16 @@ export default function DashboardLayout() {
           <div className="flex items-center gap-3 md:gap-4">
             {isMobile && (
               <>
-                {brand?.logo_url ? (
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg overflow-hidden bg-background border shadow-sm">
-                    <img
-                      src={brand.logo_url}
-                      alt={brand.nama_aplikasi || "Logo"}
-                      className="max-h-full max-w-full object-contain"
-                    />
-                  </div>
-                ) : (
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-md">
-                    <FontAwesomeIcon icon={faBookOpen} className="text-base" />
-                  </div>
-                )}
+                <BrandLogo
+                  src={brand?.logo_url}
+                  alt={brand?.nama_aplikasi || "Logo"}
+                  className="h-9 w-9 rounded-lg bg-background border shadow-sm"
+                  fallback={
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-md">
+                      <FontAwesomeIcon icon={faBookOpen} className="text-base" />
+                    </div>
+                  }
+                />
                 <Separator orientation="vertical" className="h-6 hidden sm:block" />
               </>
             )}
@@ -142,7 +141,7 @@ export default function DashboardLayout() {
           <SubscriptionRequiredModal />
 
           <footer className="py-4 px-4 md:px-6 text-center text-xs text-muted-foreground border-t bg-background/50">
-            {brand?.copyright_text || `© ${new Date().getFullYear()} ${brand?.nama_aplikasi || "Halaqah.id"}. All rights reserved.`}
+            {brand?.copyright_text || `© ${new Date().getFullYear()} ${brand?.nama_aplikasi || DEFAULT_BRAND_NAME}. All rights reserved.`}
           </footer>
         </main>
 

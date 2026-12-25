@@ -2,6 +2,8 @@ import React from "react";
 import { Helmet } from "react-helmet-async";
 import { usePublicSeoSettings } from "./usePublicSeoSettings";
 import { getSiteOrigin, isSafeAssetUrl, normalizeLandingPath } from "./seo-utils";
+import { useOptionalTenant } from "@/store/tenant-context";
+import { normalizeHexColor } from "@/utils/brand-theme";
 
 export interface SEOProps {
   title?: string;
@@ -69,11 +71,17 @@ export const SEO: React.FC<SEOProps> = ({
   twitterImage,
   jsonLd,
   language = "id",
-  themeColor = "#0284c7", // Sky 600 default
+  themeColor,
 }) => {
   const { data: settings } = usePublicSeoSettings();
+  const tenantCtx = useOptionalTenant();
+  const brand = tenantCtx?.brand;
+  const brandAppName = brand?.nama_aplikasi?.trim() || null;
+  const brandPrimary = normalizeHexColor(brand?.warna_primer);
+  const effectiveSiteName = brandAppName || "Halaqah ID";
+  const effectiveThemeColor = themeColor || brandPrimary || "#0284c7";
 
-  const resolvedTitle = title || settings?.seo_site_title || "Halaqah ID";
+  const resolvedTitle = title || settings?.seo_site_title || effectiveSiteName;
   const resolvedDescription =
     description ||
     settings?.seo_default_description ||
@@ -83,7 +91,11 @@ export const SEO: React.FC<SEOProps> = ({
     settings?.seo_default_keywords ||
     "aplikasi halaqah, aplikasi tahfidz, monitoring hafalan, administrasi tahfidz, tahfidz quran";
 
-  const finalTitle = resolvedTitle.startsWith("Halaqah ID")
+  const finalTitle = brandAppName
+    ? resolvedTitle.includes(brandAppName)
+      ? resolvedTitle
+      : `${brandAppName} - ${resolvedTitle}`
+    : resolvedTitle.startsWith("Halaqah ID")
     ? resolvedTitle
     : resolvedTitle.includes("Halaqah ID")
     ? resolvedTitle
@@ -126,11 +138,11 @@ export const SEO: React.FC<SEOProps> = ({
       <meta name="author" content={author} />
       <meta name="robots" content={robots} />
       <link rel="canonical" href={currentUrl} />
-      <meta name="theme-color" content={themeColor} />
+      <meta name="theme-color" content={effectiveThemeColor} />
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
       {/* Open Graph Tags */}
-      <meta property="og:site_name" content="Halaqah ID" />
+      <meta property="og:site_name" content={effectiveSiteName} />
       <meta property="og:type" content={ogType} />
       <meta property="og:title" content={ogTitle || finalTitle} />
       <meta property="og:description" content={ogDescription || resolvedDescription} />

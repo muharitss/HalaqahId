@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import loginBg from "@/assets/login-bg.png";
 import { useTenant } from "@/store/tenant-context";
+import { getSafeBrandUrl } from "@/utils/brand-theme";
 
 const carouselData = [
   {
@@ -26,18 +27,21 @@ const carouselData = [
 export function LoginCarousel() {
   const { brand } = useTenant();
   const [activeSlide, setActiveSlide] = useState(0);
+  const [bgFailedUrl, setBgFailedUrl] = useState<string | null>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
 
+  const customBg = getSafeBrandUrl(brand?.login_background_url);
+  const effectiveCustomBg = customBg && bgFailedUrl !== customBg ? customBg : null;
+
   const slides = useMemo(() => {
-    const list = [...carouselData];
-    if (brand?.login_background_url) {
-      list[0] = {
-        ...list[0],
-        image: brand.login_background_url,
-      };
+    if (effectiveCustomBg) {
+      return carouselData.map((item) => ({
+        ...item,
+        image: effectiveCustomBg,
+      }));
     }
-    return list;
-  }, [brand]);
+    return carouselData;
+  }, [effectiveCustomBg]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -80,6 +84,11 @@ export function LoginCarousel() {
               className="h-full w-full object-cover select-none"
               alt="Halaqah Illustration"
               draggable="false"
+              onError={() => {
+                if (effectiveCustomBg && item.image === effectiveCustomBg) {
+                  setBgFailedUrl(effectiveCustomBg);
+                }
+              }}
             />
             
             <div className="absolute inset-0 bg-gradient-to-t from-background-dark/95 via-background-dark/30 to-transparent" />

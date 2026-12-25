@@ -3,6 +3,7 @@ import React, { createContext, useContext, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { tenantApi } from "@/lib/api/tenant.api";
 import { getTenantSlugFromUrl, isApexTenantFallback } from "@/utils/tenant";
+import { DEFAULT_BRAND_NAME } from "@/utils/brand-theme";
 import { useAuthStore } from "@/store/useAuthStore";
 import { normalizeLandingPath } from "@/components/custom/seo/seo-utils";
 import { PUBLIC_MARKETING_PATHS } from "@/features/landing/constants/seo-landings";
@@ -210,7 +211,7 @@ export const TenantProvider: React.FC<{
       }
       return {
         id_tenant: activeTenantId,
-        nama_tenant: brandResponse?.data?.nama_aplikasi || "Halaqah.id",
+        nama_tenant: brandResponse?.data?.nama_aplikasi || DEFAULT_BRAND_NAME,
         slug: authUser?.tenant_slug || slug || "default",
         status: "ACTIVE",
       };
@@ -271,6 +272,10 @@ export const useTenant = () => {
     throw new Error("useTenant must be used within a TenantProvider");
   }
   return context;
+};
+
+export const useOptionalTenant = (): TenantContextType | null => {
+  return useContext(TenantContext) ?? null;
 };
 
 export const useTerminology = (code: string, fallback?: string): string => {

@@ -29,6 +29,9 @@ const TrashPage = lazy(() =>
 const TerminologySettingsPage = lazy(() =>
   import("@/features/settings/pages/TerminologySettingsPage")
 );
+const BrandingSettingsPage = lazy(() =>
+  import("@/features/settings/pages/BrandingSettingsPage")
+);
 const KelolaBlogPage = lazy(() =>
   import("@/features/blog/pages/KelolaBlogPage")
 );
@@ -79,6 +82,7 @@ export const superadminRoutes: RouteObject[] = [
   { path: "/superadmin/settings", element: <SuperadminSettingsPage /> },
   { path: "/superadmin/settings/info", element: <InfoPage /> },
   { path: "/superadmin/settings/terminology", element: <TerminologySettingsPage /> },
+  { path: "/superadmin/settings/brand", element: <BrandingSettingsPage /> },
   { path: "/superadmin/settings/trash", element: <TrashPage /> },
   {
     path: "/superadmin/blog",

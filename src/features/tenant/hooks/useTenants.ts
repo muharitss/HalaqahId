@@ -126,6 +126,7 @@ export function useUpdateTenantBrand(id: number) {
     mutationFn: (payload: UpdateTenantBrandPayload) =>
       tenantAdminApi.updateBrand(id, payload),
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: TENANT_QUERY_KEYS.all });
       queryClient.invalidateQueries({ queryKey: TENANT_QUERY_KEYS.brand(id) });
       queryClient.invalidateQueries({ queryKey: ["tenant-brand", id] });
       queryClient.invalidateQueries({ queryKey: TENANT_QUERY_KEYS.detail(id) });

@@ -60,6 +60,7 @@ import {
 } from "../hooks/useTenants";
 import { TenantForm } from "../components/TenantForm";
 import { TenantStatusBadge } from "../components/TenantStatusBadge";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 import type { TenantListItem, TenantStatus } from "../types";
 
 export function KelolaTenantPage() {
@@ -246,15 +247,12 @@ export function KelolaTenantPage() {
                   <TableCell>
                     <div className="flex items-center gap-3">
                       <div className="w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-bold text-xs shrink-0 overflow-hidden">
-                        {t.brand?.logo_url ? (
-                          <img
-                            src={t.brand.logo_url}
-                            alt=""
-                            className="w-full h-full object-contain"
-                          />
-                        ) : (
-                          t.nama_tenant.charAt(0).toUpperCase()
-                        )}
+                        <BrandLogo
+                          src={t.brand?.logo_url}
+                          alt={t.nama_tenant}
+                          className="w-full h-full"
+                          fallback={t.nama_tenant.charAt(0).toUpperCase()}
+                        />
                       </div>
                       <div className="flex flex-col min-w-0">
                         <div className="flex items-center gap-1.5 min-w-0">

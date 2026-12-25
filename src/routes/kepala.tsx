@@ -44,6 +44,9 @@ const FormSetoranSettingsPage = lazy(() => import("@/features/settings/pages/For
 const TerminologySettingsPage = lazy(() =>
   import("@/features/settings/pages/TerminologySettingsPage")
 );
+const BrandingSettingsPage = lazy(() =>
+  import("@/features/settings/pages/BrandingSettingsPage")
+);
 const KelolaRubrikPage = lazy(() =>
   import("@/features/rubrik").then((m) => ({ default: m.KelolaRubrikPage }))
 );
@@ -206,6 +209,14 @@ export const kepalaRoutes: RouteObject[] = [
     element: (
       <ProtectedRoute allowedRoles={[Role.SUPERADMIN, Role.ADMIN]}>
         <TerminologySettingsPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/kepala-muhafidz/settings/brand",
+    element: (
+      <ProtectedRoute allowedRoles={[Role.SUPERADMIN, Role.ADMIN]}>
+        <BrandingSettingsPage />
       </ProtectedRoute>
     ),
   },

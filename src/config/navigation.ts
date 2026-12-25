@@ -29,6 +29,7 @@ import {
   Globe,
   Map,
   Languages,
+  Palette,
   type LucideIcon,
 } from "lucide-react";
 
@@ -75,6 +76,7 @@ export function getNavigationGroups(
         defaultOpen: true,
         items: [
           { label: "Role & Permission", path: "/superadmin/roles", icon: ShieldAlert, permission: "user.manage" },
+          { label: "Branding & Tema", path: "/superadmin/settings/brand", icon: Palette },
           { label: "Terminologi", path: "/superadmin/settings/terminology", icon: Languages },
           { label: "Tempat Sampah", path: "/superadmin/settings/trash", icon: Trash2 },
           { label: "Pengaturan Platform", path: "/superadmin/settings", icon: ShieldCheck },
@@ -140,7 +142,10 @@ export function getNavigationGroups(
           { label: "Langganan & Kuota", path: "/kepala-muhafidz/subscription", icon: CreditCard },
           { label: "Role & Permission", path: "/kepala-muhafidz/settings/roles", icon: ShieldAlert, permission: "user.manage" },
           ...(role === Role.ADMIN
-            ? [{ label: "Terminologi", path: "/kepala-muhafidz/settings/terminology", icon: Languages }]
+            ? [
+                { label: "Branding & Tema", path: "/kepala-muhafidz/settings/brand", icon: Palette },
+                { label: "Terminologi", path: "/kepala-muhafidz/settings/terminology", icon: Languages },
+              ]
             : []),
           { label: "Audit Logs", path: "/kepala-muhafidz/audit-logs", icon: Clock },
           { label: "Informasi & SOP", path: "/kepala-muhafidz/settings/info", icon: Info },

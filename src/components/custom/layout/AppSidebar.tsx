@@ -28,6 +28,8 @@ import {
 import { useEffect, useState, useMemo } from "react";
 import { Role } from "@/types/domain/enums";
 import { useTenant } from "@/store/tenant-context";
+import { BrandLogo } from "@/components/ui/BrandLogo";
+import { DEFAULT_BRAND_NAME } from "@/utils/brand-theme";
 import { Term } from "@/components/ui/Term";
 import { resolveTerminologyLabel } from "@/hooks/useTerminology";
 import { FeatureGate } from "@/components/ui/FeatureGate";
@@ -95,18 +97,19 @@ export function AppSidebar() {
             state === "collapsed" && "hover:opacity-80"
           )}
         >
-          {brand?.logo_url ? (
-            <div className="flex h-full w-full items-center justify-center bg-background">
-              <img src={brand.logo_url} alt="Logo" className="max-h-full max-w-full object-contain" />
-            </div>
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-primary text-primary-foreground shadow-md">
-              <FontAwesomeIcon icon={faBookOpen} className="text-sm" />
-            </div>
-          )}
+          <BrandLogo
+            src={brand?.logo_url}
+            alt={brand?.nama_aplikasi || "Logo"}
+            className="h-full w-full bg-background"
+            fallback={
+              <div className="flex h-full w-full items-center justify-center bg-primary text-primary-foreground shadow-md">
+                <FontAwesomeIcon icon={faBookOpen} className="text-sm" />
+              </div>
+            }
+          />
         </div>
         <div className="flex flex-col overflow-hidden whitespace-nowrap group-data-[collapsible=icon]:hidden">
-          <span className="font-bold tracking-tight">{brand?.nama_aplikasi || "HalaqahId"}</span>
+          <span className="font-bold tracking-tight">{brand?.nama_aplikasi || DEFAULT_BRAND_NAME}</span>
           {isImpersonating && (
             <span className="text-[10px] text-amber-500 font-semibold uppercase">
               Mode Impersonasi

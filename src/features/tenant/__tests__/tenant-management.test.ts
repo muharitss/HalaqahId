@@ -50,6 +50,28 @@ describe("Tenant Management Frontend", () => {
       const paths = groups.flatMap((g) => g.items.map((item) => item.path));
       expect(paths).toContain("/superadmin/tenants");
     });
+
+    it("shows Branding & Tema only for SUPERADMIN and ADMIN roles", () => {
+      const superPaths = getNavigationGroups(Role.SUPERADMIN, { isPlatformSuperadmin: false }).flatMap(
+        (g) => g.items.map((item) => item.path)
+      );
+      expect(superPaths).toContain("/superadmin/settings/brand");
+
+      const adminPaths = getNavigationGroups(Role.ADMIN).flatMap((g) =>
+        g.items.map((item) => item.path)
+      );
+      expect(adminPaths).toContain("/kepala-muhafidz/settings/brand");
+
+      const koorPaths = getNavigationGroups(Role.KOORDINATOR_TAHFIZ).flatMap((g) =>
+        g.items.map((item) => item.path)
+      );
+      expect(koorPaths).not.toContain("/kepala-muhafidz/settings/brand");
+
+      const muhafizPaths = getNavigationGroups(Role.MUHAFIZ).flatMap((g) =>
+        g.items.map((item) => item.path)
+      );
+      expect(muhafizPaths).not.toContain("/kepala-muhafidz/settings/brand");
+    });
   });
 
   describe("tenantAdminApi", () => {
@@ -90,6 +112,29 @@ describe("Tenant Management Frontend", () => {
 
       await tenantAdminApi.deleteTenant(3);
       expect(axiosClient.delete).toHaveBeenCalledWith("/tenants/3");
+    });
+
+    it("calls getBrand and updateBrand endpoints with expected payloads", async () => {
+      vi.mocked(axiosClient.get).mockResolvedValueOnce({
+        data: { data: { id_tenant: 2, nama_aplikasi: "Al-Hikmah", warna_primer: "#60a50e" } },
+      } as never);
+      vi.mocked(axiosClient.put).mockResolvedValueOnce({
+        data: { data: { id_tenant: 2, nama_aplikasi: "Al-Hikmah Baru", warna_primer: "#00ff00" } },
+      } as never);
+
+      const brand = await tenantAdminApi.getBrand(2);
+      expect(axiosClient.get).toHaveBeenCalledWith("/tenant/2/brand");
+      expect(brand.nama_aplikasi).toBe("Al-Hikmah");
+
+      const updated = await tenantAdminApi.updateBrand(2, {
+        nama_aplikasi: "Al-Hikmah Baru",
+        warna_primer: "#00ff00",
+      });
+      expect(axiosClient.put).toHaveBeenCalledWith("/tenant/2/brand", {
+        nama_aplikasi: "Al-Hikmah Baru",
+        warna_primer: "#00ff00",
+      });
+      expect(updated.warna_primer).toBe("#00ff00");
     });
   });
 });

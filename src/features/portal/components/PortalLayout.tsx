@@ -4,6 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { usePortalContext } from "../store/portal-context";
 import { useNavigate } from "react-router-dom";
+import { useOptionalTenant } from "@/store/tenant-context";
+import { BrandLogo } from "@/components/ui/BrandLogo";
+import { DEFAULT_BRAND_NAME } from "@/utils/brand-theme";
 
 interface PortalLayoutProps {
   children: React.ReactNode;
@@ -19,6 +22,8 @@ export function PortalLayout({
   nis,
 }: PortalLayoutProps) {
   const { session, logout } = usePortalContext();
+  const tenantCtx = useOptionalTenant();
+  const brand = tenantCtx?.brand;
   const navigate = useNavigate();
 
   const handleLogout = async () => {
@@ -37,9 +42,16 @@ export function PortalLayout({
       <header className="sticky top-0 z-30 bg-background/95 backdrop-blur-sm border-b shadow-xs">
         <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
-              <School className="h-5 w-5" />
-            </div>
+            <BrandLogo
+              src={brand?.logo_url}
+              alt={brand?.nama_aplikasi || displaySekolah}
+              className="h-10 w-10 rounded-xl bg-background border shrink-0 p-1"
+              fallback={
+                <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
+                  <School className="h-5 w-5" />
+                </div>
+              }
+            />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="font-bold text-sm sm:text-base truncate">
@@ -80,7 +92,10 @@ export function PortalLayout({
       {/* Footer */}
       <footer className="border-t bg-card py-4 mt-auto">
         <div className="max-w-4xl mx-auto px-4 text-center text-xs text-muted-foreground">
-          <p>Portal Monitoring Hafalan Santri &mdash; Ditenagai oleh Halaqah.id</p>
+          <p>
+            {brand?.copyright_text ||
+              `Portal Monitoring Hafalan Santri — Ditenagai oleh ${brand?.nama_aplikasi || DEFAULT_BRAND_NAME}`}
+          </p>
         </div>
       </footer>
     </div>

@@ -21,6 +21,7 @@ import { TenantBrandForm } from "../components/TenantBrandForm";
 import { TenantTerminologyForm } from "../components/TenantTerminologyForm";
 import { TenantFeatureToggle } from "../components/TenantFeatureToggle";
 import { TenantStatusBadge } from "../components/TenantStatusBadge";
+import { BrandLogo } from "@/components/ui/BrandLogo";
 
 export function TenantDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -92,15 +93,12 @@ export function TenantDetailPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-bold text-lg shrink-0 overflow-hidden">
-              {tenant.brand?.logo_url ? (
-                <img
-                  src={tenant.brand.logo_url}
-                  alt=""
-                  className="w-full h-full object-contain"
-                />
-              ) : (
-                tenant.nama_tenant.charAt(0).toUpperCase()
-              )}
+              <BrandLogo
+                src={tenant.brand?.logo_url}
+                alt={tenant.nama_tenant}
+                className="w-full h-full"
+                fallback={tenant.nama_tenant.charAt(0).toUpperCase()}
+              />
             </div>
             <div>
               <div className="flex items-center gap-2 flex-wrap">
