@@ -3,6 +3,7 @@ export interface Tenant {
   nama_tenant: string;
   slug: string;
   status: "ACTIVE" | "SUSPENDED" | "TRIAL";
+  is_platform?: boolean;
   created_at?: string;
   updated_at?: string;
   deleted_at?: string | null;

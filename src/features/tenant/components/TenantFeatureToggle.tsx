@@ -66,7 +66,7 @@ const FEATURE_DEFINITIONS: FeatureMeta[] = [
 ];
 
 export function TenantFeatureToggle({ tenantId }: TenantFeatureToggleProps) {
-  const { data: features, isLoading } = useTenantFeatures(tenantId);
+  const { data: features, isLoading, isError, refetch } = useTenantFeatures(tenantId);
   const updateMutation = useUpdateTenantFeature(tenantId);
   const [togglingCode, setTogglingCode] = useState<string | null>(null);
 
@@ -82,6 +82,8 @@ export function TenantFeatureToggle({ tenantId }: TenantFeatureToggleProps) {
         feature_code: code,
         enabled: !currentEnabled,
       });
+    } catch {
+      // Handled in hook toast
     } finally {
       setTogglingCode(null);
     }
@@ -92,6 +94,19 @@ export function TenantFeatureToggle({ tenantId }: TenantFeatureToggleProps) {
       <Card>
         <CardContent className="py-12 flex justify-center items-center">
           <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Card>
+        <CardContent className="py-12 flex flex-col justify-center items-center gap-3 text-destructive">
+          <p className="text-sm font-medium">Gagal memuat konfigurasi fitur tenant</p>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+            Coba Lagi
+          </Button>
         </CardContent>
       </Card>
     );

@@ -47,9 +47,30 @@ const TenantDetailPage = lazy(() =>
 
 export const superadminRoutes: RouteObject[] = [
   { path: "/superadmin", element: <SuperadminDashboard /> },
-  { path: "/superadmin/tenants", element: <KelolaTenantPage /> },
-  { path: "/superadmin/tenants/:id", element: <TenantDetailPage /> },
-  { path: "/superadmin/tenants/:id/brand", element: <TenantDetailPage /> },
+  {
+    path: "/superadmin/tenants",
+    element: (
+      <PlatformSuperadminGuard>
+        <KelolaTenantPage />
+      </PlatformSuperadminGuard>
+    ),
+  },
+  {
+    path: "/superadmin/tenants/:id",
+    element: (
+      <PlatformSuperadminGuard>
+        <TenantDetailPage />
+      </PlatformSuperadminGuard>
+    ),
+  },
+  {
+    path: "/superadmin/tenants/:id/brand",
+    element: (
+      <PlatformSuperadminGuard>
+        <TenantDetailPage />
+      </PlatformSuperadminGuard>
+    ),
+  },
   { path: "/superadmin/sekolah", element: <KelolaSekolahPage /> },
   { path: "/superadmin/users", element: <KelolaUserPage /> },
   { path: "/superadmin/roles", element: <KelolaRolePage /> },

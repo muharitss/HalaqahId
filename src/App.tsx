@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { HelmetProvider } from "react-helmet-async";
 import { RouterProvider } from "react-router-dom";
 import { AuthProvider } from "@/features/auth/components/auth-provider";
@@ -20,15 +20,26 @@ const TenantThemeWrapper: React.FC<{ children: React.ReactNode }> = ({ children 
 };
 
 function App() {
+  const [locationKey, setLocationKey] = useState(
+    () => `${router.state.location.pathname}${router.state.location.search}`
+  );
+
   useEffect(() => {
     useAuthStore.getState().refreshUser();
+  }, []);
+
+  useEffect(() => {
+    return router.subscribe((state) => {
+      const next = `${state.location.pathname}${state.location.search}`;
+      setLocationKey((prev) => (prev === next ? prev : next));
+    });
   }, []);
 
   return (
     <HelmetProvider>
       <QueryClientProvider client={queryClient}>
         <AnalyticsWrapper>
-          <TenantProvider>
+          <TenantProvider locationKey={locationKey}>
             <TenantThemeWrapper>
               {/* AuthProvider wraps the application to preserve compatability facades */}
               <AuthProvider>

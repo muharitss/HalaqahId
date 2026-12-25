@@ -1,4 +1,9 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  keepPreviousData,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 import { tenantAdminApi } from "../api/tenant-admin.api";
 import type {
@@ -24,6 +29,7 @@ export function useTenants(params?: TenantListParams) {
   return useQuery({
     queryKey: TENANT_QUERY_KEYS.list(params),
     queryFn: () => tenantAdminApi.listTenants(params),
+    placeholderData: keepPreviousData,
   });
 }
 

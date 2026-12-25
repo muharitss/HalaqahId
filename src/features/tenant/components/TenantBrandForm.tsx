@@ -18,9 +18,13 @@ interface TenantBrandFormProps {
   tenantId: number;
 }
 
+const HEX_COLOR_REGEX = /^#([A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$/;
+const SAFE_URL_REGEX = /^https?:\/\/[^\s$.?#].[^\s]*$/i;
+
 export function TenantBrandForm({ tenantId }: TenantBrandFormProps) {
-  const { data: brand, isLoading } = useTenantBrand(tenantId);
+  const { data: brand, isLoading, isError, refetch } = useTenantBrand(tenantId);
   const updateMutation = useUpdateTenantBrand(tenantId);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   const [form, setForm] = useState<UpdateTenantBrandPayload>({
     nama_aplikasi: "",
@@ -52,7 +56,47 @@ export function TenantBrandForm({ tenantId }: TenantBrandFormProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await updateMutation.mutateAsync(form);
+    setValidationError(null);
+
+    const normalize = (val?: string | null) => {
+      const trimmed = val?.trim();
+      return trimmed ? trimmed : null;
+    };
+
+    const payload: UpdateTenantBrandPayload = {
+      nama_aplikasi: normalize(form.nama_aplikasi),
+      copyright_text: normalize(form.copyright_text),
+      logo_url: normalize(form.logo_url),
+      favicon_url: normalize(form.favicon_url),
+      login_background_url: normalize(form.login_background_url),
+      warna_primer: normalize(form.warna_primer),
+      warna_sekunder: normalize(form.warna_sekunder),
+    };
+
+    if (payload.warna_primer && !HEX_COLOR_REGEX.test(payload.warna_primer)) {
+      setValidationError("Warna primer harus berformat kode Hex (contoh: #059669)");
+      return;
+    }
+    if (payload.warna_sekunder && !HEX_COLOR_REGEX.test(payload.warna_sekunder)) {
+      setValidationError("Warna sekunder harus berformat kode Hex (contoh: #10b981)");
+      return;
+    }
+    for (const [label, url] of [
+      ["URL Logo", payload.logo_url],
+      ["URL Favicon", payload.favicon_url],
+      ["URL Background Login", payload.login_background_url],
+    ] as const) {
+      if (url && !SAFE_URL_REGEX.test(url)) {
+        setValidationError(`${label} harus diawali http:// atau https://`);
+        return;
+      }
+    }
+
+    try {
+      await updateMutation.mutateAsync(payload);
+    } catch {
+      // Handled in hook toast
+    }
   };
 
   if (isLoading) {
@@ -60,6 +104,19 @@ export function TenantBrandForm({ tenantId }: TenantBrandFormProps) {
       <Card>
         <CardContent className="py-12 flex justify-center items-center">
           <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Card>
+        <CardContent className="py-12 flex flex-col justify-center items-center gap-3 text-destructive">
+          <p className="text-sm font-medium">Gagal memuat konfigurasi branding</p>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+            Coba Lagi
+          </Button>
         </CardContent>
       </Card>
     );
@@ -83,6 +140,11 @@ export function TenantBrandForm({ tenantId }: TenantBrandFormProps) {
 
       <form onSubmit={handleSubmit}>
         <CardContent className="space-y-6">
+          {validationError && (
+            <div className="text-xs text-destructive bg-destructive/10 p-2.5 rounded-md font-medium">
+              {validationError}
+            </div>
+          )}
           {/* Identitas Aplikasi */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1.5">

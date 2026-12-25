@@ -55,7 +55,7 @@ const DEFAULT_ENTITIES = [
 ];
 
 export function TenantTerminologyForm({ tenantId }: TenantTerminologyFormProps) {
-  const { data: terminologies, isLoading } = useTenantTerminology(tenantId);
+  const { data: terminologies, isLoading, isError, refetch } = useTenantTerminology(tenantId);
   const updateMutation = useUpdateTenantTerminology(tenantId);
 
   const [customLabels, setCustomLabels] = useState<Record<string, string>>({});
@@ -85,6 +85,8 @@ export function TenantTerminologyForm({ tenantId }: TenantTerminologyFormProps) 
         kode_entity: code,
         label_custom: value,
       });
+    } catch {
+      // Handled in hook toast
     } finally {
       setSavingCode(null);
     }
@@ -102,6 +104,8 @@ export function TenantTerminologyForm({ tenantId }: TenantTerminologyFormProps) 
         delete next[code];
         return next;
       });
+    } catch {
+      // Handled in hook toast
     } finally {
       setSavingCode(null);
     }
@@ -112,6 +116,19 @@ export function TenantTerminologyForm({ tenantId }: TenantTerminologyFormProps) 
       <Card>
         <CardContent className="py-12 flex justify-center items-center">
           <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Card>
+        <CardContent className="py-12 flex flex-col justify-center items-center gap-3 text-destructive">
+          <p className="text-sm font-medium">Gagal memuat konfigurasi terminologi</p>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+            Coba Lagi
+          </Button>
         </CardContent>
       </Card>
     );

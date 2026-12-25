@@ -18,7 +18,37 @@ import {
 } from "@/components/ui/select";
 import { Loader2, Building2 } from "lucide-react";
 import { useCreateTenant, useUpdateTenant } from "../hooks/useTenants";
+import { RESERVED_SUBDOMAINS } from "@/utils/tenant";
 import type { TenantListItem, TenantStatus } from "../types";
+
+const TENANT_SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
+const RESERVED_TENANT_SLUGS = new Set<string>([
+  ...RESERVED_SUBDOMAINS,
+  "default",
+  "platform",
+  "mail",
+  "smtp",
+  "ftp",
+  "static",
+  "assets",
+  "cdn",
+  "docs",
+  "status",
+]);
+
+export function validateTenantSlugClient(slug: string): string | null {
+  const clean = slug.trim().toLowerCase();
+  if (clean.length < 3 || clean.length > 63 || !TENANT_SLUG_REGEX.test(clean)) {
+    return "Slug harus 3-63 karakter (huruf kecil, angka, strip), tidak boleh diawali/diakhiri strip";
+  }
+  if (/^\d+$/.test(clean)) {
+    return "Slug tidak boleh seluruhnya berupa angka";
+  }
+  if (RESERVED_TENANT_SLUGS.has(clean)) {
+    return "Slug ini dicadangkan oleh sistem dan tidak dapat digunakan";
+  }
+  return null;
+}
 
 interface TenantFormProps {
   open: boolean;
@@ -28,6 +58,7 @@ interface TenantFormProps {
 
 export function TenantForm({ open, onOpenChange, initialData }: TenantFormProps) {
   const isEditing = !!initialData;
+  const isPlatformTenant = Boolean(initialData?.is_platform) || initialData?.id_tenant === 1;
   const createMutation = useCreateTenant();
   const updateMutation = useUpdateTenant();
 
@@ -76,21 +107,26 @@ export function TenantForm({ open, onOpenChange, initialData }: TenantFormProps)
     const cleanName = namaTenant.trim();
     const cleanSlug = slug.trim().toLowerCase();
 
-    if (cleanName.length < 3) {
-      setValidationError("Nama tenant minimal 3 karakter");
+    if (cleanName.length < 3 || cleanName.length > 120) {
+      setValidationError("Nama tenant harus 3-120 karakter");
       return;
     }
 
-    if (cleanSlug.length < 3) {
-      setValidationError("Slug minimal 3 karakter (hanya huruf kecil, angka, dan strip)");
-      return;
+    if (!isPlatformTenant) {
+      const slugErr = validateTenantSlugClient(cleanSlug);
+      if (slugErr) {
+        setValidationError(slugErr);
+        return;
+      }
     }
 
     try {
       if (isEditing && initialData) {
         await updateMutation.mutateAsync({
           id: initialData.id_tenant,
-          payload: { nama_tenant: cleanName, slug: cleanSlug },
+          payload: isPlatformTenant
+            ? { nama_tenant: cleanName }
+            : { nama_tenant: cleanName, slug: cleanSlug },
         });
       } else {
         await createMutation.mutateAsync({
@@ -145,11 +181,13 @@ export function TenantForm({ open, onOpenChange, initialData }: TenantFormProps)
               placeholder="alhikmah"
               value={slug}
               onChange={handleSlugChange}
-              disabled={isPending}
+              disabled={isPending || isPlatformTenant}
               required
             />
             <p className="text-[11px] text-muted-foreground">
-              Akan digunakan sebagai pengenal unik (contoh: {slug || "tenant"}.halaqah.id)
+              {isPlatformTenant
+                ? "Slug platform tenant tidak dapat diubah."
+                : `Akan digunakan sebagai pengenal unik (contoh: ${slug || "tenant"}.halaqah.id)`}
             </p>
           </div>
 

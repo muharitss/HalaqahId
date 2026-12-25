@@ -45,11 +45,24 @@ const TenantContext = createContext<TenantContextType | undefined>(undefined);
 // Re-export getTenantSlugFromUrl for convenience
 export { getTenantSlugFromUrl };
 
-export const TenantProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
-  const slug = useMemo(() => getTenantSlugFromUrl(), []);
-  const shouldResolve = useMemo(() => shouldResolveTenantForCurrentLocation(slug), [slug]);
+export const TenantProvider: React.FC<{
+  children: React.ReactNode;
+  locationKey?: string;
+}> = ({ children, locationKey }) => {
+  const effectiveLocationKey =
+    locationKey ??
+    (typeof window !== "undefined"
+      ? `${window.location.pathname}${window.location.search}`
+      : "");
+
+  const slug = useMemo(() => {
+    void effectiveLocationKey;
+    return getTenantSlugFromUrl();
+  }, [effectiveLocationKey]);
+  const shouldResolve = useMemo(() => {
+    void effectiveLocationKey;
+    return shouldResolveTenantForCurrentLocation(slug);
+  }, [slug, effectiveLocationKey]);
 
   // Fetch base tenant information
   const {

@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Building2,
@@ -59,6 +59,7 @@ import {
   useDeleteTenant,
 } from "../hooks/useTenants";
 import { TenantForm } from "../components/TenantForm";
+import { TenantStatusBadge } from "../components/TenantStatusBadge";
 import type { TenantListItem, TenantStatus } from "../types";
 
 export function KelolaTenantPage() {
@@ -66,6 +67,7 @@ export function KelolaTenantPage() {
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
   // Dialog state
@@ -73,21 +75,34 @@ export function KelolaTenantPage() {
   const [editingTenant, setEditingTenant] = useState<TenantListItem | null>(null);
   const [deletingTenant, setDeletingTenant] = useState<TenantListItem | null>(null);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   const queryParams = useMemo(() => {
     return {
       page,
       limit: 10,
-      search: search.trim() || undefined,
+      search: debouncedSearch || undefined,
       status: statusFilter !== "ALL" ? (statusFilter as TenantStatus) : undefined,
     };
-  }, [page, search, statusFilter]);
+  }, [page, debouncedSearch, statusFilter]);
 
-  const { data, isLoading, isPlaceholderData } = useTenants(queryParams);
+  const { data, isLoading, isError, refetch, isPlaceholderData } = useTenants(queryParams);
   const updateStatusMutation = useUpdateTenantStatus();
   const deleteMutation = useDeleteTenant();
 
   const tenants = data?.tenants || [];
   const meta = data?.meta;
+
+  useEffect(() => {
+    if (meta && meta.totalPages > 0 && page > meta.totalPages) {
+      setPage(meta.totalPages);
+    }
+  }, [meta, page]);
 
   const handleOpenCreate = () => {
     setEditingTenant(null);
@@ -100,10 +115,14 @@ export function KelolaTenantPage() {
   };
 
   const handleStatusChange = async (tenant: TenantListItem, newStatus: TenantStatus) => {
-    await updateStatusMutation.mutateAsync({
-      id: tenant.id_tenant,
-      status: newStatus,
-    });
+    try {
+      await updateStatusMutation.mutateAsync({
+        id: tenant.id_tenant,
+        status: newStatus,
+      });
+    } catch {
+      // Handled in hook toast
+    }
   };
 
   const handleDeleteConfirm = async () => {
@@ -113,27 +132,6 @@ export function KelolaTenantPage() {
       setDeletingTenant(null);
     } catch {
       // Handled in toast
-    }
-  };
-
-  const getStatusBadge = (status: TenantStatus) => {
-    switch (status) {
-      case "ACTIVE":
-        return (
-          <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">
-            Aktif
-          </Badge>
-        );
-      case "TRIAL":
-        return (
-          <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30">
-            Trial
-          </Badge>
-        );
-      case "SUSPENDED":
-        return <Badge variant="destructive">Ditangguhkan</Badge>;
-      default:
-        return <Badge variant="outline">{status}</Badge>;
     }
   };
 
@@ -217,6 +215,17 @@ export function KelolaTenantPage() {
                   </div>
                 </TableCell>
               </TableRow>
+            ) : isError ? (
+              <TableRow>
+                <TableCell colSpan={6} className="h-36 text-center">
+                  <div className="flex flex-col items-center justify-center gap-2 text-destructive">
+                    <p className="text-sm font-medium">Gagal memuat daftar tenant</p>
+                    <Button variant="outline" size="sm" onClick={() => void refetch()}>
+                      Coba Lagi
+                    </Button>
+                  </div>
+                </TableCell>
+              </TableRow>
             ) : tenants.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="h-36 text-center">
@@ -230,7 +239,9 @@ export function KelolaTenantPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              tenants.map((t) => (
+              tenants.map((t) => {
+                const isPlatform = Boolean(t.is_platform) || t.id_tenant === 1;
+                return (
                 <TableRow key={t.id_tenant} className="hover:bg-muted/40 transition-colors">
                   <TableCell>
                     <div className="flex items-center gap-3">
@@ -246,13 +257,20 @@ export function KelolaTenantPage() {
                         )}
                       </div>
                       <div className="flex flex-col min-w-0">
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/superadmin/tenants/${t.id_tenant}`)}
-                          className="font-semibold text-sm text-foreground hover:text-primary transition-colors text-left truncate"
-                        >
-                          {t.nama_tenant}
-                        </button>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/superadmin/tenants/${t.id_tenant}`)}
+                            className="font-semibold text-sm text-foreground hover:text-primary transition-colors text-left truncate"
+                          >
+                            {t.nama_tenant}
+                          </button>
+                          {isPlatform && (
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 shrink-0">
+                              Platform
+                            </Badge>
+                          )}
+                        </div>
                         <span className="text-[11px] text-muted-foreground">
                           ID: #{t.id_tenant}
                         </span>
@@ -266,7 +284,7 @@ export function KelolaTenantPage() {
                     </code>
                   </TableCell>
 
-                  <TableCell>{getStatusBadge(t.status)}</TableCell>
+                  <TableCell><TenantStatusBadge status={t.status} /></TableCell>
 
                   <TableCell className="text-center">
                     <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -310,53 +328,61 @@ export function KelolaTenantPage() {
                           <span>Edit Info</span>
                         </DropdownMenuItem>
 
-                        <DropdownMenuSeparator />
+                        {!isPlatform && (
+                          <>
+                            <DropdownMenuSeparator />
 
-                        <DropdownMenuLabel className="text-[11px] text-muted-foreground font-normal">
-                          Ubah Status:
-                        </DropdownMenuLabel>
-                        {t.status !== "ACTIVE" && (
-                          <DropdownMenuItem
-                            onClick={() => handleStatusChange(t, "ACTIVE")}
-                            className="gap-2 text-emerald-600 cursor-pointer"
-                          >
-                            <Power className="w-4 h-4" />
-                            <span>Aktifkan (ACTIVE)</span>
-                          </DropdownMenuItem>
-                        )}
-                        {t.status !== "TRIAL" && (
-                          <DropdownMenuItem
-                            onClick={() => handleStatusChange(t, "TRIAL")}
-                            className="gap-2 text-amber-600 cursor-pointer"
-                          >
-                            <ShieldCheck className="w-4 h-4" />
-                            <span>Set ke TRIAL</span>
-                          </DropdownMenuItem>
-                        )}
-                        {t.status !== "SUSPENDED" && (
-                          <DropdownMenuItem
-                            onClick={() => handleStatusChange(t, "SUSPENDED")}
-                            className="gap-2 text-destructive cursor-pointer"
-                          >
-                            <PowerOff className="w-4 h-4" />
-                            <span>Suspend Tenant</span>
-                          </DropdownMenuItem>
-                        )}
+                            <DropdownMenuLabel className="text-[11px] text-muted-foreground font-normal">
+                              Ubah Status:
+                            </DropdownMenuLabel>
+                            {t.status !== "ACTIVE" && (
+                              <DropdownMenuItem
+                                onClick={() => void handleStatusChange(t, "ACTIVE")}
+                                disabled={updateStatusMutation.isPending}
+                                className="gap-2 text-emerald-600 cursor-pointer"
+                              >
+                                <Power className="w-4 h-4" />
+                                <span>Aktifkan (ACTIVE)</span>
+                              </DropdownMenuItem>
+                            )}
+                            {t.status !== "TRIAL" && (
+                              <DropdownMenuItem
+                                onClick={() => void handleStatusChange(t, "TRIAL")}
+                                disabled={updateStatusMutation.isPending}
+                                className="gap-2 text-amber-600 cursor-pointer"
+                              >
+                                <ShieldCheck className="w-4 h-4" />
+                                <span>Set ke TRIAL</span>
+                              </DropdownMenuItem>
+                            )}
+                            {t.status !== "SUSPENDED" && (
+                              <DropdownMenuItem
+                                onClick={() => void handleStatusChange(t, "SUSPENDED")}
+                                disabled={updateStatusMutation.isPending}
+                                className="gap-2 text-destructive cursor-pointer"
+                              >
+                                <PowerOff className="w-4 h-4" />
+                                <span>Suspend Tenant</span>
+                              </DropdownMenuItem>
+                            )}
 
-                        <DropdownMenuSeparator />
+                            <DropdownMenuSeparator />
 
-                        <DropdownMenuItem
-                          onClick={() => setDeletingTenant(t)}
-                          className="gap-2 text-destructive focus:text-destructive cursor-pointer"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                          <span>Hapus Tenant</span>
-                        </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => setDeletingTenant(t)}
+                              className="gap-2 text-destructive focus:text-destructive cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                              <span>Hapus Tenant</span>
+                            </DropdownMenuItem>
+                          </>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
                 </TableRow>
-              ))
+              );
+              })
             )}
           </TableBody>
         </Table>
@@ -417,7 +443,10 @@ export function KelolaTenantPage() {
               Batal
             </AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDeleteConfirm}
+              onClick={(e) => {
+                e.preventDefault();
+                void handleDeleteConfirm();
+              }}
               disabled={deleteMutation.isPending}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import {
   ArrowLeft,
   Building2,
@@ -20,18 +20,25 @@ import { useTenantDetail } from "../hooks/useTenants";
 import { TenantBrandForm } from "../components/TenantBrandForm";
 import { TenantTerminologyForm } from "../components/TenantTerminologyForm";
 import { TenantFeatureToggle } from "../components/TenantFeatureToggle";
-import type { TenantStatus } from "../types";
+import { TenantStatusBadge } from "../components/TenantStatusBadge";
 
 export function TenantDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const tenantId = parseInt(id || "", 10);
+  const location = useLocation();
+  const tenantId = id && /^\d+$/.test(id) ? Number(id) : NaN;
+  const isValidTenantId = Number.isInteger(tenantId) && tenantId > 0;
 
-  const [activeTab, setActiveTab] = useState<string>("overview");
+  const initialTab = location.pathname.endsWith("/brand") ? "brand" : "overview";
+  const [activeTab, setActiveTab] = useState<string>(initialTab);
 
-  const { data: tenant, isLoading, error } = useTenantDetail(tenantId);
+  useEffect(() => {
+    setActiveTab(location.pathname.endsWith("/brand") ? "brand" : "overview");
+  }, [location.pathname]);
 
-  if (isNaN(tenantId)) {
+  const { data: tenant, isLoading, error } = useTenantDetail(isValidTenantId ? tenantId : 0);
+
+  if (!isValidTenantId) {
     return (
       <div className="p-8 text-center space-y-4">
         <p className="text-destructive font-medium">ID Tenant tidak valid</p>
@@ -66,26 +73,7 @@ export function TenantDetailPage() {
     );
   }
 
-  const getStatusBadge = (status: TenantStatus) => {
-    switch (status) {
-      case "ACTIVE":
-        return (
-          <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">
-            Aktif
-          </Badge>
-        );
-      case "TRIAL":
-        return (
-          <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30">
-            Trial
-          </Badge>
-        );
-      case "SUSPENDED":
-        return <Badge variant="destructive">Ditangguhkan</Badge>;
-      default:
-        return <Badge variant="outline">{status}</Badge>;
-    }
-  };
+  const isPlatform = Boolean(tenant.is_platform) || tenant.id_tenant === 1;
 
   return (
     <div className="w-full space-y-6 pb-12">
@@ -115,11 +103,16 @@ export function TenantDetailPage() {
               )}
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0">
                   {tenant.nama_tenant}
                 </h3>
-                {getStatusBadge(tenant.status)}
+                <TenantStatusBadge status={tenant.status} />
+                {isPlatform && (
+                  <Badge variant="outline" className="text-xs">
+                    Platform
+                  </Badge>
+                )}
               </div>
               <div className="flex items-center gap-2 mt-1 text-xs text-muted-foreground">
                 <span>Slug:</span>

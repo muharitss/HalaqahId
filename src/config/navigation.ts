@@ -62,7 +62,7 @@ export function getNavigationGroups(
         defaultOpen: true,
         items: [
           { label: "Dashboard", path: "/superadmin", icon: LayoutDashboard },
-          { label: "Kelola Tenant", path: "/superadmin/tenants", icon: Globe },
+          { label: "Kelola Tenant", path: "/superadmin/tenants", icon: Globe, platformSuperadminOnly: true },
           { label: "Kelola Sekolah", termCode: "SEKOLAH", termPrefix: "Kelola ", path: "/superadmin/sekolah", icon: Building2 },
           { label: "Kelola Pengguna", path: "/superadmin/users", icon: Users, permission: "user.manage" },
           { label: "Kelola Blog", path: "/superadmin/blog", icon: FileText, featureCode: "BLOG", platformSuperadminOnly: true },
