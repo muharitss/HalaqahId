@@ -1,6 +1,6 @@
-import { useForm } from "react-hook-form";
+import { useEffect, useState } from "react";
+import { useForm, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
 import { type Sekolah, type UpdateSekolahRequest, JENIS_LEMBAGA_OPTIONS } from "@/types/domain/sekolah";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDescription } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -10,47 +10,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Save, Building2, MapPin, Users, BookOpen } from "lucide-react";
 import { ImageUploadField } from "@/components/ui/ImageUploadField";
-
-const formSchema = z.object({
-  // Identitas
-  nama_sekolah: z.string().min(3, "Nama sekolah minimal 3 karakter"),
-  nama_singkat: z.string().optional(),
-  email: z.string().email("Format email tidak valid").optional().or(z.literal("")),
-  no_telepon: z.string().optional(),
-  whatsapp: z.string().optional(),
-  logo_url: z.string().optional(),
-  // Lokasi
-  alamat: z.string().optional(),
-  kelurahan: z.string().optional(),
-  kecamatan: z.string().optional(),
-  kota: z.string().optional(),
-  provinsi: z.string().optional(),
-  kode_pos: z.string().optional(),
-  negara: z.string().optional(),
-  // Kepemimpinan
-  kepala_sekolah: z.string().optional(),
-  jabatan_kepala: z.string().optional(),
-  foto_kepala_url: z.string().optional(),
-  // Profil lembaga
-  jenis_lembaga: z.enum([
-    "PESANTREN",
-    "RUMAH_TAHFIDZ",
-    "TPQ",
-    "MASJID",
-    "SEKOLAH_FORMAL",
-    "KOMUNITAS",
-    "PRIVAT",
-    "YAYASAN",
-    "LAINNYA",
-    "",
-  ]).optional(),
-  jenjang: z.string().optional(),
-  deskripsi: z.string().optional(),
-  visi: z.string().optional(),
-  misi: z.string().optional(),
-});
-
-type FormValues = z.infer<typeof formSchema>;
+import { toast } from "sonner";
+import {
+  profilSekolahSchema,
+  type ProfilSekolahFormValues,
+  type ProfilSekolahTab,
+  JENIS_LEMBAGA_NONE_VALUE,
+  buildProfilSekolahDefaultValues,
+  normalizeProfilSekolahPayload,
+  getFirstErrorTab,
+} from "../utils/sekolah.utils";
 
 interface ProfilSekolahFormProps {
   sekolah: Sekolah;
@@ -60,48 +29,34 @@ interface ProfilSekolahFormProps {
 }
 
 export const ProfilSekolahForm = ({ sekolah, onSubmit, saving, onSuccess }: ProfilSekolahFormProps) => {
-  const form = useForm<FormValues>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      nama_sekolah: sekolah.nama_sekolah ?? "",
-      nama_singkat: sekolah.nama_singkat ?? "",
-      email: sekolah.email ?? "",
-      no_telepon: sekolah.no_telepon ?? "",
-      whatsapp: sekolah.whatsapp ?? "",
-      logo_url: sekolah.logo_url ?? "",
-      alamat: sekolah.alamat ?? "",
-      kelurahan: sekolah.kelurahan ?? "",
-      kecamatan: sekolah.kecamatan ?? "",
-      kota: sekolah.kota ?? "",
-      provinsi: sekolah.provinsi ?? "",
-      kode_pos: sekolah.kode_pos ?? "",
-      negara: sekolah.negara ?? "Indonesia",
-      kepala_sekolah: sekolah.kepala_sekolah ?? "",
-      jabatan_kepala: sekolah.jabatan_kepala ?? "",
-      foto_kepala_url: sekolah.foto_kepala_url ?? "",
-      jenis_lembaga: (sekolah.jenis_lembaga as any) ?? "",
-      jenjang: sekolah.jenjang ?? "",
-      deskripsi: sekolah.deskripsi ?? "",
-      visi: sekolah.visi ?? "",
-      misi: sekolah.misi ?? "",
-    },
+  const [activeTab, setActiveTab] = useState<ProfilSekolahTab>("identitas");
+
+  const form = useForm<ProfilSekolahFormValues>({
+    resolver: zodResolver(profilSekolahSchema),
+    defaultValues: buildProfilSekolahDefaultValues(sekolah),
   });
 
-  const handleSubmit = async (values: FormValues) => {
-    const payload: UpdateSekolahRequest = {
-      ...values,
-      jenis_lembaga: values.jenis_lembaga ? (values.jenis_lembaga as any) : undefined,
-    };
+  useEffect(() => {
+    form.reset(buildProfilSekolahDefaultValues(sekolah));
+  }, [sekolah, form]);
+
+  const handleSubmit = async (values: ProfilSekolahFormValues) => {
+    const payload = normalizeProfilSekolahPayload(values);
     const success = await onSubmit(payload);
     if (success && onSuccess) {
       onSuccess();
     }
   };
 
+  const handleInvalid = (errors: FieldErrors<ProfilSekolahFormValues>) => {
+    setActiveTab(getFirstErrorTab(errors as Record<string, unknown>));
+    toast.error("Mohon periksa kembali field yang belum valid");
+  };
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-5">
-        <Tabs defaultValue="identitas">
+      <form onSubmit={form.handleSubmit(handleSubmit, handleInvalid)} className="space-y-5">
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as ProfilSekolahTab)}>
           <TabsList className="grid w-full grid-cols-4 mb-4">
             <TabsTrigger value="identitas" className="flex items-center gap-1.5 text-xs">
               <Building2 className="w-3.5 h-3.5" /> Umum
@@ -136,7 +91,7 @@ export const ProfilSekolahForm = ({ sekolah, onSubmit, saving, onSuccess }: Prof
             )} />
             <FormField control={form.control} name="email" render={({ field }) => (
               <FormItem>
-                <FormLabel>Email Sekolah</FormLabel>
+                <FormLabel>Email Sekolah <span className="text-destructive">*</span></FormLabel>
                 <FormControl><Input type="email" placeholder="admin@sekolah.sch.id" {...field} /></FormControl>
                 <FormMessage />
               </FormItem>
@@ -271,13 +226,19 @@ export const ProfilSekolahForm = ({ sekolah, onSubmit, saving, onSuccess }: Prof
               <FormField control={form.control} name="jenis_lembaga" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Jenis Lembaga</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                  <Select
+                    value={field.value || undefined}
+                    onValueChange={(val) =>
+                      field.onChange(val === JENIS_LEMBAGA_NONE_VALUE ? "" : val)
+                    }
+                  >
                     <FormControl>
                       <SelectTrigger>
                         <SelectValue placeholder="Pilih jenis..." />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
+                      <SelectItem value={JENIS_LEMBAGA_NONE_VALUE}>Tidak dipilih</SelectItem>
                       {JENIS_LEMBAGA_OPTIONS.map((opt) => (
                         <SelectItem key={opt.value} value={opt.value}>
                           {opt.label}

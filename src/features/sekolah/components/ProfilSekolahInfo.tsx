@@ -1,15 +1,42 @@
 import { type Sekolah, JENIS_LEMBAGA_LABEL } from "@/types/domain/sekolah";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Building2, MapPin, Mail, Key, Phone, MessageCircle, Eye, Target, User, ExternalLink } from "lucide-react";
+import {
+  Building2,
+  MapPin,
+  Mail,
+  Key,
+  Phone,
+  MessageCircle,
+  Eye,
+  Target,
+  User,
+  ExternalLink,
+  Copy,
+  RefreshCw,
+} from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { toast } from "sonner";
+import { buildPublicDisplayUrl } from "../utils/sekolah.utils";
 
 interface ProfilSekolahInfoProps {
   sekolah: Sekolah;
+  onRotateDisplayToken?: () => Promise<boolean>;
+  rotatingToken?: boolean;
 }
-
-
 
 function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string; value?: string | null }) {
   if (!value) return null;
@@ -24,7 +51,11 @@ function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string;
   );
 }
 
-export const ProfilSekolahInfo = ({ sekolah }: ProfilSekolahInfoProps) => {
+export const ProfilSekolahInfo = ({
+  sekolah,
+  onRotateDisplayToken,
+  rotatingToken = false,
+}: ProfilSekolahInfoProps) => {
   const alamatLengkap = [
     sekolah.alamat,
     sekolah.kelurahan,
@@ -36,6 +67,22 @@ export const ProfilSekolahInfo = ({ sekolah }: ProfilSekolahInfoProps) => {
   ]
     .filter(Boolean)
     .join(", ");
+
+  const publicDisplayUrl = buildPublicDisplayUrl(
+    window.location.origin,
+    sekolah.slug,
+    sekolah.display_token
+  );
+
+  const handleCopyDisplayUrl = async () => {
+    if (!publicDisplayUrl) return;
+    try {
+      await navigator.clipboard.writeText(publicDisplayUrl);
+      toast.success("Link display TV publik berhasil disalin");
+    } catch {
+      toast.error("Gagal menyalin link ke clipboard");
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -121,7 +168,7 @@ export const ProfilSekolahInfo = ({ sekolah }: ProfilSekolahInfoProps) => {
       </Card>
 
       {/* Card: Pimpinan */}
-      {(sekolah.kepala_sekolah || sekolah.jabatan_kepala) && (
+      {(sekolah.kepala_sekolah || sekolah.jabatan_kepala || sekolah.foto_kepala_url) && (
         <Card className="border-0 shadow-sm ring-1 ring-border/50">
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Pimpinan Lembaga</CardTitle>
@@ -155,7 +202,7 @@ export const ProfilSekolahInfo = ({ sekolah }: ProfilSekolahInfoProps) => {
                 <Eye className="w-4 h-4 text-muted-foreground mt-0.5 shrink-0" />
                 <div>
                   <p className="text-xs font-medium text-muted-foreground mb-1">Visi</p>
-                  <p className="text-sm leading-relaxed">{sekolah.visi}</p>
+                  <p className="text-sm leading-relaxed whitespace-pre-line">{sekolah.visi}</p>
                 </div>
               </div>
             )}
@@ -175,31 +222,73 @@ export const ProfilSekolahInfo = ({ sekolah }: ProfilSekolahInfoProps) => {
 
       {/* Card: Link Display TV Publik */}
       <Card className="border-0 shadow-sm ring-1 ring-border/50">
-        <CardHeader className="pb-2">
+        <CardHeader className="pb-2 flex flex-row items-center justify-between gap-2 space-y-0">
           <CardTitle className="text-base flex items-center gap-2">
             <Key className="w-4 h-4" /> Link Display TV Publik
           </CardTitle>
+          {sekolah.display_token && onRotateDisplayToken && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="sm" disabled={rotatingToken} className="gap-1.5">
+                  <RefreshCw className={`w-3.5 h-3.5 ${rotatingToken ? "animate-spin" : ""}`} />
+                  Rotasi Token
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Rotasi Token Display TV Publik?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Token lama akan langsung tidak berlaku. Semua layar TV display publik yang sedang aktif harus diperbarui menggunakan link baru.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Batal</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => void onRotateDisplayToken()} disabled={rotatingToken}>
+                    {rotatingToken ? "Merotasi..." : "Ya, Rotasi Token"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
         </CardHeader>
         <CardContent className="space-y-3">
-          {sekolah.display_token ? (
+          {publicDisplayUrl ? (
             <>
-              <div className="bg-muted/50 p-3 rounded-md font-mono text-sm border">
+              <div className="bg-muted/50 p-3 rounded-md font-mono text-xs border break-all">
                 {sekolah.display_token}
               </div>
-              <a
-                href={`${window.location.origin}/display/${sekolah.display_token}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2 text-sm text-primary hover:underline break-all"
-              >
-                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                {window.location.origin}/display/{sekolah.display_token}
-              </a>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                <a
+                  href={publicDisplayUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 text-sm text-primary hover:underline break-all flex-1"
+                >
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                  {publicDisplayUrl}
+                </a>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleCopyDisplayUrl}
+                  className="gap-1.5 shrink-0"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  Salin Link
+                </Button>
+              </div>
             </>
+          ) : sekolah.display_token && !sekolah.slug ? (
+            <div className="bg-amber-50 dark:bg-amber-950/30 p-3 rounded-md border border-amber-200 dark:border-amber-900">
+              <p className="text-sm text-amber-800 dark:text-amber-300">
+                Slug sekolah belum diatur. Simpan Profil Sekolah terlebih dahulu untuk mengaktifkan link display TV publik.
+              </p>
+            </div>
           ) : (
             <div className="bg-muted/30 p-3 rounded-md border border-dashed">
               <p className="text-sm text-muted-foreground italic">
-                Display token belum diatur.
+                Display token belum tersedia atau hanya dapat dilihat oleh admin sekolah.
               </p>
             </div>
           )}

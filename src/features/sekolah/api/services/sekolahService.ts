@@ -66,6 +66,14 @@ export interface KategoriSetoranResponse {
   rubrik?: RubrikTemplate | null;
 }
 
+export interface RotateDisplayTokenResponse {
+  id_sekolah: number;
+  nama_sekolah: string;
+  display_token: string;
+  slug?: string | null;
+  updated_at: string;
+}
+
 export const sekolahService = {
   getAll: async (params?: {
     page?: number;
@@ -90,10 +98,10 @@ export const sekolahService = {
     alamat?: string;
     admin_name: string;
     admin_email: string;
-    admin_password?: string;
-  }): Promise<ApiResponse<{ sekolah: Sekolah; user: any }>> => {
+    admin_password: string;
+  }): Promise<ApiResponse<{ sekolah: Sekolah; user: Record<string, unknown> }>> => {
     try {
-      const res = await axiosClient.post<ApiResponse<{ sekolah: Sekolah; user: any }>>("/sekolah", data);
+      const res = await axiosClient.post<ApiResponse<{ sekolah: Sekolah; user: Record<string, unknown> }>>("/sekolah", data);
       return res.data;
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error, "Gagal membuat sekolah baru"));
@@ -213,9 +221,12 @@ export const sekolahService = {
     page?: number;
     limit?: number;
     search?: string;
-  }): Promise<ApiResponse<Sekolah[]>> => {
+  }): Promise<ApiResponse<Sekolah[]> & { pagination?: PaginationMeta }> => {
     try {
-      const res = await axiosClient.get<ApiResponse<Sekolah[]>>("/sekolah/deleted/all", { params });
+      const res = await axiosClient.get<ApiResponse<Sekolah[]> & { pagination?: PaginationMeta }>(
+        "/sekolah/deleted/all",
+        { params }
+      );
       return res.data;
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error, "Gagal mengambil daftar sekolah terhapus"));
@@ -255,9 +266,9 @@ export const sekolahService = {
     }
   },
 
-  rotateDisplayToken: async (): Promise<ApiResponse<{ display_token: string }>> => {
+  rotateDisplayToken: async (): Promise<ApiResponse<RotateDisplayTokenResponse>> => {
     try {
-      const res = await axiosClient.post<ApiResponse<{ display_token: string }>>(
+      const res = await axiosClient.post<ApiResponse<RotateDisplayTokenResponse>>(
         "/sekolah/display-token/rotate"
       );
       return res.data;

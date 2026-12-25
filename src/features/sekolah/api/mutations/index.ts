@@ -1,4 +1,4 @@
-export { useUpdateProfilSekolah } from "./useUpdateProfilSekolah";
+export { useUpdateProfilSekolah, useRotateDisplayToken } from "./useUpdateProfilSekolah";
 export {
   useAssignUserSchoolMutation,
   useSetPrimarySchoolMutation,

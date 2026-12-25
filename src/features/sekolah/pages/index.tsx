@@ -1,11 +1,19 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPlus, faBuilding, faPen, faTrash, faEye, faEyeSlash } from "@fortawesome/free-solid-svg-icons";
 import { sekolahService } from "../api/services/sekolahService";
-import { type Sekolah, JENIS_LEMBAGA_OPTIONS } from "@/types/domain/sekolah";
+import { useSekolahList } from "../hooks/useSekolahList";
+import {
+  type SekolahWithCount,
+  type JenisLembaga,
+  JENIS_LEMBAGA_OPTIONS,
+  JENIS_LEMBAGA_LABEL,
+} from "@/types/domain/sekolah";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -32,28 +40,49 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { MoreVertical } from "lucide-react";
+import { MoreVertical, Search, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { JENIS_LEMBAGA_NONE_VALUE, validateCreateSekolahForm } from "../utils/sekolah.utils";
+
+const INITIAL_ADD_FORM = {
+  nama_sekolah: "",
+  jenis_lembaga: "",
+  alamat: "",
+  admin_name: "",
+  admin_email: "",
+  admin_password: "",
+};
 
 export default function KelolaSekolahPage() {
-  const [sekolahList, setSekolahList] = useState<Sekolah[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
+  const {
+    sekolahList,
+    isLoading,
+    isError,
+    refetch,
+    search,
+    setSearch,
+    page,
+    setPage,
+    totalPages,
+    total,
+    filterJenis,
+    setFilterJenis,
+  } = useSekolahList();
+
+  const [searchInput, setSearchInput] = useState(search);
+  useEffect(() => {
+    setSearchInput(search);
+  }, [search]);
 
   // Modal Add State
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [formData, setFormData] = useState({
-    nama_sekolah: "",
-    jenis_lembaga: "",
-    alamat: "",
-    admin_name: "",
-    admin_email: "",
-    admin_password: "",
-  });
+  const [formData, setFormData] = useState(INITIAL_ADD_FORM);
 
   // Modal Edit State
   const [isEditOpen, setIsEditOpen] = useState(false);
-  const [selectedSekolah, setSelectedSekolah] = useState<Sekolah | null>(null);
+  const [selectedSekolah, setSelectedSekolah] = useState<SekolahWithCount | null>(null);
   const [editFormData, setEditFormData] = useState({
     nama_sekolah: "",
     jenis_lembaga: "",
@@ -62,50 +91,46 @@ export default function KelolaSekolahPage() {
 
   // Modal Delete State
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const [sekolahToDelete, setSekolahToDelete] = useState<Sekolah | null>(null);
+  const [sekolahToDelete, setSekolahToDelete] = useState<SekolahWithCount | null>(null);
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
 
-  useEffect(() => {
-    fetchSekolah();
-  }, []);
+  const invalidateSchoolQueries = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["sekolah-list"] }),
+      queryClient.invalidateQueries({ queryKey: ["profil-sekolah"] }),
+    ]);
+  };
 
-  const fetchSekolah = async () => {
-    setIsLoading(true);
-    try {
-      const res = await sekolahService.getAll();
-      if (res.success) {
-        setSekolahList(res.data || []);
-      } else {
-        toast.error(res.message || "Gagal memuat data sekolah");
-      }
-    } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Terjadi kesalahan saat memuat data sekolah");
-    } finally {
-      setIsLoading(false);
+  const commitSearch = () => {
+    if (searchInput.trim() !== search.trim()) {
+      setSearch(searchInput);
+    }
+  };
+
+  const handleAddOpenChange = (open: boolean) => {
+    setIsAddOpen(open);
+    if (!open) {
+      setShowPassword(false);
     }
   };
 
   const handleAddSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const validation = validateCreateSekolahForm(formData);
+    if (!validation.valid) {
+      toast.error(validation.error);
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const payload = {
-        ...formData,
-        jenis_lembaga: formData.jenis_lembaga ? formData.jenis_lembaga : undefined,
-      };
-      const res = await sekolahService.createSekolah(payload as any);
+      const res = await sekolahService.createSekolah(validation.payload);
       if (res.success) {
         toast.success("Sekolah & Admin berhasil dibuat!");
         setIsAddOpen(false);
-        setFormData({
-          nama_sekolah: "",
-          jenis_lembaga: "",
-          alamat: "",
-          admin_name: "",
-          admin_email: "",
-          admin_password: "",
-        });
-        fetchSekolah();
+        setShowPassword(false);
+        setFormData(INITIAL_ADD_FORM);
+        await invalidateSchoolQueries();
       } else {
         toast.error(res.message || "Gagal membuat sekolah");
       }
@@ -116,7 +141,7 @@ export default function KelolaSekolahPage() {
     }
   };
 
-  const handleEditClick = (sekolah: Sekolah) => {
+  const handleEditClick = (sekolah: SekolahWithCount) => {
     setSelectedSekolah(sekolah);
     setEditFormData({
       nama_sekolah: sekolah.nama_sekolah,
@@ -129,17 +154,26 @@ export default function KelolaSekolahPage() {
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSekolah) return;
+
+    const trimmedName = editFormData.nama_sekolah.trim();
+    if (trimmedName.length < 3) {
+      toast.error("Nama sekolah minimal 3 karakter");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const res = await sekolahService.updateSekolah(selectedSekolah.id_sekolah, {
-        nama_sekolah: editFormData.nama_sekolah,
-        jenis_lembaga: editFormData.jenis_lembaga ? (editFormData.jenis_lembaga as any) : undefined,
-        alamat: editFormData.alamat,
+        nama_sekolah: trimmedName,
+        jenis_lembaga: editFormData.jenis_lembaga
+          ? (editFormData.jenis_lembaga as JenisLembaga)
+          : "",
+        alamat: editFormData.alamat.trim(),
       });
       if (res.success) {
         toast.success("Data sekolah berhasil diperbarui!");
         setIsEditOpen(false);
-        fetchSekolah();
+        await invalidateSchoolQueries();
       } else {
         toast.error(res.message || "Gagal memperbarui data sekolah");
       }
@@ -150,16 +184,20 @@ export default function KelolaSekolahPage() {
     }
   };
 
-  const handleDeleteClick = (sekolah: Sekolah) => {
+  const handleDeleteClick = (sekolah: SekolahWithCount) => {
     setSekolahToDelete(sekolah);
     setDeleteConfirmText("");
     setIsDeleteOpen(true);
   };
 
+  const isDeleteConfirmed =
+    Boolean(sekolahToDelete) &&
+    deleteConfirmText.trim() === sekolahToDelete?.nama_sekolah.trim();
+
   const handleDeleteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!sekolahToDelete) return;
-    if (deleteConfirmText !== sekolahToDelete.nama_sekolah) {
+    if (!isDeleteConfirmed) {
       toast.error("Nama sekolah yang Anda masukkan tidak cocok!");
       return;
     }
@@ -170,9 +208,9 @@ export default function KelolaSekolahPage() {
         toast.success("Sekolah berhasil dinonaktifkan!");
         setIsDeleteOpen(false);
         setSekolahToDelete(null);
-        fetchSekolah();
+        await invalidateSchoolQueries();
       } else {
-        toast.error(res.message || "Gagal menghapus sekolah");
+        toast.error(res.message || "Gagal menonaktifkan sekolah");
       }
     } catch (error: unknown) {
       toast.error(error instanceof Error ? error.message : "Terjadi kesalahan");
@@ -189,7 +227,7 @@ export default function KelolaSekolahPage() {
             Kelola Sekolah
           </h3>
           <p className="text-sm text-muted-foreground mt-1 mb-0">
-            Daftar tenant sekolah yang menggunakan platform Halaqah.id.
+            Daftar sekolah yang menggunakan platform Halaqah.id.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -201,96 +239,192 @@ export default function KelolaSekolahPage() {
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Daftar Sekolah</CardTitle>
-          <CardDescription>Menampilkan daftar semua tenant sekolah di sistem</CardDescription>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>Daftar Sekolah</CardTitle>
+            <CardDescription>
+              {isLoading
+                ? "Memuat data..."
+                : isError
+                ? "Gagal memuat data sekolah"
+                : `${total} sekolah terdaftar`}
+            </CardDescription>
+          </div>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Select
+              value={filterJenis}
+              onValueChange={(val) => setFilterJenis(val as JenisLembaga | "ALL")}
+            >
+              <SelectTrigger className="h-9 w-full sm:w-[170px] text-xs">
+                <SelectValue placeholder="Semua Jenis" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Semua Jenis</SelectItem>
+                {JENIS_LEMBAGA_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                placeholder="Cari nama sekolah..."
+                className="h-9 pl-8 w-full sm:w-[220px] text-xs"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") commitSearch();
+                }}
+                onBlur={commitSearch}
+              />
+            </div>
+          </div>
         </CardHeader>
-        <CardContent>
-            <Table>
-              <TableHeader>
+        <CardContent className="space-y-4">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Nama Sekolah</TableHead>
+                <TableHead className="hidden md:table-cell">Jenis</TableHead>
+                <TableHead className="hidden lg:table-cell">Alamat</TableHead>
+                <TableHead className="hidden sm:table-cell">Email</TableHead>
+                <TableHead className="hidden md:table-cell text-center">Santri / Halaqah</TableHead>
+                <TableHead className="text-right">Aksi</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {isLoading ? (
                 <TableRow>
-                  <TableHead>Nama Sekolah</TableHead>
-                  <TableHead>Alamat</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
+                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                    Memuat data sekolah...
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {isLoading ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                      Memuat data sekolah...
-                    </TableCell>
-                  </TableRow>
-                ) : sekolahList.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                      Belum ada data sekolah
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  sekolahList.map((sekolah) => (
-                    <TableRow key={sekolah.id_sekolah}>
-                      <TableCell className="font-medium">
-                        <div className="flex items-center gap-2">
-                          <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden border border-border">
-                            {sekolah.logo_url ? (
-                              <img
-                                src={sekolah.logo_url}
-                                alt={sekolah.nama_sekolah}
-                                className="h-full w-full object-contain bg-white p-0.5"
-                              />
-                            ) : (
-                              <FontAwesomeIcon icon={faBuilding} className="text-primary" />
-                            )}
-                          </div>
-                          {sekolah.nama_sekolah}
+              ) : isError ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-8 space-y-3">
+                    <p className="text-sm text-destructive">Gagal memuat daftar sekolah.</p>
+                    <Button variant="outline" size="sm" onClick={() => void refetch()} className="gap-1.5">
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Muat Ulang
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ) : sekolahList.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                    {search || filterJenis !== "ALL"
+                      ? "Tidak ada sekolah yang cocok dengan filter"
+                      : "Belum ada data sekolah"}
+                  </TableCell>
+                </TableRow>
+              ) : (
+                sekolahList.map((sekolah) => (
+                  <TableRow key={sekolah.id_sekolah}>
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-2">
+                        <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden border border-border shrink-0">
+                          {sekolah.logo_url ? (
+                            <img
+                              src={sekolah.logo_url}
+                              alt={sekolah.nama_sekolah}
+                              className="h-full w-full object-contain bg-white p-0.5"
+                            />
+                          ) : (
+                            <FontAwesomeIcon icon={faBuilding} className="text-primary" />
+                          )}
                         </div>
-                      </TableCell>
-                      <TableCell>{sekolah.alamat || "-"}</TableCell>
-                      <TableCell>{sekolah.email || "-"}</TableCell>
-                      <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                              <MoreVertical className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-32">
-                            <DropdownMenuLabel>Aksi</DropdownMenuLabel>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() => handleEditClick(sekolah)}
-                              className="cursor-pointer"
-                            >
-                              <FontAwesomeIcon icon={faPen} className="h-3 w-3 mr-2" />
-                              Ubah
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => handleDeleteClick(sekolah)}
-                              className="cursor-pointer text-destructive focus:text-destructive"
-                            >
-                              <FontAwesomeIcon icon={faTrash} className="h-3 w-3 mr-2" />
-                              Hapus
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+                        <span className="truncate">{sekolah.nama_sekolah}</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">
+                      {sekolah.jenis_lembaga ? (
+                        <Badge variant="secondary" className="font-normal">
+                          {JENIS_LEMBAGA_LABEL[sekolah.jenis_lembaga] ?? sekolah.jenis_lembaga}
+                        </Badge>
+                      ) : (
+                        <span className="text-muted-foreground">-</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="hidden lg:table-cell max-w-[240px] truncate">
+                      {sekolah.alamat || "-"}
+                    </TableCell>
+                    <TableCell className="hidden sm:table-cell">{sekolah.email || "-"}</TableCell>
+                    <TableCell className="hidden md:table-cell text-center text-sm text-muted-foreground">
+                      {sekolah._count?.santri ?? 0} / {sekolah._count?.halaqah ?? 0}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" className="h-8 w-8 p-0">
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-32">
+                          <DropdownMenuLabel>Aksi</DropdownMenuLabel>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem
+                            onClick={() => handleEditClick(sekolah)}
+                            className="cursor-pointer"
+                          >
+                            <FontAwesomeIcon icon={faPen} className="h-3 w-3 mr-2" />
+                            Ubah
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => handleDeleteClick(sekolah)}
+                            className="cursor-pointer text-destructive focus:text-destructive"
+                          >
+                            <FontAwesomeIcon icon={faTrash} className="h-3 w-3 mr-2" />
+                            Nonaktifkan
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </TableCell>
+                  </TableRow>
+                ))
+              )}
+            </TableBody>
+          </Table>
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between border-t pt-4">
+              <p className="text-xs text-muted-foreground">
+                Halaman {page} dari {totalPages}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1 || isLoading}
+                  onClick={() => setPage(page - 1)}
+                >
+                  <ChevronLeft className="h-4 w-4 mr-1" />
+                  Sebelumnya
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page >= totalPages || isLoading}
+                  onClick={() => setPage(page + 1)}
+                >
+                  Selanjutnya
+                  <ChevronRight className="h-4 w-4 ml-1" />
+                </Button>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
       {/* MODAL ADD SEKOLAH */}
-      <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+      <Dialog open={isAddOpen} onOpenChange={handleAddOpenChange}>
         <DialogContent className="sm:max-w-[550px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Tambah Sekolah & Admin</DialogTitle>
             <DialogDescription>
-              Buat tenant sekolah baru beserta akun Administrator utamanya.
+              Buat sekolah baru beserta akun Administrator utamanya.
             </DialogDescription>
           </DialogHeader>
 
@@ -308,17 +442,23 @@ export default function KelolaSekolahPage() {
                   onChange={(e) => setFormData({ ...formData, nama_sekolah: e.target.value })}
                 />
               </div>
-              
+
               <div className="grid gap-2">
                 <Label htmlFor="jenis_lembaga">Jenis Lembaga</Label>
                 <Select
-                  value={formData.jenis_lembaga}
-                  onValueChange={(val) => setFormData({ ...formData, jenis_lembaga: val })}
+                  value={formData.jenis_lembaga || undefined}
+                  onValueChange={(val) =>
+                    setFormData({
+                      ...formData,
+                      jenis_lembaga: val === JENIS_LEMBAGA_NONE_VALUE ? "" : val,
+                    })
+                  }
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Pilih jenis lembaga" />
                   </SelectTrigger>
                   <SelectContent>
+                    <SelectItem value={JENIS_LEMBAGA_NONE_VALUE}>Tidak dipilih</SelectItem>
                     {JENIS_LEMBAGA_OPTIONS.map((opt) => (
                       <SelectItem key={opt.value} value={opt.value}>
                         {opt.label}
@@ -373,6 +513,7 @@ export default function KelolaSekolahPage() {
                     type={showPassword ? "text" : "password"}
                     required
                     minLength={8}
+                    maxLength={72}
                     placeholder="Minimal 8 karakter"
                     value={formData.admin_password}
                     onChange={(e) => setFormData({ ...formData, admin_password: e.target.value })}
@@ -385,9 +526,9 @@ export default function KelolaSekolahPage() {
                     className="absolute right-0 top-0 h-full w-10 hover:bg-transparent"
                     onClick={() => setShowPassword(!showPassword)}
                   >
-                    <FontAwesomeIcon 
-                      icon={showPassword ? faEyeSlash : faEye} 
-                      className="h-4 w-4 text-muted-foreground" 
+                    <FontAwesomeIcon
+                      icon={showPassword ? faEyeSlash : faEye}
+                      className="h-4 w-4 text-muted-foreground"
                     />
                   </Button>
                 </div>
@@ -395,7 +536,7 @@ export default function KelolaSekolahPage() {
             </div>
 
             <DialogFooter className="pt-4 border-t">
-              <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)}>
+              <Button type="button" variant="outline" onClick={() => handleAddOpenChange(false)}>
                 Batal
               </Button>
               <Button type="submit" disabled={isSubmitting}>
@@ -412,7 +553,7 @@ export default function KelolaSekolahPage() {
           <DialogHeader>
             <DialogTitle>Ubah Profil Sekolah</DialogTitle>
             <DialogDescription>
-              Ubah data sekolah tenant yang menggunakan platform ini.
+              Ubah data sekolah yang menggunakan platform ini.
             </DialogDescription>
           </DialogHeader>
 
@@ -430,13 +571,19 @@ export default function KelolaSekolahPage() {
             <div className="grid gap-2">
               <Label htmlFor="edit_jenis_lembaga">Jenis Lembaga</Label>
               <Select
-                value={editFormData.jenis_lembaga}
-                onValueChange={(val) => setEditFormData({ ...editFormData, jenis_lembaga: val })}
+                value={editFormData.jenis_lembaga || undefined}
+                onValueChange={(val) =>
+                  setEditFormData({
+                    ...editFormData,
+                    jenis_lembaga: val === JENIS_LEMBAGA_NONE_VALUE ? "" : val,
+                  })
+                }
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Pilih jenis lembaga" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={JENIS_LEMBAGA_NONE_VALUE}>Tidak dipilih</SelectItem>
                   {JENIS_LEMBAGA_OPTIONS.map((opt) => (
                     <SelectItem key={opt.value} value={opt.value}>
                       {opt.label}
@@ -473,16 +620,16 @@ export default function KelolaSekolahPage() {
           <DialogHeader>
             <DialogTitle className="text-destructive flex items-center gap-2">
               <FontAwesomeIcon icon={faTrash} />
-              Konfirmasi Hapus Sekolah
+              Konfirmasi Nonaktifkan Sekolah
             </DialogTitle>
             <DialogDescription>
-              Tindakan ini akan menonaktifkan sekolah dan menonaktifkan seluruh akun Muhafiz, Halaqah, serta data Santri di bawah sekolah ini.
+              Tindakan ini akan menonaktifkan sekolah sementara beserta seluruh akun satu-sekolah, Halaqah, dan data Santri di bawah sekolah ini. Data dapat dipulihkan melalui Tempat Sampah.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleDeleteSubmit} className="space-y-4 py-2">
             <div className="bg-destructive/10 p-3 rounded-lg text-sm text-destructive border border-destructive/20">
-              <strong>Peringatan!</strong> Seluruh akses pengguna di bawah sekolah <strong>{sekolahToDelete?.nama_sekolah}</strong> akan ditutup setelah penghapusan ini.
+              <strong>Peringatan!</strong> Seluruh akses pengguna yang hanya terhubung ke <strong>{sekolahToDelete?.nama_sekolah}</strong> akan ditutup sementara setelah penonaktifan ini.
             </div>
 
             <div className="grid gap-2">
@@ -508,9 +655,9 @@ export default function KelolaSekolahPage() {
               <Button
                 type="submit"
                 variant="destructive"
-                disabled={isSubmitting || deleteConfirmText !== sekolahToDelete?.nama_sekolah}
+                disabled={isSubmitting || !isDeleteConfirmed}
               >
-                {isSubmitting ? "Menghapus..." : "Ya, Hapus Permanen"}
+                {isSubmitting ? "Menonaktifkan..." : "Ya, Nonaktifkan Sekolah"}
               </Button>
             </DialogFooter>
           </form>

@@ -93,6 +93,7 @@ export interface SOPConfig {
 
 export interface Sekolah {
   id_sekolah: number;
+  id_tenant?: number;
   // Identitas
   nama_sekolah: string;
   nama_singkat?: string | null;
@@ -109,6 +110,7 @@ export interface Sekolah {
   provinsi?: string | null;
   kode_pos?: string | null;
   negara?: string | null;
+  timezone?: string | null;
   // Kepemimpinan
   kepala_sekolah?: string | null;
   jabatan_kepala?: string | null;

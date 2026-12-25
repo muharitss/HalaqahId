@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/components/auth-provider";
 import { isKepalaRole } from "@/types/domain/enums";
 import { halaqahManagementService as halaqahService } from "@/features/halaqah/api/halaqahManagementService";
@@ -11,6 +12,7 @@ import { toast } from "sonner";
 
 export function useTrashSection() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const isSuperadmin = user?.role === "SUPERADMIN";
   const basePath = isSuperadmin
@@ -84,9 +86,12 @@ export function useTrashSection() {
     try {
       await sekolahService.restoreSekolah(id);
       toast.success("Sekolah berhasil dipulihkan");
-      await fetchData();
-    } catch {
-      toast.error("Gagal memulihkan sekolah");
+      await Promise.all([
+        fetchData(),
+        queryClient.invalidateQueries({ queryKey: ["sekolah-list"] }),
+      ]);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Gagal memulihkan sekolah");
     } finally {
       setProcessingId(null);
     }
