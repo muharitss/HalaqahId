@@ -10,6 +10,7 @@ import {
   Bookmark,
   Clock,
   ArrowRight,
+  AlertCircle,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { format } from "date-fns";
@@ -20,6 +21,7 @@ interface RecentSetoranTimelineCardProps {
   setoranList: SetoranData[];
   todaySetoranCount: number;
   loading: boolean;
+  error?: boolean;
 }
 
 /** Helper aman untuk mengambil nama kategori baik berupa string maupun objek */
@@ -38,6 +40,7 @@ export function RecentSetoranTimelineCard({
   setoranList,
   todaySetoranCount,
   loading,
+  error = false,
 }: RecentSetoranTimelineCardProps) {
   const navigate = useNavigate();
 
@@ -78,11 +81,20 @@ export function RecentSetoranTimelineCard({
   const formatTimestamp = (dateStr?: unknown) => {
     if (!dateStr) return "Hari ini";
     try {
-      const d = new Date(String(dateStr));
-      if (isNaN(d.getTime())) return String(dateStr);
-      return format(d, "dd MMM yyyy, HH:mm", { locale: idLocale });
+      const raw = String(dateStr).trim();
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+      const d = match
+        ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+        : new Date(raw);
+      if (isNaN(d.getTime())) return raw;
+      return new Intl.DateTimeFormat("id-ID", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        timeZone: match ? undefined : "Asia/Jakarta",
+      }).format(d);
     } catch {
-      return String(dateStr);
+      return format(new Date(String(dateStr)), "dd MMM yyyy", { locale: idLocale });
     }
   };
 
@@ -114,6 +126,14 @@ export function RecentSetoranTimelineCard({
                 </div>
               ))}
             </div>
+          ) : error && recentItems.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+              <AlertCircle className="h-10 w-10 text-destructive/70 mb-2" />
+              <p className="text-sm font-semibold text-foreground">Gagal Memuat Setoran</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Terjadi kesalahan saat mengambil riwayat setoran terbaru.
+              </p>
+            </div>
           ) : recentItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
               <BookOpen className="h-10 w-10 text-muted-foreground/30 mb-2" />
@@ -130,10 +150,11 @@ export function RecentSetoranTimelineCard({
                 const santriName = item.santri?.nama_santri || (item.id_santri ? `Santri #${item.id_santri}` : "Santri");
                 const kategoriLabel = extractKategoriName(item.kategori);
 
-                // Buat ringkasan hafalan (misal: "Juz 30 • An-Naba : 1-10" jika ada)
                 const hafalanDetail = item.juz
                   ? `Juz ${item.juz}${item.surat ? ` • ${item.surat}` : ""}${item.ayat ? ` : ${item.ayat}` : ""}`
-                  : null;
+                  : item.nama_kitab
+                  ? `${item.nama_kitab}${item.nomor_hadits ? ` • No. ${item.nomor_hadits}` : ""}`
+                  : item.judul_materi || null;
 
                 return (
                   <div key={item.id_setoran || idx} className="relative flex items-start gap-3 group">

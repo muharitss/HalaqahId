@@ -35,16 +35,17 @@ export function KepalaMuhafidzKpiCards({
       desc: `dari ${totalSantri} ${labelSantri.toLowerCase()}`,
       trendColor: "text-emerald-500",
       icon: BookOpen,
-      gradientClass: "bg-gradient-to-tr from-slate-900 to-slate-700 shadow-slate-900/20",
     },
     {
       label: "Kehadiran Hari Ini",
       value: `${todayAttendance.percentage}%`,
-      trend: `${todayAttendance.hadir} Hadir`,
-      desc: `dari ${todayAttendance.total || totalSantri} ${labelSantri.toLowerCase()}`,
+      trend: todayAttendance.total > 0 ? `${todayAttendance.hadir} Hadir` : "0 Hadir",
+      desc:
+        todayAttendance.total > 0
+          ? `dari ${todayAttendance.total} absensi hari ini`
+          : "belum ada absensi hari ini",
       trendColor: "text-emerald-500",
       icon: ClipboardCheck,
-      gradientClass: "bg-gradient-to-tr from-emerald-600 to-emerald-400 shadow-emerald-500/25",
     },
     {
       label: "Setoran Hari Ini",
@@ -53,7 +54,6 @@ export function KepalaMuhafidzKpiCards({
       desc: "riwayat hafalan masuk",
       trendColor: "text-amber-500",
       icon: Sparkles,
-      gradientClass: "bg-gradient-to-tr from-amber-600 to-amber-400 shadow-amber-500/25",
     },
     {
       label: `Total ${labelSantri}`,
@@ -62,7 +62,6 @@ export function KepalaMuhafidzKpiCards({
       desc: "terdaftar di sistem",
       trendColor: "text-blue-500",
       icon: Users,
-      gradientClass: "bg-gradient-to-tr from-blue-600 to-blue-400 shadow-blue-500/25",
     },
   ];
 
@@ -89,14 +88,11 @@ export function KepalaMuhafidzKpiCards({
                     </h4>
                   )}
                 </div>
-                <div
-                >
+                <div>
                   <Icon className="text-primary" />
                 </div>
               </div>
             </CardHeader>
-
-            {/* <Separator/> */}
 
             <CardFooter className="pt-0">
               <p className="text-xs text-muted-foreground flex items-center truncate m-0">

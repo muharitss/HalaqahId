@@ -117,7 +117,10 @@ export const laporanService = {
               halaqahCount++;
               santriSet.add(santri.nama);
               totalTaqwim += s.taqwim ?? 0;
-              const kategoriName = s.kategori?.nama_kategori || "HAFALAN";
+              const kategoriName =
+                typeof s.kategori === "string"
+                  ? s.kategori
+                  : s.kategori?.nama_kategori || "HAFALAN";
               const key = kategoriName.toUpperCase();
               distribusiKategori[key] = (distribusiKategori[key] ?? 0) + 1;
             });

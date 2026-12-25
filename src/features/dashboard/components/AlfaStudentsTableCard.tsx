@@ -18,30 +18,43 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { CheckCircle2, MoreVertical, ExternalLink, ShieldAlert } from "lucide-react";
+import { CheckCircle2, MoreVertical, ExternalLink, ShieldAlert, AlertCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import type { AlfaStudent, ViewType } from "../types";
 
 interface AlfaStudentsTableCardProps {
   alfaStudents: AlfaStudent[];
   loading: boolean;
+  error?: boolean;
   alfaView: ViewType;
   onViewChange: (view: ViewType) => void;
+}
+
+function formatSafeDate(dateStr: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  const d = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
 }
 
 export function AlfaStudentsTableCard({
   alfaStudents,
   loading,
+  error = false,
   alfaView,
   onViewChange,
 }: AlfaStudentsTableCardProps) {
   const navigate = useNavigate();
 
-  // Helper to estimate attendance percentage based on alfa count
-  const calculateAttendanceScore = (alfaCount: number) => {
-    // Estimasi sesi pekanan (6 hari) atau bulanan (24 hari)
+  // Prefer server-computed attendanceRate; fallback to safe calculation if absent
+  const calculateAttendanceScore = (student: AlfaStudent) => {
+    if (typeof student.attendanceRate === "number" && Number.isFinite(student.attendanceRate)) {
+      return Math.max(0, Math.min(100, Math.round(student.attendanceRate)));
+    }
     const totalSessions = alfaView === "pekan" ? 6 : 24;
-    const score = Math.max(0, Math.round(((totalSessions - alfaCount) / totalSessions) * 100));
+    const score = Math.max(0, Math.round(((totalSessions - student.alfaCount) / totalSessions) * 100));
     return Math.min(score, 100);
   };
 
@@ -118,6 +131,16 @@ export function AlfaStudentsTableCard({
                 </div>
               ))}
             </div>
+          ) : error && alfaStudents.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+              <div className="w-12 h-12 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-2">
+                <AlertCircle className="h-6 w-6" />
+              </div>
+              <p className="text-sm font-semibold text-foreground">Gagal Memuat Data Absensi</p>
+              <p className="text-xs text-muted-foreground mt-0.5 max-w-sm">
+                Terjadi kesalahan saat mengambil catatan santri berstatus Alfa.
+              </p>
+            </div>
           ) : alfaStudents.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
               <div className="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center mb-2">
@@ -142,7 +165,8 @@ export function AlfaStudentsTableCard({
                 </TableHeader>
                 <TableBody className="text-xs divide-y divide-border/60">
                   {alfaStudents.map((student) => {
-                    const score = calculateAttendanceScore(student.alfaCount);
+                    const score = calculateAttendanceScore(student);
+                    const uniqueDates = Array.from(new Set(student.dates || []));
                     return (
                       <TableRow key={student.id_santri} className="hover:bg-muted/30 transition-colors">
                         <TableCell className="ps-4 py-3">
@@ -186,20 +210,14 @@ export function AlfaStudentsTableCard({
 
                         <TableCell className="pe-4 py-3">
                           <div className="flex flex-wrap gap-1 max-w-[180px]">
-                            {student.dates.slice(0, 3).map((dateStr) => {
-                              const d = new Date(dateStr);
-                              const formatted = isNaN(d.getTime())
-                                ? dateStr
-                                : d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
-                              return (
-                                <Badge key={dateStr} variant="outline" className="text-[9px] px-1.5 py-0 bg-background font-normal">
-                                  {formatted}
-                                </Badge>
-                              );
-                            })}
-                            {student.dates.length > 3 && (
+                            {uniqueDates.slice(0, 3).map((dateStr) => (
+                              <Badge key={dateStr} variant="outline" className="text-[9px] px-1.5 py-0 bg-background font-normal">
+                                {formatSafeDate(dateStr)}
+                              </Badge>
+                            ))}
+                            {uniqueDates.length > 3 && (
                               <Badge variant="outline" className="text-[9px] px-1 py-0 bg-muted text-muted-foreground">
-                                +{student.dates.length - 3}
+                                +{uniqueDates.length - 3}
                               </Badge>
                             )}
                           </div>

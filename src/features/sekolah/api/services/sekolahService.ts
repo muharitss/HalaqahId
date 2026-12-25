@@ -10,6 +10,7 @@ import {
   type AssignUserSekolahPayload,
 } from "@/types/domain/sekolah";
 import type { RubrikTemplate } from "@/features/rubrik/types";
+import type { KepalaDashboardSummary } from "@/features/dashboard/types";
 
 export interface KategoriSetoranResponse {
   id_kategori: number;
@@ -199,6 +200,17 @@ export const sekolahService = {
       return res.data;
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error, "Gagal mengambil data distribusi juz"));
+    }
+  },
+
+  getKepalaDashboardSummary: async (): Promise<ApiResponse<KepalaDashboardSummary>> => {
+    try {
+      const res = await axiosClient.get<ApiResponse<KepalaDashboardSummary>>(
+        "/sekolah/dashboard/summary"
+      );
+      return res.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal mengambil ringkasan dashboard"));
     }
   },
 

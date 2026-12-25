@@ -1,5 +1,4 @@
 import { useMemo } from "react";
-import { format } from "date-fns";
 import { ActivityChart } from "../components/ActivityChart";
 import { AttendanceDonutChart } from "../components/AttendanceDonutChart";
 import { JuzDistributionChart } from "../components/JuzDistributionChart";
@@ -8,19 +7,27 @@ import { AlfaStudentsTableCard } from "../components/AlfaStudentsTableCard";
 import { RecentSetoranTimelineCard } from "../components/RecentSetoranTimelineCard";
 import { LaporanChartSection } from "@/features/setoran/modules/laporan";
 import { useDashboardData } from "../hooks/useDashboardData";
-import { Trophy, BookOpen } from "lucide-react";
+import { Trophy, BookOpen, AlertCircle, Building2, RefreshCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Term } from "@/components/ui/Term";
 import { useTerminology } from "@/hooks/useTerminology";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { Role } from "@/types/domain/enums";
 
 export function KepalaMuhafidzDashboard() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const labelSantri = useTerminology("SANTRI");
   const labelHalaqah = useTerminology("HALAQAH");
 
   const {
     loading,
+    isError,
+    error,
+    refetch,
+    hasSchoolAffiliation,
     chartView,
     setChartView,
     absensiView,
@@ -32,19 +39,13 @@ export function KepalaMuhafidzDashboard() {
     absensiStats,
     totalAbsensi,
     alfaStudents,
-    stats,
-    setoranData,
+    todayAttendance,
+    todaySetoranCount,
+    recentSetoran,
+    distribusiKategori,
+    distribusiHalaqah,
     juzDistribution,
   } = useDashboardData();
-
-  const todayStr = useMemo(() => format(new Date(), "yyyy-MM-dd"), []);
-
-  const todaySetoranCount = useMemo(() => {
-    return (setoranData || []).filter((s) => {
-      const d = s.tanggal_setoran ? new Date(s.tanggal_setoran).toISOString().split("T")[0] : "";
-      return d === todayStr;
-    }).length;
-  }, [setoranData, todayStr]);
 
   const { avgJuz, activeSetorCount } = useMemo(() => {
     const totalSantri = juzDistribution.total_santri || 0;
@@ -60,12 +61,42 @@ export function KepalaMuhafidzDashboard() {
     };
   }, [juzDistribution]);
 
-  const todayAttendance = useMemo(() => {
-    const hadir = absensiStats.find((s) => s.status === "HADIR")?.count || 0;
-    const total = totalAbsensi || 0;
-    const pct = total > 0 ? Math.round((hadir / total) * 100) : 0;
-    return { hadir, total, percentage: pct };
-  }, [absensiStats, totalAbsensi]);
+  if (!hasSchoolAffiliation) {
+    return (
+      <div className="w-full space-y-6">
+        <div>
+          <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0">
+            Dashboard Kepala <Term code="MUHAFIZ" />
+          </h3>
+          <p className="text-sm text-muted-foreground mt-1 mb-0">
+            Kelola {labelHalaqah.toLowerCase()}, {labelSantri.toLowerCase()}, dan pantau capaian setoran secara terpusat.
+          </p>
+        </div>
+
+        <Card className="border-border/70">
+          <CardContent className="flex flex-col items-center justify-center py-12 text-center gap-3">
+            <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center text-muted-foreground">
+              <Building2 className="h-6 w-6" />
+            </div>
+            <div className="space-y-1 max-w-md">
+              <h4 className="text-base font-semibold text-foreground">
+                Belum Ada Sekolah Aktif
+              </h4>
+              <p className="text-sm text-muted-foreground">
+                Akun Anda belum terhubung ke sekolah tertentu. Silakan pilih sekolah melalui menu switcher di atas
+                {user?.role === Role.SUPERADMIN ? " atau kelola lembaga melalui Dashboard Superadmin." : "."}
+              </p>
+            </div>
+            {user?.role === Role.SUPERADMIN && (
+              <Button size="sm" onClick={() => navigate("/superadmin")}>
+                Ke Dashboard Superadmin
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full space-y-6">
@@ -100,6 +131,27 @@ export function KepalaMuhafidzDashboard() {
         </div>
       </div>
 
+      {/* ── ERROR BANNER ────────────────────────────────────────────────── */}
+      {isError && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>
+              {error?.message || "Gagal memuat ringkasan dashboard. Silakan coba lagi."}
+            </span>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            className="shrink-0 border-destructive/30 text-destructive hover:bg-destructive/10"
+          >
+            <RefreshCw className="mr-2 h-3.5 w-3.5" />
+            Muat Ulang
+          </Button>
+        </div>
+      )}
+
       {/* ── ROW 1: 4 STAT KPI CARDS ──────────────────────────────────────── */}
       <KepalaMuhafidzKpiCards
         avgJuz={avgJuz}
@@ -107,7 +159,7 @@ export function KepalaMuhafidzDashboard() {
         totalSantri={juzDistribution.total_santri || 0}
         todaySetoranCount={todaySetoranCount}
         todayAttendance={todayAttendance}
-        isLoading={loading.setoran || loading.absensi || loading.juz}
+        isLoading={loading}
       />
 
       {/* ── ROW 2: 3 CHART CARDS IN A ROW ────────────────────────────────── */}
@@ -117,11 +169,11 @@ export function KepalaMuhafidzDashboard() {
           dataBulan={monthlyData}
           view={chartView}
           onViewChange={setChartView}
-          loading={loading.setoran}
+          loading={loading}
         />
         <AttendanceDonutChart
           data={absensiStats}
-          loading={loading.absensi}
+          loading={loading}
           totalCount={totalAbsensi}
           view={absensiView}
           onViewChange={setAbsensiView}
@@ -130,7 +182,7 @@ export function KepalaMuhafidzDashboard() {
           distribution={juzDistribution.distribution}
           belumSetoran={juzDistribution.belum_setoran}
           totalSantri={juzDistribution.total_santri}
-          loading={loading.juz}
+          loading={loading}
         />
       </div>
 
@@ -139,26 +191,28 @@ export function KepalaMuhafidzDashboard() {
         <div className="lg:col-span-8">
           <AlfaStudentsTableCard
             alfaStudents={alfaStudents}
-            loading={loading.alfa}
+            loading={loading}
+            error={isError}
             alfaView={alfaView}
             onViewChange={setAlfaView}
           />
         </div>
         <div className="lg:col-span-4">
           <RecentSetoranTimelineCard
-            setoranList={setoranData}
+            setoranList={recentSetoran}
             todaySetoranCount={todaySetoranCount}
-            loading={loading.setoran}
+            loading={loading}
+            error={isError}
           />
         </div>
       </div>
 
-      {/* ── OPTIONAL: DETAIL DISTRIBUSI LAPORAN SECTION ─────────────────── */}
-      {!loading.setoran && stats && (
+      {/* ── DETAIL DISTRIBUSI LAPORAN SECTION ───────────────────────────── */}
+      {!loading && !isError && (
         <div className="pt-2">
           <LaporanChartSection
-            distribusiKategori={stats.distribusiKategori}
-            distribusiHalaqah={stats.distribusiHalaqah}
+            distribusiKategori={distribusiKategori}
+            distribusiHalaqah={distribusiHalaqah}
           />
         </div>
       )}
