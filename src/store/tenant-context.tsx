@@ -2,7 +2,8 @@
 import React, { createContext, useContext, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { tenantApi } from "@/lib/api/tenant.api";
-import { getTenantSlugFromUrl } from "@/utils/tenant";
+import { getTenantSlugFromUrl, isApexTenantFallback } from "@/utils/tenant";
+import { useAuthStore } from "@/store/useAuthStore";
 import { normalizeLandingPath } from "@/components/custom/seo/seo-utils";
 import { PUBLIC_MARKETING_PATHS } from "@/features/landing/constants/seo-landings";
 import type { Tenant, TenantBrand, TenantTerminology, TenantFeature } from "@/types";
@@ -45,10 +46,32 @@ const TenantContext = createContext<TenantContextType | undefined>(undefined);
 // Re-export getTenantSlugFromUrl for convenience
 export { getTenantSlugFromUrl };
 
+export function resolveEffectiveTenantId(params: {
+  resolvedTenantId?: number | null;
+  authUser?: { id_tenant?: number | null; isImpersonating?: boolean } | null;
+  isApexFallback: boolean;
+  shouldResolve: boolean;
+}): number | undefined {
+  const userTenantId = params.authUser?.id_tenant;
+  if (typeof userTenantId === "number" && userTenantId > 0) {
+    if (params.authUser?.isImpersonating) {
+      return userTenantId;
+    }
+    if (params.isApexFallback && params.shouldResolve) {
+      return userTenantId;
+    }
+  }
+  if (typeof params.resolvedTenantId === "number" && params.resolvedTenantId > 0) {
+    return params.resolvedTenantId;
+  }
+  return undefined;
+}
+
 export const TenantProvider: React.FC<{
   children: React.ReactNode;
   locationKey?: string;
 }> = ({ children, locationKey }) => {
+  const authUser = useAuthStore((state) => state.user);
   const effectiveLocationKey =
     locationKey ??
     (typeof window !== "undefined"
@@ -58,6 +81,10 @@ export const TenantProvider: React.FC<{
   const slug = useMemo(() => {
     void effectiveLocationKey;
     return getTenantSlugFromUrl();
+  }, [effectiveLocationKey]);
+  const isApexFallback = useMemo(() => {
+    void effectiveLocationKey;
+    return isApexTenantFallback();
   }, [effectiveLocationKey]);
   const shouldResolve = useMemo(() => {
     void effectiveLocationKey;
@@ -71,14 +98,22 @@ export const TenantProvider: React.FC<{
     error: tenantError,
   } = useQuery({
     queryKey: ["tenant", slug],
-    queryFn: () => (slug ? tenantApi.resolve(slug) : Promise.resolve({ success: false, data: null as any })),
+    queryFn: () =>
+      slug
+        ? tenantApi.resolve(slug)
+        : Promise.resolve({ success: false, data: null as unknown as Tenant }),
     enabled: shouldResolve,
     retry: 1,
     staleTime: 1000 * 60 * 10, // 10 minutes cache
   });
 
   const tenant = tenantResponse?.data || null;
-  const activeTenantId = tenant?.id_tenant;
+  const activeTenantId = resolveEffectiveTenantId({
+    resolvedTenantId: tenant?.id_tenant,
+    authUser,
+    isApexFallback,
+    shouldResolve,
+  });
 
   // Fetch branding info (parallel, dependent on tenant id)
   const { data: brandResponse, isLoading: isLoadingBrand } = useQuery({
@@ -112,7 +147,7 @@ export const TenantProvider: React.FC<{
       terminology: terminologyResponse?.data || [],
       features: featuresResponse?.data || [],
       isLoading:
-        isLoadingTenant ||
+        (shouldResolve && !activeTenantId && isLoadingTenant) ||
         (!!activeTenantId &&
           (isLoadingBrand || isLoadingTerminology || isLoadingFeatures)),
       error: (tenantError as Error) || null,
@@ -122,6 +157,7 @@ export const TenantProvider: React.FC<{
     brandResponse,
     terminologyResponse,
     featuresResponse,
+    shouldResolve,
     isLoadingTenant,
     isLoadingBrand,
     isLoadingTerminology,
@@ -151,32 +187,4 @@ export const useTerminology = (code: string, fallback?: string): string => {
     (t) => t.kode_entity.toUpperCase() === code.toUpperCase()
   );
   return matched?.label_custom || matched?.label_default || fallback || code;
-};
-
-const DEFAULT_CORE_FEATURES: Record<string, boolean> = {
-  UJIAN: true,
-  RUBRIK: true,
-  TARGET: true,
-  BLOG: true,
-  PORTAL_WALI: true,
-};
-
-export const useFeature = (code: string): boolean => {
-  const { features } = useTenant();
-  const normalized = code?.toUpperCase();
-  const matched = features?.find(
-    (f) => f.feature_code?.toUpperCase() === normalized
-  );
-  if (matched !== undefined) {
-    return matched.enabled;
-  }
-  return DEFAULT_CORE_FEATURES[normalized] ?? false;
-};
-
-export const useFeatureConfig = <T = unknown>(code: string): T | null => {
-  const { features } = useTenant();
-  const matched = features?.find(
-    (f) => f.feature_code?.toUpperCase() === code?.toUpperCase()
-  );
-  return (matched?.config as T) ?? null;
 };

@@ -12,7 +12,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { SettingItem } from "./SettingItem";
 import { useTerminology } from "@/hooks/useTerminology";
-import { useFeature } from "@/hooks/useFeature";
+import { useFeature } from "@/lib/hooks/useFeature";
 
 interface KurikulumSectionProps {
   isKepala: boolean;
@@ -31,6 +31,7 @@ export function KurikulumSection({
 
   const isTargetEnabled = useFeature("TARGET");
   const isUjianEnabled = useFeature("UJIAN");
+  const isRubrikEnabled = useFeature("RUBRIK");
 
   const q = searchQuery.toLowerCase().trim();
 
@@ -102,7 +103,7 @@ export function KurikulumSection({
       onClick: () => onNavigate("/kepala-muhafidz/settings/rubrik"),
       keywords:
         "rubrik penilaian template kriteria bobot tajwid kelancaran standar nilai scoring",
-      visible: isKepala,
+      visible: isKepala && isRubrikEnabled,
     },
     {
       id: "target-setoran",

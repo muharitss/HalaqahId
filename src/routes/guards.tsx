@@ -5,6 +5,7 @@ import { Role, isKepalaRole } from "@/types/domain/enums";
 import { Spinner } from "@/components/ui/spinner";
 import { NoHalaqahView } from "@/features/halaqah/pages/NoHalaqah";
 import { useFeature } from "@/lib/hooks/useFeature";
+import { useTenant } from "@/store/tenant-context";
 import type { AuthUser } from "@/types/domain/auth";
 
 export function isPlatformSuperadminUser(
@@ -123,8 +124,13 @@ export const FeatureRouteGuard = ({
   redirectTo?: string;
   children?: React.ReactNode;
 }) => {
+  const { isLoading: isTenantLoading } = useTenant();
+  const { user, isLoading: isAuthLoading } = useAuth();
   const enabled = useFeature(code);
-  const { user } = useAuth();
+
+  if (isAuthLoading || isTenantLoading) {
+    return <LoadingScreen />;
+  }
 
   if (!enabled) {
     const fallbackPath =

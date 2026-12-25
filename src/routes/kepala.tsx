@@ -211,7 +211,11 @@ export const kepalaRoutes: RouteObject[] = [
   },
   {
     path: "/kepala-muhafidz/settings/rubrik",
-    element: <KelolaRubrikPage />,
+    element: (
+      <FeatureRouteGuard code="RUBRIK">
+        <KelolaRubrikPage />
+      </FeatureRouteGuard>
+    ),
   },
   {
     path: "/kepala-muhafidz/settings/roles",

@@ -31,6 +31,7 @@ import { KeteranganInput } from "./KeteranganInput";
 import { FormFooter } from "./FormFooter";
 import { CheckErrorBanner, CheckingIndicator, EditModeBanner } from "../../../components/SetoranModeBanner";
 import { RubrikScoring } from "../../../components/RubrikScoring";
+import { useFeature } from "@/lib/hooks/useFeature";
 
 
 interface SetoranFormProps {
@@ -111,9 +112,10 @@ export function SetoranForm({
     return kategoriList.find((k) => k.id_kategori === selectedKategoriId);
   }, [kategoriList, selectedKategoriId]);
 
+  const isRubrikEnabled = useFeature("RUBRIK");
   const activeRubrik = selectedKategoriObj?.rubrik;
   const rubrikKriteria = useMemo(() => activeRubrik?.kriteria || [], [activeRubrik]);
-  const hasRubrik = rubrikKriteria.length > 0;
+  const hasRubrik = isRubrikEnabled && rubrikKriteria.length > 0;
 
   useEffect(() => {
     if (hasRubrik) {

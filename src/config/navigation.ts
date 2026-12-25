@@ -124,7 +124,7 @@ export function getNavigationGroups(
           { label: "Program Tahfidz", path: "/kepala-muhafidz/program", icon: BookMarked },
           { label: "Kalender Akademik", path: "/kepala-muhafidz/akademik", icon: CalendarDays },
           { label: "Hari Libur", path: "/kepala-muhafidz/akademik/hari-libur", icon: CalendarOff },
-          { label: "Rubrik Penilaian", path: "/kepala-muhafidz/settings/rubrik", icon: ClipboardCheck },
+          { label: "Rubrik Penilaian", path: "/kepala-muhafidz/settings/rubrik", icon: ClipboardCheck, featureCode: "RUBRIK" },
           { label: "Kategori Setoran", path: "/kepala-muhafidz/settings/kategori", icon: Layers },
           { label: "Form Setoran", path: "/kepala-muhafidz/settings/form-setoran", icon: Sliders },
           { label: "Target Setoran", path: "/kepala-muhafidz/settings/target", icon: Target, featureCode: "TARGET" },

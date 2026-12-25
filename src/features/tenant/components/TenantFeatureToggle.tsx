@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Card,
   CardHeader,
@@ -20,6 +20,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { useTenantFeatures, useUpdateTenantFeature } from "../hooks/useTenants";
+import { isFeatureCodeEnabled } from "@/lib/hooks/useFeature";
 
 interface TenantFeatureToggleProps {
   tenantId: number;
@@ -68,15 +69,19 @@ const FEATURE_DEFINITIONS: FeatureMeta[] = [
 export function TenantFeatureToggle({ tenantId }: TenantFeatureToggleProps) {
   const { data: features, isLoading, isError, refetch } = useTenantFeatures(tenantId);
   const updateMutation = useUpdateTenantFeature(tenantId);
-  const [togglingCode, setTogglingCode] = useState<string | null>(null);
+  const [pendingCodes, setPendingCodes] = useState<Set<string>>(() => new Set());
 
-  const isFeatureEnabled = (code: string): boolean => {
-    const feat = features?.find((f) => f.feature_code.toUpperCase() === code.toUpperCase());
-    return feat ? feat.enabled : true; // Default true as per backend
-  };
+  useEffect(() => {
+    setPendingCodes(new Set());
+  }, [tenantId]);
 
   const handleToggle = async (code: string, currentEnabled: boolean) => {
-    setTogglingCode(code);
+    if (pendingCodes.has(code)) return;
+    setPendingCodes((prev) => {
+      const next = new Set(prev);
+      next.add(code);
+      return next;
+    });
     try {
       await updateMutation.mutateAsync({
         feature_code: code,
@@ -85,7 +90,11 @@ export function TenantFeatureToggle({ tenantId }: TenantFeatureToggleProps) {
     } catch {
       // Handled in hook toast
     } finally {
-      setTogglingCode(null);
+      setPendingCodes((prev) => {
+        const next = new Set(prev);
+        next.delete(code);
+        return next;
+      });
     }
   };
 
@@ -131,8 +140,8 @@ export function TenantFeatureToggle({ tenantId }: TenantFeatureToggleProps) {
       <CardContent className="space-y-3">
         {FEATURE_DEFINITIONS.map((feat) => {
           const Icon = feat.icon;
-          const enabled = isFeatureEnabled(feat.code);
-          const isPending = togglingCode === feat.code;
+          const enabled = isFeatureCodeEnabled(features, feat.code);
+          const isPending = pendingCodes.has(feat.code);
 
           return (
             <div
@@ -184,6 +193,7 @@ export function TenantFeatureToggle({ tenantId }: TenantFeatureToggleProps) {
                   variant={enabled ? "default" : "outline"}
                   onClick={() => handleToggle(feat.code, enabled)}
                   disabled={isPending}
+                  aria-label={`${enabled ? "Matikan" : "Aktifkan"} ${feat.name}`}
                   className="h-8 gap-1.5 min-w-[90px]"
                 >
                   {isPending ? (

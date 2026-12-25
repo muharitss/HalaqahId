@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SettingItem } from "./SettingItem";
 import { useTerminology } from "@/hooks/useTerminology";
-import { useFeature } from "@/hooks/useFeature";
+import { useFeature } from "@/lib/hooks/useFeature";
 
 interface InformasiSectionProps {
   isKepala: boolean;

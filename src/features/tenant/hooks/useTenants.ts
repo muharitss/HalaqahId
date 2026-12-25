@@ -180,10 +180,12 @@ export function useUpdateTenantFeature(id: number) {
   return useMutation({
     mutationFn: (payload: UpdateTenantFeaturePayload) =>
       tenantAdminApi.updateFeature(id, payload),
-    onSuccess: () => {
+    onSuccess: (updated) => {
       queryClient.invalidateQueries({ queryKey: TENANT_QUERY_KEYS.features(id) });
       queryClient.invalidateQueries({ queryKey: ["tenant-features", id] });
-      toast.success("Fitur tenant berhasil diperbarui");
+      toast.success(
+        `Fitur ${updated.feature_code} berhasil ${updated.enabled ? "diaktifkan" : "dinonaktifkan"}`
+      );
     },
     onError: (err: unknown) => {
       const error = err as { response?: { data?: { message?: string } }; message?: string };
