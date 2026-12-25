@@ -2,18 +2,22 @@ import { useMemo } from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TrendingUp } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { TrendingUp, RefreshCw } from "lucide-react";
 import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
-import type { TenantListItem } from "@/features/tenant/types";
+import type { TenantGrowthPoint } from "@/features/sekolah/api/services/sekolahService";
+import { prepareTenantGrowthChartData } from "../utils/superadmin.utils";
 
 interface TenantGrowthChartProps {
-  tenants: TenantListItem[];
+  data?: TenantGrowthPoint[];
   isLoading: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
 }
 
 const chartConfig = {
@@ -23,42 +27,13 @@ const chartConfig = {
   },
 } satisfies ChartConfig;
 
-export function TenantGrowthChart({ tenants, isLoading }: TenantGrowthChartProps) {
-  const chartData = useMemo(() => {
-    if (!tenants || tenants.length === 0) {
-      // Default fallback months if no tenants yet
-      const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun"];
-      return months.map((m, idx) => ({ bulan: m, total: idx + 1 }));
-    }
-
-    // Group tenant creation by month
-    const monthCounts: Record<string, number> = {};
-    const sorted = [...tenants].sort((a, b) => {
-      const da = a.created_at ? new Date(a.created_at).getTime() : 0;
-      const db = b.created_at ? new Date(b.created_at).getTime() : 0;
-      return da - db;
-    });
-
-    let cumulative = 0;
-    sorted.forEach((t) => {
-      const d = t.created_at ? new Date(t.created_at) : new Date();
-      const monthLabel = d.toLocaleDateString("id-ID", { month: "short", year: "2-digit" });
-      cumulative += 1;
-      monthCounts[monthLabel] = cumulative;
-    });
-
-    const entries = Object.entries(monthCounts).map(([bulan, total]) => ({
-      bulan,
-      total,
-    }));
-
-    // If only 1 entry, pad with previous month
-    if (entries.length === 1) {
-      return [{ bulan: "Prev", total: 0 }, entries[0]];
-    }
-
-    return entries;
-  }, [tenants]);
+export function TenantGrowthChart({
+  data,
+  isLoading,
+  isError = false,
+  onRetry,
+}: TenantGrowthChartProps) {
+  const chartData = useMemo(() => prepareTenantGrowthChartData(data), [data]);
 
   return (
     <Card className="shadow-sm">
@@ -70,7 +45,7 @@ export function TenantGrowthChart({ tenants, isLoading }: TenantGrowthChartProps
               Pertumbuhan Tenant
             </CardTitle>
             <CardDescription className="text-xs">
-              Akumulasi pendaftaran tenant baru per bulan
+              Akumulasi pendaftaran tenant baru per bulan (WIB)
             </CardDescription>
           </div>
         </div>
@@ -78,6 +53,20 @@ export function TenantGrowthChart({ tenants, isLoading }: TenantGrowthChartProps
       <CardContent className="px-2 pb-4">
         {isLoading ? (
           <Skeleton className="h-[220px] w-full" />
+        ) : isError ? (
+          <div className="h-[220px] flex flex-col items-center justify-center gap-3 text-center px-4">
+            <p className="text-xs text-destructive">Gagal memuat data pertumbuhan tenant.</p>
+            {onRetry && (
+              <Button variant="outline" size="sm" onClick={onRetry} className="h-7 text-xs">
+                <RefreshCw className="h-3 w-3 mr-1.5" />
+                Coba Lagi
+              </Button>
+            )}
+          </div>
+        ) : chartData.length === 0 ? (
+          <div className="h-[220px] flex items-center justify-center text-xs text-muted-foreground">
+            Belum ada data pertumbuhan tenant.
+          </div>
         ) : (
           <ChartContainer config={chartConfig} className="h-[220px] w-full min-w-0">
             <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>

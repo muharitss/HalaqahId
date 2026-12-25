@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -19,13 +19,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Search, ChevronLeft, ChevronRight, School } from "lucide-react";
+import { Search, ChevronLeft, ChevronRight, School, RefreshCw } from "lucide-react";
 import type { SekolahWithCount, JenisLembaga } from "@/types/domain/sekolah";
 import { JENIS_LEMBAGA_LABEL, JENIS_LEMBAGA_OPTIONS } from "@/types/domain/sekolah";
 
 interface SekolahTableProps {
   sekolahList: SekolahWithCount[];
   isLoading: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
   search: string;
   onSearch: (val: string) => void;
   page: number;
@@ -37,11 +39,11 @@ interface SekolahTableProps {
   onDetail: (sekolah: SekolahWithCount) => void;
 }
 
-
-
 export function SekolahTable({
   sekolahList,
   isLoading,
+  isError = false,
+  onRetry,
   search,
   onSearch,
   page,
@@ -54,19 +56,35 @@ export function SekolahTable({
 }: SekolahTableProps) {
   const [inputVal, setInputVal] = useState(search);
 
+  useEffect(() => {
+    setInputVal(search);
+  }, [search]);
+
+  const commitSearch = () => {
+    if (inputVal.trim() !== search.trim()) {
+      onSearch(inputVal);
+    }
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") onSearch(inputVal);
+    if (e.key === "Enter") commitSearch();
   };
 
   const lokasi = (s: SekolahWithCount) =>
     [s.kota, s.provinsi].filter(Boolean).join(", ") || s.alamat || "-";
+
+  const hasActiveFilter = Boolean(search.trim()) || filterJenis !== "ALL";
 
   return (
     <CardContent className="p-0 border rounded-xl overflow-hidden bg-card shadow-sm">
       {/* Toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 border-b">
         <p className="text-sm text-muted-foreground">
-          {isLoading ? "Memuat data..." : `${total} sekolah terdaftar`}
+          {isLoading
+            ? "Memuat data..."
+            : isError
+            ? "Gagal memuat data sekolah"
+            : `${total} sekolah terdaftar`}
         </p>
         <div className="flex flex-col sm:flex-row gap-2">
           <Select
@@ -94,7 +112,7 @@ export function SekolahTable({
               value={inputVal}
               onChange={(e) => setInputVal(e.target.value)}
               onKeyDown={handleKeyDown}
-              onBlur={() => onSearch(inputVal)}
+              onBlur={commitSearch}
             />
           </div>
         </div>
@@ -129,12 +147,28 @@ export function SekolahTable({
                 <TableCell><Skeleton className="h-8 w-16 ml-auto" /></TableCell>
               </TableRow>
             ))
+          ) : isError ? (
+            <TableRow>
+              <TableCell colSpan={6} className="text-center py-12">
+                <p className="text-sm text-destructive mb-3">
+                  Gagal memuat daftar sekolah. Silakan coba lagi.
+                </p>
+                {onRetry && (
+                  <Button variant="outline" size="sm" onClick={onRetry}>
+                    <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
+                    Coba Lagi
+                  </Button>
+                )}
+              </TableCell>
+            </TableRow>
           ) : sekolahList.length === 0 ? (
             <TableRow>
               <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
                 <School className="h-8 w-8 mx-auto mb-2 opacity-30" />
                 <p className="text-sm">
-                  {search ? "Tidak ada sekolah yang cocok dengan pencarian" : "Belum ada data sekolah"}
+                  {hasActiveFilter
+                    ? "Tidak ada sekolah yang cocok dengan pencarian atau filter"
+                    : "Belum ada data sekolah"}
                 </p>
               </TableCell>
             </TableRow>
@@ -167,10 +201,10 @@ export function SekolahTable({
                   {lokasi(s)}
                 </TableCell>
                 <TableCell className="text-center hidden sm:table-cell text-sm">
-                  {s._count.santri}
+                  {s._count?.santri ?? 0}
                 </TableCell>
                 <TableCell className="text-center hidden sm:table-cell text-sm">
-                  {s._count.halaqah}
+                  {s._count?.halaqah ?? 0}
                 </TableCell>
                 <TableCell className="text-right">
                   <Button variant="outline" size="sm" onClick={() => onDetail(s)}>
@@ -192,6 +226,7 @@ export function SekolahTable({
               size="icon"
               variant="outline"
               className="h-7 w-7"
+              aria-label="Halaman sebelumnya"
               disabled={page <= 1}
               onClick={() => onPageChange(page - 1)}
             >
@@ -201,6 +236,7 @@ export function SekolahTable({
               size="icon"
               variant="outline"
               className="h-7 w-7"
+              aria-label="Halaman berikutnya"
               disabled={page >= totalPages}
               onClick={() => onPageChange(page + 1)}
             >

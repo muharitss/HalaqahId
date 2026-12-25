@@ -1,44 +1,33 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { Button } from "@/components/ui/button";
+import { RefreshCw } from "lucide-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faDatabase, faClock, faMicrochip } from "@fortawesome/free-solid-svg-icons";
-
-interface HealthData {
-  status: string;
-  dbLatencyMs: number;
-  memoryUsage: {
-    rss: number;
-    heapTotal: number;
-    heapUsed: number;
-  };
-  uptime: number;
-}
+import type { SuperadminHealthData } from "@/features/sekolah/api/services/sekolahService";
+import {
+  formatUptime,
+  calculateHeapPercent,
+  getHealthStatusMeta,
+} from "../utils/superadmin.utils";
 
 interface SystemHealthPanelProps {
-  health?: HealthData;
+  health?: SuperadminHealthData;
   isLoading: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
 }
 
-export function SystemHealthPanel({ health, isLoading }: SystemHealthPanelProps) {
-  const formatUptime = (seconds: number): string => {
-    const days = Math.floor(seconds / (3600 * 24));
-    const hours = Math.floor((seconds % (3600 * 24)) / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    const secs = seconds % 60;
-
-    const parts = [];
-    if (days > 0) parts.push(`${days} hari`);
-    if (hours > 0) parts.push(`${hours} jam`);
-    if (minutes > 0) parts.push(`${minutes} menit`);
-    if (secs > 0 || parts.length === 0) parts.push(`${secs} detik`);
-
-    return parts.join(", ");
-  };
-
+export function SystemHealthPanel({
+  health,
+  isLoading,
+  isError = false,
+  onRetry,
+}: SystemHealthPanelProps) {
   const getLatencyColor = (ms: number): string => {
-    if (ms < 50) return "text-emerald-500 bg-emerald-500/10 border-emerald-500/20";
-    if (ms < 150) return "text-amber-500 bg-amber-500/10 border-amber-500/20";
-    return "text-red-500 bg-red-500/10 border-red-500/20";
+    if (ms < 50) return "text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20";
+    if (ms < 150) return "text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20";
+    return "text-red-600 dark:text-red-400 bg-red-500/10 border-red-500/20";
   };
 
   const getLatencyStatus = (ms: number): string => {
@@ -47,7 +36,7 @@ export function SystemHealthPanel({ health, isLoading }: SystemHealthPanelProps)
     return "Mengalami Latensi Tinggi";
   };
 
-  if (isLoading || !health) {
+  if (isLoading) {
     return (
       <Card>
         <CardHeader>
@@ -61,7 +50,30 @@ export function SystemHealthPanel({ health, isLoading }: SystemHealthPanelProps)
     );
   }
 
-  const memoryPercent = Math.min(100, Math.round((health.memoryUsage.heapUsed / health.memoryUsage.heapTotal) * 100));
+  if (isError || !health) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Status Kesehatan Server</CardTitle>
+          <CardDescription>Metrik server tidak dapat dimuat saat ini.</CardDescription>
+        </CardHeader>
+        <CardContent className="h-[210px] flex flex-col items-center justify-center gap-3 text-center">
+          <p className="text-xs text-destructive">
+            {isError ? "Gagal mengambil status kesehatan server." : "Data kesehatan server belum tersedia."}
+          </p>
+          {onRetry && (
+            <Button variant="outline" size="sm" onClick={onRetry} className="h-7 text-xs">
+              <RefreshCw className="h-3 w-3 mr-1.5" />
+              Coba Lagi
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const memoryPercent = calculateHeapPercent(health.memoryUsage.heapUsed, health.memoryUsage.heapTotal);
+  const statusMeta = getHealthStatusMeta(health.status);
 
   return (
     <Card className="h-full">
@@ -69,11 +81,17 @@ export function SystemHealthPanel({ health, isLoading }: SystemHealthPanelProps)
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="text-base font-bold">Status Kesehatan Server</CardTitle>
-            <CardDescription>Metrik infrastruktur platform secara real-time</CardDescription>
+            <CardDescription>
+              Metrik infrastruktur real-time &middot; Status: {statusMeta.label}
+            </CardDescription>
           </div>
-          <span className="flex h-2.5 w-2.5 relative">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+          <span className="flex h-2.5 w-2.5 relative" title={statusMeta.label}>
+            {statusMeta.animate && (
+              <span
+                className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${statusMeta.pingClass}`}
+              />
+            )}
+            <span className={`relative inline-flex rounded-full h-2.5 w-2.5 ${statusMeta.dotClass}`} />
           </span>
         </div>
       </CardHeader>
@@ -81,11 +99,11 @@ export function SystemHealthPanel({ health, isLoading }: SystemHealthPanelProps)
         {/* DATABASE LATENCY */}
         <div className="flex items-center justify-between border-b pb-3">
           <div className="flex items-center gap-3">
-            <div className="h-8 w-8 rounded bg-blue-500/10 text-blue-600 flex items-center justify-center shrink-0">
+            <div className="h-8 w-8 rounded bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
               <FontAwesomeIcon icon={faDatabase} className="text-sm" />
             </div>
             <div>
-              <div className="text-xs font-semibold text-slate-500">Koneksi Database</div>
+              <div className="text-xs font-semibold text-muted-foreground">Koneksi Database</div>
               <div className="text-[10px] text-muted-foreground">{getLatencyStatus(health.dbLatencyMs)}</div>
             </div>
           </div>
@@ -98,20 +116,20 @@ export function SystemHealthPanel({ health, isLoading }: SystemHealthPanelProps)
         <div className="border-b pb-3 space-y-1.5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="h-8 w-8 rounded bg-purple-500/10 text-purple-600 flex items-center justify-center shrink-0">
+              <div className="h-8 w-8 rounded bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
                 <FontAwesomeIcon icon={faMicrochip} className="text-sm" />
               </div>
               <div>
-                <div className="text-xs font-semibold text-slate-500">Penggunaan Memori (Heap)</div>
+                <div className="text-xs font-semibold text-muted-foreground">Penggunaan Memori (Heap)</div>
                 <div className="text-[10px] text-muted-foreground">RSS: {health.memoryUsage.rss} MB</div>
               </div>
             </div>
-            <span className="text-xs font-bold text-slate-700">
+            <span className="text-xs font-bold text-foreground">
               {health.memoryUsage.heapUsed} MB / {health.memoryUsage.heapTotal} MB
             </span>
           </div>
           <div className="space-y-1">
-            <Progress value={memoryPercent} className="h-1.5 bg-slate-100" />
+            <Progress value={memoryPercent} className="h-1.5 bg-muted" />
             <div className="flex justify-between text-[9px] text-muted-foreground">
               <span>Heap Used ({memoryPercent}%)</span>
               <span>Heap Allocation</span>
@@ -122,15 +140,18 @@ export function SystemHealthPanel({ health, isLoading }: SystemHealthPanelProps)
         {/* PROCESS UPTIME */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="h-8 w-8 rounded bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
+            <div className="h-8 w-8 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <FontAwesomeIcon icon={faClock} className="text-sm" />
             </div>
             <div>
-              <div className="text-xs font-semibold text-slate-500">Uptime Server</div>
+              <div className="text-xs font-semibold text-muted-foreground">Uptime Server</div>
               <div className="text-[10px] text-muted-foreground">Aktif Sejak Server Dijalankan</div>
             </div>
           </div>
-          <span className="text-xs font-bold text-slate-700 max-w-[150px] text-right truncate" title={formatUptime(health.uptime)}>
+          <span
+            className="text-xs font-bold text-foreground max-w-[150px] text-right truncate"
+            title={formatUptime(health.uptime)}
+          >
             {formatUptime(health.uptime)}
           </span>
         </div>

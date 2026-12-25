@@ -1,22 +1,28 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { isPlatformSuperadminUser } from "@/routes/guards";
 import { useSekolahList } from "@/features/sekolah/hooks/useSekolahList";
+import { sekolahService } from "@/features/sekolah/api/services/sekolahService";
+import { useAuditLogs } from "@/features/auth/api/queries/useAuditLogs";
 import { SuperadminKpiCards } from "../components/SuperadminKpiCards";
 import { SekolahTable } from "../components/SekolahTable";
 import { JenisLembagaChart } from "../components/JenisLembagaChart";
 import { TenantGrowthChart } from "../components/TenantGrowthChart";
 import { RecentActivityCard } from "../components/RecentActivityCard";
 import { SekolahDetailSheet } from "../components/SekolahDetailSheet";
-import type { SekolahWithCount, JenisLembaga } from "@/types/domain/sekolah";
-import { useQuery } from "@tanstack/react-query";
-import { sekolahService } from "@/features/sekolah/api/services/sekolahService";
 import { SystemHealthPanel } from "../components/SystemHealthPanel";
-import { tenantAdminApi } from "@/features/tenant/api/tenant-admin.api";
-import { useAuditLogs } from "@/features/auth/api/queries/useAuditLogs";
+import type { SekolahWithCount, JenisLembaga } from "@/types/domain/sekolah";
 
 export function SuperadminDashboard() {
+  const { user } = useAuth();
+  const isPlatformSuperadmin = isPlatformSuperadminUser(user);
+
   const {
     sekolahList,
     isLoading,
+    isError: isSekolahError,
+    refetch: refetchSekolah,
     search,
     setSearch,
     page,
@@ -25,43 +31,56 @@ export function SuperadminDashboard() {
     total,
     filterJenis,
     setFilterJenis,
-    kpi,
-    jenisDistribusi,
   } = useSekolahList();
 
   const [selectedSekolah, setSelectedSekolah] = useState<SekolahWithCount | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
 
-  // Fetch live server health and database global counts
-  const { data: healthData, isLoading: isHealthLoading } = useQuery({
+  // Scoped aggregate summary (global for platform superadmin, tenant-scoped otherwise)
+  const {
+    data: summaryData,
+    isLoading: isSummaryLoading,
+    isError: isSummaryError,
+    refetch: refetchSummary,
+  } = useQuery({
+    queryKey: ["superadmin-dashboard-summary", isPlatformSuperadmin ? "platform" : user?.id_tenant ?? 0],
+    queryFn: async () => {
+      const res = await sekolahService.getSuperadminSummary();
+      return res.data;
+    },
+  });
+
+  // Live server health metrics (Platform Superadmin only)
+  const {
+    data: healthData,
+    isLoading: isHealthLoading,
+    isError: isHealthError,
+    refetch: refetchHealth,
+  } = useQuery({
     queryKey: ["superadmin-system-health"],
     queryFn: async () => {
       const res = await sekolahService.getSystemHealth();
       return res.data;
     },
-    refetchInterval: 30000, // Auto refresh every 30s
+    enabled: isPlatformSuperadmin,
+    refetchInterval: 30000,
   });
 
-  // Fetch tenants for tenant count & monthly growth chart
-  const { data: tenantResult, isLoading: isTenantsLoading } = useQuery({
-    queryKey: ["superadmin-tenants-summary"],
-    queryFn: async () => {
-      return await tenantAdminApi.listTenants({ limit: 100 });
-    },
-  });
+  // Recent audit logs for activity feed
+  const {
+    data: auditLogData,
+    isLoading: isLogsLoading,
+    isError: isLogsError,
+    refetch: refetchLogs,
+  } = useAuditLogs({ limit: 6 });
 
-  // Fetch recent audit logs for activity feed
-  const { data: auditLogData, isLoading: isLogsLoading } = useAuditLogs({ limit: 6 });
-
-  const tenants = tenantResult?.tenants || [];
-  const totalTenantCount = tenantResult?.meta?.total ?? tenants.length;
-
+  const stats = summaryData?.stats ?? healthData?.stats;
   const platformKpis = {
-    totalTenant: totalTenantCount,
-    totalSekolah: healthData?.stats?.totalSchools ?? kpi.totalSekolah,
-    totalSantri: healthData?.stats?.totalSantri ?? kpi.totalSantri,
-    totalHalaqah: healthData?.stats?.totalHalaqah ?? kpi.totalHalaqah,
-    totalUser: healthData?.stats?.totalUsers ?? kpi.totalUser,
+    totalTenant: stats?.totalTenants ?? 0,
+    totalSekolah: stats?.totalSchools ?? 0,
+    totalSantri: stats?.totalSantri ?? 0,
+    totalHalaqah: stats?.totalHalaqah ?? 0,
+    totalUser: stats?.totalUsers ?? 0,
   };
 
   const handleDetail = (sekolah: SekolahWithCount) => {
@@ -78,31 +97,59 @@ export function SuperadminDashboard() {
             Superadmin Dashboard
           </h3>
           <p className="text-sm text-muted-foreground mt-1 mb-0">
-            Monitor semua tenant sekolah dan aktivitas platform secara terpusat.
+            {isPlatformSuperadmin
+              ? "Monitor semua tenant sekolah dan aktivitas platform secara terpusat."
+              : "Monitor unit sekolah dan aktivitas tenant Anda secara terpusat."}
           </p>
         </div>
       </div>
 
       {/* KPI Cards */}
-      <SuperadminKpiCards kpi={platformKpis} isLoading={isLoading || isHealthLoading || isTenantsLoading} />
+      <SuperadminKpiCards
+        kpi={platformKpis}
+        isLoading={isSummaryLoading}
+        isPlatformSuperadmin={isPlatformSuperadmin}
+        isError={isSummaryError}
+        onRetry={() => refetchSummary()}
+      />
 
-      {/* Section: Pertumbuhan Tenant & Recent Activity */}
-      <div className="grid gap-5 grid-cols-1 lg:grid-cols-5">
-        <div className="lg:col-span-3">
-          <TenantGrowthChart tenants={tenants} isLoading={isTenantsLoading} />
+      {/* Section: Growth Chart (Platform only) & Recent Activity */}
+      {isPlatformSuperadmin ? (
+        <div className="grid gap-5 grid-cols-1 lg:grid-cols-5">
+          <div className="lg:col-span-3">
+            <TenantGrowthChart
+              data={summaryData?.tenantGrowth}
+              isLoading={isSummaryLoading}
+              isError={isSummaryError}
+              onRetry={() => refetchSummary()}
+            />
+          </div>
+          <div className="lg:col-span-2">
+            <RecentActivityCard
+              logs={auditLogData?.data || []}
+              isLoading={isLogsLoading}
+              isError={isLogsError}
+              onRetry={() => refetchLogs()}
+            />
+          </div>
         </div>
-        <div className="lg:col-span-2">
-          <RecentActivityCard logs={auditLogData?.data || []} isLoading={isLogsLoading} />
-        </div>
-      </div>
+      ) : (
+        <RecentActivityCard
+          logs={auditLogData?.data || []}
+          isLoading={isLogsLoading}
+          isError={isLogsError}
+          onRetry={() => refetchLogs()}
+        />
+      )}
 
-      {/* Section: Tenant Table + Health & Jenis */}
+      {/* Section: Sekolah Table + Jenis & Health (Platform only) */}
       <div className="grid gap-5 grid-cols-1 lg:grid-cols-5">
-        {/* Tenant Table — 3/5 */}
         <div className="lg:col-span-3">
           <SekolahTable
             sekolahList={sekolahList}
             isLoading={isLoading}
+            isError={isSekolahError}
+            onRetry={() => refetchSekolah()}
             search={search}
             onSearch={setSearch}
             page={page}
@@ -115,10 +162,21 @@ export function SuperadminDashboard() {
           />
         </div>
 
-        {/* Sidebar Widgets — 2/5 */}
         <div className="lg:col-span-2 flex flex-col gap-5">
-          <JenisLembagaChart data={jenisDistribusi} isLoading={isLoading} />
-          <SystemHealthPanel health={healthData?.health} isLoading={isHealthLoading} />
+          <JenisLembagaChart
+            data={summaryData?.jenisDistribution || []}
+            isLoading={isSummaryLoading}
+            isError={isSummaryError}
+            onRetry={() => refetchSummary()}
+          />
+          {isPlatformSuperadmin && (
+            <SystemHealthPanel
+              health={healthData?.health}
+              isLoading={isHealthLoading}
+              isError={isHealthError}
+              onRetry={() => refetchHealth()}
+            />
+          )}
         </div>
       </div>
 

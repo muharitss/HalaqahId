@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { useSekolahQueryList } from "../api/queries/useSekolahQueryList";
 import type { SekolahWithCount, JenisLembaga } from "@/types/domain/sekolah";
 
@@ -9,46 +9,35 @@ export const useSekolahList = () => {
   const [page, setPage] = useState(1);
   const [filterJenis, setFilterJenis] = useState<JenisLembaga | "ALL">("ALL");
 
-  const { data, isLoading, isError, refetch } = useSekolahQueryList(page, PAGE_SIZE, search);
+  const { data, isLoading, isError, refetch } = useSekolahQueryList(
+    page,
+    PAGE_SIZE,
+    search,
+    filterJenis
+  );
 
   const sekolahList: SekolahWithCount[] = data?.data ?? [];
-  const total: number = (data as any)?.pagination?.total ?? sekolahList.length;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-
-  // Client-side filter by jenis_lembaga (since backend doesn't support it yet)
-  const filteredList = useMemo(() => {
-    if (filterJenis === "ALL") return sekolahList;
-    return sekolahList.filter((s) => s.jenis_lembaga === filterJenis);
-  }, [sekolahList, filterJenis]);
-
-  // KPI aggregations
-  const kpi = useMemo(() => {
-    const totalSekolah = total;
-    const totalSantri = sekolahList.reduce((acc, s) => acc + (s._count?.santri ?? 0), 0);
-    const totalHalaqah = sekolahList.reduce((acc, s) => acc + (s._count?.halaqah ?? 0), 0);
-    const totalUser = sekolahList.reduce((acc, s) => acc + (s._count?.users ?? 0), 0);
-    return { totalSekolah, totalSantri, totalHalaqah, totalUser };
-  }, [sekolahList, total]);
-
-  // Chart data: distribusi jenis lembaga
-  const jenisDistribusi = useMemo(() => {
-    const counts: Record<string, number> = {};
-    sekolahList.forEach((s) => {
-      const jenis = s.jenis_lembaga || "Lainnya";
-      counts[jenis] = (counts[jenis] || 0) + 1;
-    });
-    return Object.entries(counts)
-      .filter(([, v]) => v > 0)
-      .map(([name, value]) => ({ name, value }));
-  }, [sekolahList]);
+  const total: number = data?.pagination?.total ?? sekolahList.length;
+  const totalPages: number = Math.max(
+    1,
+    data?.pagination?.totalPages ?? Math.ceil(total / PAGE_SIZE)
+  );
 
   const handleSearch = (value: string) => {
-    setSearch(value);
+    const trimmed = value.trim();
+    if (trimmed === search.trim()) return;
+    setSearch(trimmed);
+    setPage(1);
+  };
+
+  const handleFilterJenis = (value: JenisLembaga | "ALL") => {
+    if (value === filterJenis) return;
+    setFilterJenis(value);
     setPage(1);
   };
 
   return {
-    sekolahList: filteredList,
+    sekolahList,
     isLoading,
     isError,
     refetch,
@@ -59,8 +48,6 @@ export const useSekolahList = () => {
     totalPages,
     total,
     filterJenis,
-    setFilterJenis,
-    kpi,
-    jenisDistribusi,
+    setFilterJenis: handleFilterJenis,
   };
 };

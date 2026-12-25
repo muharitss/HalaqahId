@@ -120,7 +120,7 @@ export interface Sekolah {
   visi?: string | null;
   misi?: string | null;
   // Display & timestamps
-  display_token: string;
+  display_token?: string;
   slug?: string | null;
   sop_config?: SOPConfig | null;
   form_setoran_config?: any;
@@ -137,11 +137,6 @@ export interface SekolahCount {
 
 export interface SekolahWithCount extends Sekolah {
   _count: SekolahCount;
-}
-
-export interface SekolahListResponse {
-  data: SekolahWithCount[];
-  total: number;
 }
 
 export interface UpdateSekolahRequest {

@@ -1,7 +1,8 @@
 import { PieChart, Pie, Cell } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PieChart as PieIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { PieChart as PieIcon, RefreshCw } from "lucide-react";
 import {
   ChartContainer,
   ChartTooltip,
@@ -20,6 +21,8 @@ interface JenisData {
 interface JenisLembagaChartProps {
   data: JenisData[];
   isLoading: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
 }
 
 const COLORS: Record<string, string> = {
@@ -32,18 +35,23 @@ const COLORS: Record<string, string> = {
   PRIVAT: "#ec4899",
   YAYASAN: "#6366f1",
   LAINNYA: "#94a3b8",
+  BELUM_DIISI: "#cbd5e1",
   MADRASAH: "#3b82f6",
   SEKOLAH_UMUM: "#8b5cf6",
   TPA: "#f59e0b",
-  Lainnya: "#94a3b8",
 };
 
 const LABELS: Record<string, string> = {
   ...JENIS_LEMBAGA_LABEL,
-  Lainnya: "Lainnya",
+  BELUM_DIISI: "Belum Diisi",
 };
 
-export function JenisLembagaChart({ data, isLoading }: JenisLembagaChartProps) {
+export function JenisLembagaChart({
+  data,
+  isLoading,
+  isError = false,
+  onRetry,
+}: JenisLembagaChartProps) {
   const chartConfig = data.reduce<ChartConfig>((acc, item) => {
     acc[item.name] = {
       label: LABELS[item.name] ?? item.name,
@@ -64,6 +72,16 @@ export function JenisLembagaChart({ data, isLoading }: JenisLembagaChartProps) {
         {isLoading ? (
           <div className="flex items-center justify-center h-[230px]">
             <Skeleton className="h-40 w-40 rounded-full" />
+          </div>
+        ) : isError ? (
+          <div className="h-[230px] flex flex-col items-center justify-center gap-3 text-center px-4">
+            <p className="text-xs text-destructive">Gagal memuat distribusi jenis lembaga.</p>
+            {onRetry && (
+              <Button variant="outline" size="sm" onClick={onRetry} className="h-7 text-xs">
+                <RefreshCw className="h-3 w-3 mr-1.5" />
+                Coba Lagi
+              </Button>
+            )}
           </div>
         ) : data.length === 0 ? (
           <div className="h-[230px] flex items-center justify-center text-xs text-muted-foreground font-semibold">

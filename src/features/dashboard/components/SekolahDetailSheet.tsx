@@ -66,11 +66,14 @@ export function SekolahDetailSheet({
   if (!sekolah) return null;
 
   const lokasi = [sekolah.kota, sekolah.provinsi].filter(Boolean).join(", ");
-  const terdaftar = new Date(sekolah.created_at).toLocaleDateString("id-ID", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const createdDate = new Date(sekolah.created_at);
+  const terdaftar = Number.isNaN(createdDate.getTime())
+    ? "-"
+    : createdDate.toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      });
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -105,7 +108,7 @@ export function SekolahDetailSheet({
               <div key={label} className="rounded-lg border bg-muted/30 p-3 text-center">
                 <Icon className="h-4 w-4 mx-auto text-muted-foreground mb-1" />
                 <p className="text-xl font-bold leading-none">
-                  {sekolah._count[key]}
+                  {sekolah._count?.[key] ?? 0}
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">{label}</p>
               </div>

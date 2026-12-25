@@ -1,16 +1,61 @@
 import axiosClient from "@/lib/axiosClient";
 import { getErrorMessage } from "@/utils/error";
 import { type ApiResponse } from "@/features/halaqah/api/halaqahService";
+import type { PaginationMeta } from "@/types/api/pagination";
 import {
   type Sekolah,
   type UpdateSekolahRequest,
   type SekolahWithCount,
-  type SekolahListResponse,
+  type JenisLembaga,
   type UserSekolahItem,
   type AssignUserSekolahPayload,
 } from "@/types/domain/sekolah";
 import type { RubrikTemplate } from "@/features/rubrik/types";
 import type { KepalaDashboardSummary } from "@/features/dashboard/types";
+
+export interface SuperadminHealthData {
+  status: string;
+  dbLatencyMs: number;
+  memoryUsage: {
+    rss: number;
+    heapTotal: number;
+    heapUsed: number;
+  };
+  uptime: number;
+}
+
+export interface SuperadminStats {
+  totalTenants?: number;
+  totalSchools: number;
+  totalUsers: number;
+  totalSantri: number;
+  totalHalaqah: number;
+  totalSetoran?: number;
+}
+
+export interface SuperadminHealthResponse {
+  health: SuperadminHealthData;
+  stats: SuperadminStats;
+}
+
+export interface TenantGrowthPoint {
+  month: string;
+  label: string;
+  newTenants: number;
+  total: number;
+}
+
+export interface JenisDistributionItem {
+  name: string;
+  value: number;
+}
+
+export interface SuperadminSummaryResponse {
+  scope: "platform" | "tenant";
+  stats: SuperadminStats;
+  jenisDistribution: JenisDistributionItem[];
+  tenantGrowth?: TenantGrowthPoint[];
+}
 
 export interface KategoriSetoranResponse {
   id_kategori: number;
@@ -26,9 +71,10 @@ export const sekolahService = {
     page?: number;
     limit?: number;
     search?: string;
-  }): Promise<ApiResponse<SekolahWithCount[]> & { pagination?: SekolahListResponse }> => {
+    jenis_lembaga?: JenisLembaga;
+  }): Promise<ApiResponse<SekolahWithCount[]> & { pagination?: PaginationMeta }> => {
     try {
-      const res = await axiosClient.get<ApiResponse<SekolahWithCount[]> & { pagination?: SekolahListResponse }>(
+      const res = await axiosClient.get<ApiResponse<SekolahWithCount[]> & { pagination?: PaginationMeta }>(
         "/sekolah/all",
         { params }
       );
@@ -141,30 +187,25 @@ export const sekolahService = {
     }
   },
 
-  getSystemHealth: async (): Promise<ApiResponse<{
-    health: {
-      status: string;
-      dbLatencyMs: number;
-      memoryUsage: {
-        rss: number;
-        heapTotal: number;
-        heapUsed: number;
-      };
-      uptime: number;
-    };
-    stats: {
-      totalSchools: number;
-      totalUsers: number;
-      totalSantri: number;
-      totalHalaqah: number;
-      totalSetoran: number;
-    };
-  }>> => {
+  getSystemHealth: async (): Promise<ApiResponse<SuperadminHealthResponse>> => {
     try {
-      const res = await axiosClient.get<ApiResponse<any>>("/sekolah/superadmin/health");
+      const res = await axiosClient.get<ApiResponse<SuperadminHealthResponse>>(
+        "/sekolah/superadmin/health"
+      );
       return res.data;
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error, "Gagal mengambil data kesehatan sistem"));
+    }
+  },
+
+  getSuperadminSummary: async (): Promise<ApiResponse<SuperadminSummaryResponse>> => {
+    try {
+      const res = await axiosClient.get<ApiResponse<SuperadminSummaryResponse>>(
+        "/sekolah/superadmin/summary"
+      );
+      return res.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal mengambil ringkasan dashboard superadmin"));
     }
   },
 
