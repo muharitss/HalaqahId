@@ -11,7 +11,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { useAuth } from "@/features/auth/components/auth-provider";
 import { isKepalaRole, Role } from "@/types/domain/enums";
-import { useTerminology } from "@/lib/hooks/useTerminology";
+import { useTerminology } from "@/hooks/useTerminology";
 
 export interface BreadcrumbCrumb {
   label: React.ReactNode;

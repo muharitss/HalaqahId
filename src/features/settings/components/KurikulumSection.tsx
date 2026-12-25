@@ -16,12 +16,14 @@ import { useFeature } from "@/lib/hooks/useFeature";
 
 interface KurikulumSectionProps {
   isKepala: boolean;
+  canManageTerminology?: boolean;
   searchQuery: string;
   onNavigate: (path: string) => void;
 }
 
 export function KurikulumSection({
   isKepala,
+  canManageTerminology = false,
   searchQuery,
   onNavigate,
 }: KurikulumSectionProps) {
@@ -55,7 +57,7 @@ export function KurikulumSection({
       description: `Kustomisasi sebutan istilah ${labelSantri.toLowerCase()}, ${labelHalaqah.toLowerCase()}, ${labelMuhafiz.toLowerCase()}`,
       onClick: () => onNavigate("/kepala-muhafidz/settings/terminology"),
       keywords: `terminologi lembaga glosarium istilah santri santriwati ustadz muhafiz halaqah kobong asrama hujrah ${labelSantri.toLowerCase()} ${labelHalaqah.toLowerCase()} ${labelMuhafiz.toLowerCase()}`,
-      visible: isKepala,
+      visible: canManageTerminology,
     },
     {
       id: "kategori-setoran",

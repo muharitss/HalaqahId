@@ -1,6 +1,7 @@
 import { useTenant } from "@/store/tenant-context";
+import type { TenantTerminology } from "@/types";
 
-const DEFAULT_TERMINOLOGY: Record<string, string> = {
+export const DEFAULT_TERMINOLOGY: Record<string, string> = {
   SANTRI: "Santri",
   HALAQAH: "Halaqah",
   MUHAFIZ: "Muhafiz",
@@ -8,26 +9,44 @@ const DEFAULT_TERMINOLOGY: Record<string, string> = {
 };
 
 /**
+ * Pure helper to resolve a terminology label from a tenant terminology list.
+ * Trims non-empty custom/default labels and falls back to explicit fallback,
+ * system defaults, or the raw code.
+ */
+export function resolveTerminologyLabel(
+  terminology: TenantTerminology[] | undefined,
+  code: string | undefined,
+  fallback?: string
+): string {
+  if (!code || !code.trim()) {
+    return fallback || "";
+  }
+  const upperCode = code.trim().toUpperCase();
+
+  const term = terminology?.find(
+    (t) => t.kode_entity?.toUpperCase() === upperCode
+  );
+
+  const customLabel = term?.label_custom?.trim();
+  if (customLabel) {
+    return customLabel;
+  }
+  const defaultLabel = term?.label_default?.trim();
+  if (defaultLabel) {
+    return defaultLabel;
+  }
+  if (fallback && fallback.trim()) {
+    return fallback.trim();
+  }
+
+  return DEFAULT_TERMINOLOGY[upperCode] || code;
+}
+
+/**
  * Hook to retrieve custom terminology label for a specific entity code (e.g., 'SANTRI', 'HALAQAH', 'MUHAFIZ', 'SEKOLAH').
  * Falls back to tenant default label or predefined system default.
  */
 export function useTerminology(code: string, fallback?: string): string {
   const { terminology } = useTenant();
-  const upperCode = code?.toUpperCase();
-
-  const term = terminology?.find(
-    (t) => t.kode_entity.toUpperCase() === upperCode
-  );
-
-  if (term?.label_custom && term.label_custom.trim()) {
-    return term.label_custom;
-  }
-  if (term?.label_default && term.label_default.trim()) {
-    return term.label_default;
-  }
-  if (fallback) {
-    return fallback;
-  }
-
-  return DEFAULT_TERMINOLOGY[upperCode] || code;
+  return resolveTerminologyLabel(terminology, code, fallback);
 }

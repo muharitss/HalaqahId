@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Card,
   CardHeader,
@@ -19,6 +19,10 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Languages, Save, RotateCcw, Loader2 } from "lucide-react";
 import {
+  ENTITY_CONFIGS,
+  MAX_TERMINOLOGY_LENGTH,
+} from "@/features/settings/modules/terminology/constants/terminology.constants";
+import {
   useTenantTerminology,
   useUpdateTenantTerminology,
 } from "../hooks/useTenants";
@@ -27,63 +31,51 @@ interface TenantTerminologyFormProps {
   tenantId: number;
 }
 
-const DEFAULT_ENTITIES = [
-  {
-    code: "SANTRI",
-    defaultLabel: "Santri",
-    description: "Peserta didik atau murid penghafal Al-Qur'an",
-    suggestions: ["Siswa", "Murid", "Tholib"],
-  },
-  {
-    code: "HALAQAH",
-    defaultLabel: "Halaqah",
-    description: "Grup atau kelas tahfidz",
-    suggestions: ["Kelas", "Kelompok", "Kafilah"],
-  },
-  {
-    code: "MUHAFIZ",
-    defaultLabel: "Muhafiz",
-    description: "Guru / pembimbing tahfidz",
-    suggestions: ["Ustadz", "Guru", "Musyrif", "Asatidz"],
-  },
-  {
-    code: "SEKOLAH",
-    defaultLabel: "Sekolah",
-    description: "Lembaga, institusi induk, atau pondok",
-    suggestions: ["Pesantren", "Pondok", "Madrasah", "Yayasan"],
-  },
-];
-
 export function TenantTerminologyForm({ tenantId }: TenantTerminologyFormProps) {
   const { data: terminologies, isLoading, isError, refetch } = useTenantTerminology(tenantId);
   const updateMutation = useUpdateTenantTerminology(tenantId);
 
-  const [customLabels, setCustomLabels] = useState<Record<string, string>>({});
+  const [draftLabels, setDraftLabels] = useState<Record<string, string>>({});
   const [savingCode, setSavingCode] = useState<string | null>(null);
 
   useEffect(() => {
-    if (terminologies) {
-      const mapping: Record<string, string> = {};
-      terminologies.forEach((t) => {
-        if (t.label_custom) {
-          mapping[t.kode_entity] = t.label_custom;
-        }
-      });
-      setCustomLabels(mapping);
+    setDraftLabels({});
+  }, [tenantId]);
+
+  const savedLabels = useMemo(() => {
+    const mapping: Record<string, string> = {};
+    for (const t of terminologies ?? []) {
+      const code = t.kode_entity.toUpperCase();
+      if (t.label_custom?.trim()) {
+        mapping[code] = t.label_custom.trim();
+      }
     }
+    return mapping;
   }, [terminologies]);
 
+  const isAnyPending = updateMutation.isPending || savingCode !== null;
+
   const handleCustomChange = (code: string, value: string) => {
-    setCustomLabels((prev) => ({ ...prev, [code]: value }));
+    setDraftLabels((prev) => ({ ...prev, [code]: value }));
   };
 
-  const handleSave = async (code: string) => {
+  const handleSave = async (code: string, defaultLabel: string) => {
+    const currentRaw =
+      code in draftLabels ? draftLabels[code] : savedLabels[code] ?? "";
+    const trimmed = currentRaw.trim();
+    const normalizedValue =
+      !trimmed || trimmed === defaultLabel ? null : trimmed;
+
     setSavingCode(code);
-    const value = customLabels[code]?.trim() || null;
     try {
       await updateMutation.mutateAsync({
         kode_entity: code,
-        label_custom: value,
+        label_custom: normalizedValue,
+      });
+      setDraftLabels((prev) => {
+        const next = { ...prev };
+        delete next[code];
+        return next;
       });
     } catch {
       // Handled in hook toast
@@ -99,7 +91,7 @@ export function TenantTerminologyForm({ tenantId }: TenantTerminologyFormProps) 
         kode_entity: code,
         label_custom: null,
       });
-      setCustomLabels((prev) => {
+      setDraftLabels((prev) => {
         const next = { ...prev };
         delete next[code];
         return next;
@@ -162,12 +154,14 @@ export function TenantTerminologyForm({ tenantId }: TenantTerminologyFormProps) 
               </TableRow>
             </TableHeader>
             <TableBody>
-              {DEFAULT_ENTITIES.map((entity) => {
-                const currentCustom = customLabels[entity.code] ?? "";
-                const isSavedCustom = !!terminologies?.find(
-                  (t) => t.kode_entity === entity.code && t.label_custom
-                );
-                const isPending = savingCode === entity.code;
+              {ENTITY_CONFIGS.map((entity) => {
+                const currentCustom =
+                  entity.code in draftLabels
+                    ? draftLabels[entity.code]
+                    : savedLabels[entity.code] ?? "";
+                const isSavedCustom = Boolean(savedLabels[entity.code]);
+                const isRowSaving = savingCode === entity.code;
+                const suggestions = entity.quickOptions ?? [];
 
                 return (
                   <TableRow key={entity.code}>
@@ -194,22 +188,31 @@ export function TenantTerminologyForm({ tenantId }: TenantTerminologyFormProps) 
                           onChange={(e) =>
                             handleCustomChange(entity.code, e.target.value)
                           }
-                          disabled={isPending}
+                          disabled={isAnyPending}
+                          maxLength={MAX_TERMINOLOGY_LENGTH}
                           className="h-8 text-xs"
                         />
-                        <div className="flex flex-wrap items-center gap-1">
-                          <span className="text-[10px] text-muted-foreground">Contoh:</span>
-                          {entity.suggestions.map((sug) => (
-                            <button
-                              key={sug}
-                              type="button"
-                              onClick={() => handleCustomChange(entity.code, sug)}
-                              className="text-[10px] px-1.5 py-0.5 rounded bg-muted hover:bg-muted/80 text-foreground transition-colors"
-                            >
-                              {sug}
-                            </button>
-                          ))}
-                        </div>
+                        {suggestions.length > 0 && (
+                          <div className="flex flex-wrap items-center gap-1">
+                            <span className="text-[10px] text-muted-foreground">Contoh:</span>
+                            {suggestions.map((sug) => (
+                              <button
+                                key={sug}
+                                type="button"
+                                disabled={isAnyPending}
+                                onClick={() =>
+                                  handleCustomChange(
+                                    entity.code,
+                                    sug === entity.defaultLabel ? "" : sug
+                                  )
+                                }
+                                className="text-[10px] px-1.5 py-0.5 rounded bg-muted hover:bg-muted/80 text-foreground transition-colors disabled:opacity-50"
+                              >
+                                {sug}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </TableCell>
 
@@ -219,10 +222,10 @@ export function TenantTerminologyForm({ tenantId }: TenantTerminologyFormProps) 
                           size="sm"
                           variant="default"
                           className="h-8 px-2.5 text-xs"
-                          onClick={() => handleSave(entity.code)}
-                          disabled={isPending}
+                          onClick={() => handleSave(entity.code, entity.defaultLabel)}
+                          disabled={isAnyPending}
                         >
-                          {isPending ? (
+                          {isRowSaving ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
                             <Save className="w-3.5 h-3.5 mr-1" />
@@ -235,7 +238,7 @@ export function TenantTerminologyForm({ tenantId }: TenantTerminologyFormProps) 
                             variant="ghost"
                             className="h-8 px-2 text-xs text-muted-foreground hover:text-destructive"
                             onClick={() => handleReset(entity.code)}
-                            disabled={isPending}
+                            disabled={isAnyPending}
                             title="Reset ke default"
                           >
                             <RotateCcw className="w-3.5 h-3.5" />

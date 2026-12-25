@@ -42,4 +42,15 @@ export const tenantApi = {
     }>(`/tenant/${id}/terminology`, data);
     return response.data;
   },
+
+  updateTerminologyBatch: async (
+    id: number,
+    items: Array<{ kode_entity: string; label_custom: string | null }>
+  ) => {
+    const response = await axiosClient.put<{
+      success: boolean;
+      data: TenantTerminology[];
+    }>(`/tenant/${id}/terminology`, { items });
+    return response.data;
+  },
 };

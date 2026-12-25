@@ -1,144 +1,186 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useTenant } from "@/store/tenant-context";
 import { tenantApi } from "@/lib/api/tenant.api";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ENTITY_CONFIGS } from "../constants/terminology.constants";
+import { TENANT_QUERY_KEYS } from "@/features/tenant/hooks/useTenants";
+import {
+  ENTITY_CONFIGS,
+  MAX_TERMINOLOGY_LENGTH,
+} from "../constants/terminology.constants";
+
+function normalizeCustomValue(raw: string | undefined, defaultLabel: string): string | null {
+  const trimmed = raw?.trim() ?? "";
+  if (!trimmed || trimmed === defaultLabel) return null;
+  return trimmed;
+}
+
+function getErrorMessage(err: unknown, fallback: string): string {
+  const error = err as { response?: { data?: { message?: string } }; message?: string };
+  return error?.response?.data?.message || error?.message || fallback;
+}
 
 export function useTerminologySettings() {
-  const { tenant, terminology } = useTenant();
+  const {
+    tenant,
+    activeTenantId,
+    terminology,
+    isLoadingTerminology,
+    terminologyError,
+    refetchTerminology,
+  } = useTenant();
   const queryClient = useQueryClient();
 
-  const [customLabels, setCustomLabels] = useState<Record<string, string>>({});
+  const targetTenantId = activeTenantId ?? tenant?.id_tenant ?? null;
+
+  const savedLabels = useMemo(() => {
+    const mapped: Record<string, string> = {};
+    for (const t of terminology ?? []) {
+      const code = t.kode_entity.toUpperCase();
+      mapped[code] = t.label_custom?.trim() || "";
+    }
+    return mapped;
+  }, [terminology]);
+
+  const [draftLabels, setDraftLabels] = useState<Record<string, string>>({});
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [isSavingAll, setIsSavingAll] = useState(false);
 
+  // Reset unsaved drafts when active tenant changes
   useEffect(() => {
-    if (terminology) {
-      const mapped: Record<string, string> = {};
-      terminology.forEach((t) => {
-        mapped[t.kode_entity.toUpperCase()] = t.label_custom || "";
-      });
-      setCustomLabels(mapped);
+    setDraftLabels({});
+  }, [targetTenantId]);
+
+  const customLabels = useMemo(() => {
+    const merged: Record<string, string> = {};
+    for (const item of ENTITY_CONFIGS) {
+      merged[item.code] =
+        item.code in draftLabels
+          ? draftLabels[item.code]
+          : savedLabels[item.code] ?? "";
     }
-  }, [terminology]);
+    return merged;
+  }, [draftLabels, savedLabels]);
+
+  const hasChanges = useMemo(() => {
+    return ENTITY_CONFIGS.some((item) => {
+      const nextVal = normalizeCustomValue(customLabels[item.code], item.defaultLabel);
+      const savedVal = normalizeCustomValue(savedLabels[item.code], item.defaultLabel);
+      return nextVal !== savedVal;
+    });
+  }, [customLabels, savedLabels]);
+
+  const invalidateTerminologyQueries = useCallback(
+    async (tenantId: number) => {
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ["tenant-terminology", tenantId],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: TENANT_QUERY_KEYS.terminology(tenantId),
+        }),
+      ]);
+    },
+    [queryClient]
+  );
 
   const handleLabelChange = useCallback((code: string, val: string) => {
-    setCustomLabels((prev) => ({
+    setDraftLabels((prev) => ({
       ...prev,
       [code]: val,
     }));
   }, []);
 
-  const handleSaveItem = useCallback(
-    async (code: string) => {
-      if (!tenant?.id_tenant) return;
-
-      setSavingKey(code);
-      try {
-        const val = customLabels[code]?.trim() || null;
-        await tenantApi.updateTerminology(tenant.id_tenant, {
-          kode_entity: code,
-          label_custom: val,
-        });
-
-        await queryClient.invalidateQueries({
-          queryKey: ["tenant-terminology", tenant.id_tenant],
-        });
-        await queryClient.invalidateQueries({
-          queryKey: ["tenant", tenant.id_tenant, "terminology"],
-        });
-
-        toast.success(`Terminologi ${code} berhasil diperbarui!`);
-      } catch (err: any) {
-        toast.error(
-          err?.response?.data?.message || `Gagal menyimpan terminologi ${code}`
-        );
-      } finally {
-        setSavingKey(null);
-      }
-    },
-    [tenant?.id_tenant, customLabels, queryClient]
-  );
+  const handleDiscardChanges = useCallback(() => {
+    setDraftLabels({});
+  }, []);
 
   const handleResetItem = useCallback(
     async (code: string) => {
-      if (!tenant?.id_tenant) return;
+      if (!targetTenantId) {
+        toast.error("Tenant aktif tidak ditemukan.");
+        return;
+      }
 
       setSavingKey(code);
       try {
-        await tenantApi.updateTerminology(tenant.id_tenant, {
+        await tenantApi.updateTerminology(targetTenantId, {
           kode_entity: code,
           label_custom: null,
         });
 
-        setCustomLabels((prev) => ({
-          ...prev,
-          [code]: "",
-        }));
-
-        await queryClient.invalidateQueries({
-          queryKey: ["tenant-terminology", tenant.id_tenant],
-        });
-        await queryClient.invalidateQueries({
-          queryKey: ["tenant", tenant.id_tenant, "terminology"],
+        setDraftLabels((prev) => {
+          const next = { ...prev };
+          delete next[code];
+          return next;
         });
 
+        await invalidateTerminologyQueries(targetTenantId);
         toast.success(`Terminologi ${code} dikembalikan ke default.`);
-      } catch (err: any) {
-        toast.error(
-          err?.response?.data?.message || `Gagal mereset terminologi ${code}`
-        );
+      } catch (err: unknown) {
+        toast.error(getErrorMessage(err, `Gagal mereset terminologi ${code}`));
       } finally {
         setSavingKey(null);
       }
     },
-    [tenant?.id_tenant, queryClient]
+    [targetTenantId, invalidateTerminologyQueries]
   );
 
   const handleSaveAll = useCallback(
     async (e?: React.FormEvent) => {
       if (e) e.preventDefault();
-      if (!tenant?.id_tenant) return;
+      if (!targetTenantId) {
+        toast.error("Tenant aktif tidak ditemukan.");
+        return;
+      }
+
+      for (const item of ENTITY_CONFIGS) {
+        const trimmed = customLabels[item.code]?.trim() ?? "";
+        if (trimmed.length > MAX_TERMINOLOGY_LENGTH) {
+          toast.error(
+            `Label ${item.defaultLabel} maksimal ${MAX_TERMINOLOGY_LENGTH} karakter.`
+          );
+          return;
+        }
+      }
+
+      const items = ENTITY_CONFIGS.map((item) => ({
+        kode_entity: item.code,
+        label_custom: normalizeCustomValue(customLabels[item.code], item.defaultLabel),
+      }));
 
       setIsSavingAll(true);
       try {
-        for (const item of ENTITY_CONFIGS) {
-          const val = customLabels[item.code]?.trim() || null;
-          await tenantApi.updateTerminology(tenant.id_tenant, {
-            kode_entity: item.code,
-            label_custom: val,
-          });
-        }
-
-        await queryClient.invalidateQueries({
-          queryKey: ["tenant-terminology", tenant.id_tenant],
-        });
-        await queryClient.invalidateQueries({
-          queryKey: ["tenant", tenant.id_tenant, "terminology"],
-        });
-
+        await tenantApi.updateTerminologyBatch(targetTenantId, items);
+        setDraftLabels({});
+        await invalidateTerminologyQueries(targetTenantId);
         toast.success("Semua perubahan terminologi berhasil disimpan!");
-      } catch (err: any) {
+      } catch (err: unknown) {
         toast.error(
-          err?.response?.data?.message || "Gagal menyimpan perubahan terminologi"
+          getErrorMessage(err, "Gagal menyimpan perubahan terminologi")
         );
       } finally {
         setIsSavingAll(false);
       }
     },
-    [tenant?.id_tenant, customLabels, queryClient]
+    [targetTenantId, customLabels, invalidateTerminologyQueries]
   );
 
   return {
     tenant,
+    targetTenantId,
     terminology,
+    isLoadingTerminology,
+    terminologyError,
+    refetchTerminology,
     entityConfigs: ENTITY_CONFIGS,
+    savedLabels,
     customLabels,
+    hasChanges,
     savingKey,
     isSavingAll,
     handleLabelChange,
-    handleSaveItem,
+    handleDiscardChanges,
     handleResetItem,
     handleSaveAll,
   };

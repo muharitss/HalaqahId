@@ -28,7 +28,7 @@ export interface TenantBrand {
 }
 
 export interface TenantTerminology {
-  id_terminology?: number;
+  id_term?: number;
   id_tenant: number;
   kode_entity: string;
   label_default: string;

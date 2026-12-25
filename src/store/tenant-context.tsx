@@ -6,6 +6,7 @@ import { getTenantSlugFromUrl, isApexTenantFallback } from "@/utils/tenant";
 import { useAuthStore } from "@/store/useAuthStore";
 import { normalizeLandingPath } from "@/components/custom/seo/seo-utils";
 import { PUBLIC_MARKETING_PATHS } from "@/features/landing/constants/seo-landings";
+import { resolveTerminologyLabel } from "@/hooks/useTerminology";
 import type { Tenant, TenantBrand, TenantTerminology, TenantFeature } from "@/types";
 
 function shouldResolveTenantForCurrentLocation(slug: string | null): boolean {
@@ -32,20 +33,6 @@ function shouldResolveTenantForCurrentLocation(slug: string | null): boolean {
   return true;
 }
 
-interface TenantContextType {
-  tenant: Tenant | null;
-  brand: TenantBrand | null;
-  terminology: TenantTerminology[];
-  features: TenantFeature[];
-  isLoading: boolean;
-  error: Error | null;
-}
-
-const TenantContext = createContext<TenantContextType | undefined>(undefined);
-
-// Re-export getTenantSlugFromUrl for convenience
-export { getTenantSlugFromUrl };
-
 export function resolveEffectiveTenantId(params: {
   resolvedTenantId?: number | null;
   authUser?: { id_tenant?: number | null; isImpersonating?: boolean } | null;
@@ -67,11 +54,66 @@ export function resolveEffectiveTenantId(params: {
   return undefined;
 }
 
+export function resolveEffectiveTenantTarget(params: {
+  urlSlug: string | null;
+  isApexFallback: boolean;
+  shouldResolveUrl: boolean;
+  user: { id_tenant?: number | null; tenant_slug?: string | null } | null;
+  isImpersonating: boolean;
+}): {
+  slugToResolve: string | null;
+  overrideTenantId: number | null;
+  useAuthTenant: boolean;
+  shouldResolve: boolean;
+} {
+  const authTenantId =
+    typeof params.user?.id_tenant === "number" && params.user.id_tenant > 0
+      ? params.user.id_tenant
+      : null;
+
+  if (authTenantId && (params.isImpersonating || (params.shouldResolveUrl && params.isApexFallback))) {
+    const userSlug = params.user?.tenant_slug?.trim().toLowerCase() || null;
+    const slugToResolve = userSlug || (params.isImpersonating ? null : params.urlSlug);
+    return {
+      slugToResolve,
+      overrideTenantId: authTenantId,
+      useAuthTenant: true,
+      shouldResolve: Boolean(slugToResolve),
+    };
+  }
+
+  return {
+    slugToResolve: params.urlSlug,
+    overrideTenantId: null,
+    useAuthTenant: false,
+    shouldResolve: params.shouldResolveUrl && Boolean(params.urlSlug),
+  };
+}
+
+interface TenantContextType {
+  tenant: Tenant | null;
+  activeTenantId: number | null;
+  brand: TenantBrand | null;
+  terminology: TenantTerminology[];
+  features: TenantFeature[];
+  isLoading: boolean;
+  isLoadingTerminology: boolean;
+  error: Error | null;
+  terminologyError: Error | null;
+  refetchTerminology: () => Promise<unknown>;
+}
+
+const TenantContext = createContext<TenantContextType | undefined>(undefined);
+
+// Re-export getTenantSlugFromUrl for convenience
+export { getTenantSlugFromUrl };
+
 export const TenantProvider: React.FC<{
   children: React.ReactNode;
   locationKey?: string;
 }> = ({ children, locationKey }) => {
   const authUser = useAuthStore((state) => state.user);
+  const isImpersonating = useAuthStore((state) => state.isImpersonating);
   const effectiveLocationKey =
     locationKey ??
     (typeof window !== "undefined"
@@ -86,10 +128,24 @@ export const TenantProvider: React.FC<{
     void effectiveLocationKey;
     return isApexTenantFallback();
   }, [effectiveLocationKey]);
-  const shouldResolve = useMemo(() => {
+  const shouldResolveUrl = useMemo(() => {
     void effectiveLocationKey;
     return shouldResolveTenantForCurrentLocation(slug);
   }, [slug, effectiveLocationKey]);
+
+  const target = useMemo(
+    () =>
+      resolveEffectiveTenantTarget({
+        urlSlug: slug,
+        isApexFallback,
+        shouldResolveUrl,
+        user: authUser,
+        isImpersonating: Boolean(authUser?.isImpersonating || isImpersonating),
+      }),
+    [slug, isApexFallback, shouldResolveUrl, authUser, isImpersonating]
+  );
+
+  const resolveSlug = target.slugToResolve;
 
   // Fetch base tenant information
   const {
@@ -97,23 +153,26 @@ export const TenantProvider: React.FC<{
     isLoading: isLoadingTenant,
     error: tenantError,
   } = useQuery({
-    queryKey: ["tenant", slug],
+    queryKey: ["tenant", resolveSlug],
     queryFn: () =>
-      slug
-        ? tenantApi.resolve(slug)
+      resolveSlug
+        ? tenantApi.resolve(resolveSlug)
         : Promise.resolve({ success: false, data: null as unknown as Tenant }),
-    enabled: shouldResolve,
+    enabled: target.shouldResolve && Boolean(resolveSlug),
     retry: 1,
     staleTime: 1000 * 60 * 10, // 10 minutes cache
   });
 
-  const tenant = tenantResponse?.data || null;
-  const activeTenantId = resolveEffectiveTenantId({
-    resolvedTenantId: tenant?.id_tenant,
-    authUser,
-    isApexFallback,
-    shouldResolve,
-  });
+  const resolvedTenant = tenantResponse?.data || null;
+  const activeTenantId =
+    resolveEffectiveTenantId({
+      resolvedTenantId: resolvedTenant?.id_tenant,
+      authUser: authUser
+        ? { ...authUser, isImpersonating: Boolean(authUser.isImpersonating || isImpersonating) }
+        : null,
+      isApexFallback,
+      shouldResolve: shouldResolveUrl,
+    }) ?? null;
 
   // Fetch branding info (parallel, dependent on tenant id)
   const { data: brandResponse, isLoading: isLoadingBrand } = useQuery({
@@ -124,13 +183,17 @@ export const TenantProvider: React.FC<{
   });
 
   // Fetch custom terminology mapping (parallel, dependent on tenant id)
-  const { data: terminologyResponse, isLoading: isLoadingTerminology } =
-    useQuery({
-      queryKey: ["tenant-terminology", activeTenantId],
-      queryFn: () => tenantApi.getTerminology(activeTenantId!),
-      enabled: !!activeTenantId,
-      staleTime: 1000 * 60 * 10,
-    });
+  const {
+    data: terminologyResponse,
+    isLoading: isLoadingTerminology,
+    error: terminologyError,
+    refetch: refetchTerminology,
+  } = useQuery({
+    queryKey: ["tenant-terminology", activeTenantId],
+    queryFn: () => tenantApi.getTerminology(activeTenantId!),
+    enabled: !!activeTenantId,
+    staleTime: 1000 * 60 * 10,
+  });
 
   // Fetch active features gating (parallel, dependent on tenant id)
   const { data: featuresResponse, isLoading: isLoadingFeatures } = useQuery({
@@ -140,30 +203,59 @@ export const TenantProvider: React.FC<{
     staleTime: 1000 * 60 * 10,
   });
 
+  const tenant = useMemo<Tenant | null>(() => {
+    if (target.useAuthTenant && activeTenantId) {
+      if (resolvedTenant && resolvedTenant.id_tenant === activeTenantId) {
+        return resolvedTenant;
+      }
+      return {
+        id_tenant: activeTenantId,
+        nama_tenant: brandResponse?.data?.nama_aplikasi || "Halaqah.id",
+        slug: authUser?.tenant_slug || slug || "default",
+        status: "ACTIVE",
+      };
+    }
+    return resolvedTenant;
+  }, [
+    target.useAuthTenant,
+    activeTenantId,
+    resolvedTenant,
+    brandResponse?.data?.nama_aplikasi,
+    authUser?.tenant_slug,
+    slug,
+  ]);
+
   const contextValue = useMemo<TenantContextType>(() => {
     return {
       tenant,
+      activeTenantId,
       brand: brandResponse?.data || null,
       terminology: terminologyResponse?.data || [],
       features: featuresResponse?.data || [],
       isLoading:
-        (shouldResolve && !activeTenantId && isLoadingTenant) ||
+        (Boolean(resolveSlug) && target.shouldResolve && !activeTenantId && isLoadingTenant) ||
         (!!activeTenantId &&
           (isLoadingBrand || isLoadingTerminology || isLoadingFeatures)),
+      isLoadingTerminology,
       error: (tenantError as Error) || null,
+      terminologyError: (terminologyError as Error) || null,
+      refetchTerminology,
     };
   }, [
     tenant,
+    activeTenantId,
     brandResponse,
     terminologyResponse,
     featuresResponse,
-    shouldResolve,
+    resolveSlug,
+    target.shouldResolve,
     isLoadingTenant,
     isLoadingBrand,
     isLoadingTerminology,
     isLoadingFeatures,
-    activeTenantId,
     tenantError,
+    terminologyError,
+    refetchTerminology,
   ]);
 
   return (
@@ -183,8 +275,5 @@ export const useTenant = () => {
 
 export const useTerminology = (code: string, fallback?: string): string => {
   const { terminology } = useTenant();
-  const matched = terminology.find(
-    (t) => t.kode_entity.toUpperCase() === code.toUpperCase()
-  );
-  return matched?.label_custom || matched?.label_default || fallback || code;
+  return resolveTerminologyLabel(terminology, code, fallback);
 };

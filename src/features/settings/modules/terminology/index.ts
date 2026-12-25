@@ -1,11 +1,11 @@
-// Hook: Page-level & card logic
+// Hook: Page-level logic
 export { useTerminologySettings } from "./hooks/useTerminologySettings";
 
 // Types
-export type { TerminologyConfigItem, TerminologyState } from "./types";
+export type { TerminologyConfigItem } from "./types";
 
 // Constants
-export { ENTITY_CONFIGS } from "./constants/terminology.constants";
+export { ENTITY_CONFIGS, MAX_TERMINOLOGY_LENGTH } from "./constants/terminology.constants";
 
 // Components
 export { TerminologySettingsCard } from "./components/TerminologySettingsCard";

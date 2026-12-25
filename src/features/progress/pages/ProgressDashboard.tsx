@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { RefreshCw, BookOpen, BarChart3, Users } from "lucide-react";
 import { Term } from "@/components/ui/Term";
+import { useTerminology } from "@/hooks/useTerminology";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/utils/error";
 
@@ -47,6 +48,8 @@ import {
 import type { SurahProgressItem } from "../types";
 
 export function ProgressDashboard() {
+  const labelHalaqah = useTerminology("HALAQAH");
+  const labelSantri = useTerminology("SANTRI");
   const [selectedHalaqahId, setSelectedHalaqahId] = useState<string>("ALL");
   const [selectedSantriId, setSelectedSantriId] = useState<number | undefined>(undefined);
   const [selectedSurah, setSelectedSurah] = useState<SurahProgressItem | null>(null);
@@ -160,10 +163,10 @@ export function ProgressDashboard() {
                 onValueChange={(val) => setSelectedHalaqahId(val)}
               >
                 <SelectTrigger className="h-9 text-xs">
-                  <SelectValue placeholder={`Semua ${<Term code="HALAQAH" />}`} />
+                  <SelectValue placeholder={`Semua ${labelHalaqah}`} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">Semua Halaqah</SelectItem>
+                  <SelectItem value="ALL">Semua {labelHalaqah}</SelectItem>
                   {halaqahList.map((h) => (
                     <SelectItem key={h.id_halaqah} value={h.id_halaqah.toString()}>
                       {h.name_halaqah}
@@ -185,7 +188,7 @@ export function ProgressDashboard() {
                 disabled={isLoadingSantri || filteredSantriList.length === 0}
               >
                 <SelectTrigger className="h-9 text-xs font-medium">
-                  <SelectValue placeholder={isLoadingSantri ? "Memuat data santri..." : `Pilih ${<Term code="SANTRI" />}`} />
+                  <SelectValue placeholder={isLoadingSantri ? `Memuat data ${labelSantri.toLowerCase()}...` : `Pilih ${labelSantri}`} />
                 </SelectTrigger>
                 <SelectContent className="max-h-[300px]">
                   {filteredSantriList.map((s) => (

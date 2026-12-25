@@ -1,10 +1,12 @@
 import type { TerminologyConfigItem } from "../types";
 
+export const MAX_TERMINOLOGY_LENGTH = 100;
+
 export const ENTITY_CONFIGS: TerminologyConfigItem[] = [
   {
     code: "SANTRI",
     defaultLabel: "Santri",
-    description: "Peserta Didik.",
+    description: "Peserta didik atau murid penghafal Al-Qur'an.",
     placeholder: "Contoh: Siswa, Murid, Tholib",
     category: "Primer",
     quickOptions: ["Siswa", "Murid", "Tholib", "Santriwan/wati"],
@@ -12,7 +14,7 @@ export const ENTITY_CONFIGS: TerminologyConfigItem[] = [
   {
     code: "HALAQAH",
     defaultLabel: "Halaqah",
-    description: "Kelompok belajar.",
+    description: "Grup atau kelompok belajar tahfidz.",
     placeholder: "Contoh: Kelas, Kelompok, Kafilah",
     category: "Kelompok",
     quickOptions: ["Kelas", "Kelompok", "Kafilah", "Halaqah"],
@@ -20,7 +22,7 @@ export const ENTITY_CONFIGS: TerminologyConfigItem[] = [
   {
     code: "MUHAFIZ",
     defaultLabel: "Muhafiz",
-    description: "Pembimbing Tahfiz.",
+    description: "Guru atau pembimbing tahfidz.",
     placeholder: "Contoh: Ustadz, Guru, Asatidz",
     category: "Pendidik",
     quickOptions: ["Ustadz", "Guru", "Asatidz", "Musyrif"],
@@ -28,7 +30,7 @@ export const ENTITY_CONFIGS: TerminologyConfigItem[] = [
   {
     code: "SEKOLAH",
     defaultLabel: "Sekolah",
-    description: "instansi, pondok, madrasah, atau yayasan.",
+    description: "Instansi, pondok, madrasah, atau yayasan.",
     placeholder: "Contoh: Pesantren, Pondok, Madrasah",
     category: "Entitas",
     quickOptions: ["Pesantren", "Pondok", "Madrasah", "Yayasan"],

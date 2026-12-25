@@ -135,6 +135,9 @@ export default function SettingsPage() {
 
           <KurikulumSection
             isKepala={isKepala}
+            canManageTerminology={
+              user?.role === Role.SUPERADMIN || user?.role === Role.ADMIN
+            }
             searchQuery={searchQuery}
             onNavigate={navigate}
           />

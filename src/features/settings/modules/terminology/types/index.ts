@@ -6,9 +6,3 @@ export interface TerminologyConfigItem {
   category?: string;
   quickOptions?: string[];
 }
-
-export interface TerminologyState {
-  customLabels: Record<string, string>;
-  savingKey: string | null;
-  isSavingAll: boolean;
-}

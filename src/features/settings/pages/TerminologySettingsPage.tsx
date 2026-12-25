@@ -1,5 +1,6 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { useNavigate } from "react-router-dom";
 import {
   TerminologySettingsCard,
@@ -20,28 +21,26 @@ export default function TerminologySettingsPage() {
       : "/muhafidz/settings";
 
   const {
+    targetTenantId,
+    isLoadingTerminology,
+    terminologyError,
+    refetchTerminology,
     entityConfigs,
+    savedLabels,
     customLabels,
+    hasChanges,
     savingKey,
     isSavingAll,
     handleLabelChange,
-    handleSaveItem,
+    handleDiscardChanges,
     handleResetItem,
     handleSaveAll,
   } = useTerminologySettings();
-
-  // Reset all fields to default labels
-  const handleResetDefaults = () => {
-    entityConfigs.forEach((item) => {
-      handleLabelChange(item.code, item.defaultLabel);
-    });
-  };
 
   return (
     <div className="w-full space-y-6 text-left pb-12">
       {/* ── TOP CONTEXT NAVIGATION & HEADER BAR ── */}
       <div className="flex flex-col gap-3">
-        {/* Main Title & Action Button */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
           <div className="flex items-center gap-3">
             <Button
@@ -67,17 +66,42 @@ export default function TerminologySettingsPage() {
 
       {/* ── SETTINGS CARD FULL WIDTH ── */}
       <div className="w-full">
-        <TerminologySettingsCard
-          entityConfigs={entityConfigs}
-          customLabels={customLabels}
-          savingKey={savingKey}
-          isSavingAll={isSavingAll}
-          handleLabelChange={handleLabelChange}
-          handleSaveItem={handleSaveItem}
-          handleResetItem={handleResetItem}
-          handleSaveAll={handleSaveAll}
-          onResetAll={handleResetDefaults}
-        />
+        {!targetTenantId ? (
+          <Card>
+            <CardContent className="py-12 text-center text-sm text-muted-foreground">
+              Tenant aktif tidak ditemukan. Silakan muat ulang halaman atau login kembali.
+            </CardContent>
+          </Card>
+        ) : isLoadingTerminology ? (
+          <Card>
+            <CardContent className="py-12 flex justify-center items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="w-5 h-5 animate-spin text-primary" />
+              <span>Memuat konfigurasi terminologi...</span>
+            </CardContent>
+          </Card>
+        ) : terminologyError ? (
+          <Card>
+            <CardContent className="py-12 flex flex-col justify-center items-center gap-3 text-destructive">
+              <p className="text-sm font-medium">Gagal memuat konfigurasi terminologi</p>
+              <Button variant="outline" size="sm" onClick={() => void refetchTerminology()}>
+                Coba Lagi
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <TerminologySettingsCard
+            entityConfigs={entityConfigs}
+            savedLabels={savedLabels}
+            customLabels={customLabels}
+            hasChanges={hasChanges}
+            savingKey={savingKey}
+            isSavingAll={isSavingAll}
+            handleLabelChange={handleLabelChange}
+            handleResetItem={handleResetItem}
+            handleSaveAll={handleSaveAll}
+            onDiscardChanges={handleDiscardChanges}
+          />
+        )}
       </div>
     </div>
   );

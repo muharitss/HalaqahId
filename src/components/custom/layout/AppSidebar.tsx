@@ -29,6 +29,7 @@ import { useEffect, useState, useMemo } from "react";
 import { Role } from "@/types/domain/enums";
 import { useTenant } from "@/store/tenant-context";
 import { Term } from "@/components/ui/Term";
+import { resolveTerminologyLabel } from "@/hooks/useTerminology";
 import { FeatureGate } from "@/components/ui/FeatureGate";
 import { PermissionGate } from "@/components/ui/PermissionGate";
 import { getNavigationGroups, getSettingsPath } from "@/config/navigation";
@@ -40,7 +41,7 @@ const DASHBOARD_ROOTS = ["/superadmin", "/kepala-muhafidz", "/muhafidz"];
 export function AppSidebar() {
   const { user, logout, isImpersonating } = useAuth();
   const handleBackToSuperadmin = useExitImpersonation();
-  const { brand } = useTenant();
+  const { brand, terminology } = useTenant();
   const location = useLocation();
   const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar();
 
@@ -162,9 +163,12 @@ export function AppSidebar() {
                     {group.items.map((item) => {
                       const IconComp = item.icon;
                       const isActive = isRouteActive(item.path);
+                      const tooltipLabel = item.termCode
+                        ? `${item.termPrefix || ""}${resolveTerminologyLabel(terminology, item.termCode)}`
+                        : item.label;
                       let node = (
                         <SidebarMenuItem key={item.path}>
-                          <SidebarMenuButton asChild isActive={isActive} tooltip={item.label}>
+                          <SidebarMenuButton asChild isActive={isActive} tooltip={tooltipLabel}>
                             <Link to={item.path}>
                               <IconComp className="h-4 w-4 shrink-0" />
                               <span>
