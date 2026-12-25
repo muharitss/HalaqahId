@@ -1,29 +1,30 @@
 import { useQuery } from "@tanstack/react-query";
 import { absensiService } from "@/features/absensi";
+import type { MonthlyAbsensiData } from "@/features/absensi/types";
+import type { MonthYearParam } from "../../utils/muhafizDashboardUtils";
 
-export function useMuhafizDashboardMonthlyAbsensiQuery(idHalaqah?: number | null, currentMonth?: string, currentYear?: string) {
+export function useMuhafizDashboardMonthlyAbsensiQuery(
+  halaqahIds: number[],
+  months: MonthYearParam[],
+  schoolId?: number | null
+) {
   return useQuery({
     queryKey: [
       "muhafiz-dashboard-monthly-absensi",
-      idHalaqah,
-      currentMonth,
-      currentYear,
+      halaqahIds,
+      months,
+      schoolId ?? null,
     ],
     queryFn: async () => {
-      if (!idHalaqah || !currentMonth || !currentYear) return [];
-      try {
-        const res = await absensiService.getRekapHalaqah(
-          idHalaqah,
-          undefined,
-          currentMonth,
-          currentYear,
-        );
-        return (res.data as any[]) || [];
-      } catch (err) {
-        console.error("Gagal memuat rekap bulanan absensi:", err);
-        return [];
-      }
+      if (halaqahIds.length === 0 || months.length === 0) return [];
+      const requests = halaqahIds.flatMap((id) =>
+        months.map((m) =>
+          absensiService.getRekapHalaqah(id, undefined, m.month, m.year)
+        )
+      );
+      const results = await Promise.all(requests);
+      return results.flatMap((res) => (res.data as MonthlyAbsensiData[]) || []);
     },
-    enabled: !!idHalaqah && !!currentMonth && !!currentYear,
+    enabled: halaqahIds.length > 0 && months.length > 0,
   });
 }

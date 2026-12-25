@@ -17,6 +17,7 @@ export function useTour({ tourKey, steps, userId, autoStart = true, ready = true
     if (!userId || !ready) return;
 
     const storageKey = `${tourKey}_completed_${userId}`;
+    let isCleaningUp = false;
 
     driverRef.current = driver({
       animate: true,
@@ -29,8 +30,10 @@ export function useTour({ tourKey, steps, userId, autoStart = true, ready = true
       popoverClass: "halaqah-tour-popover",
       steps: steps,
       onDestroyed: () => {
-        // Simpan status selesai saat ditutup atau diselesaikan oleh user
-        localStorage.setItem(storageKey, "completed");
+        // Hanya simpan status selesai jika ditutup oleh user, bukan karena cleanup React
+        if (!isCleaningUp) {
+          localStorage.setItem(storageKey, "completed");
+        }
       },
     });
 
@@ -43,6 +46,7 @@ export function useTour({ tourKey, steps, userId, autoStart = true, ready = true
     }
 
     return () => {
+      isCleaningUp = true;
       if (timer) {
         clearTimeout(timer);
       }

@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Users,
@@ -9,16 +10,21 @@ import {
   TrendingUp,
   HelpCircle,
   Trophy,
+  AlertCircle,
+  RefreshCw,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useMuhafizDashboard } from "../hooks/useMuhafizDashboard";
 import { ActivityChart } from "../components/ActivityChart";
 import { AttendanceDonutChart } from "../components/AttendanceDonutChart";
-import { format } from "date-fns";
-import { id } from "date-fns/locale";
+import {
+  formatDashboardDateId,
+  formatSetoranSummary,
+} from "../utils/muhafizDashboardUtils";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { useTour } from "@/hooks/useTour";
 import { type DriveStep } from "driver.js";
@@ -26,18 +32,21 @@ import { Term } from "@/components/ui/Term";
 import { useTerminology } from "@/hooks/useTerminology";
 
 import { useQuery } from "@tanstack/react-query";
-import { pengumumanService } from "@/features/pengumuman";
+import { pengumumanService, pengumumanKeys } from "@/features/pengumuman";
 import { PengumumanRecentCard, type PengumumanItem } from "../components/PengumumanRecentCard";
 
 interface RecentSetoranItem {
   id_setoran: number;
   santriName?: string;
   tanggal_setoran: string;
-  juz: number;
-  surat: string | number;
-  ayat: string | number;
-  taqwim: number;
-  keterangan?: string;
+  juz?: number | null;
+  surat?: string | number | null;
+  ayat?: string | number | null;
+  nama_kitab?: string | null;
+  nomor_hadits?: string | null;
+  judul_materi?: string | null;
+  taqwim?: number | null;
+  keterangan?: string | null;
   kategori?: { nama_kategori?: string } | string;
 }
 
@@ -50,6 +59,8 @@ export function MuhafizDashboard() {
 
   const {
     isLoading,
+    hasError,
+    refetchAll,
     halaqahName,
     progresData,
     todayAttendanceStats,
@@ -66,9 +77,13 @@ export function MuhafizDashboard() {
     setAbsensiView,
   } = useMuhafizDashboard();
 
-  // Fetch active announcements/notifications
+  // Fetch active announcements/notifications scoped per user & school
   const { data: pengumumanList = [], isLoading: isPengumumanLoading } = useQuery<PengumumanItem[]>({
-    queryKey: ["muhafiz-dashboard-pengumuman"],
+    queryKey: [
+      ...pengumumanKeys.list({ active_only: true }),
+      user?.id_user ?? null,
+      user?.id_sekolah ?? null,
+    ],
     queryFn: async () => {
       try {
         const res = await pengumumanService.getPengumumanList({ active_only: true });
@@ -77,55 +92,59 @@ export function MuhafizDashboard() {
         return [];
       }
     },
+    enabled: !!user?.id_user,
   });
 
-  const steps: DriveStep[] = [
-    {
-      element: '[data-tour="dashboard-header"]',
-      popover: {
-        title: `Dashboard ${labelMuhafiz}`,
-        description: `Selamat datang di halaman utama Anda! Pantau perkembangan hafalan dan kehadiran ${labelSantri.toLowerCase()} secara cepat.`,
-        side: "bottom",
-        align: "start"
-      }
-    },
-    {
-      element: '[data-tour="dashboard-actions"]',
-      popover: {
-        title: "Aksi Cepat",
-        description: `Gunakan tombol ini untuk mencatat kehadiran ${labelHalaqah.toLowerCase()} atau merekam setoran hafalan baru ${labelSantri.toLowerCase()} Anda secara langsung.`,
-        side: "bottom",
-        align: "end"
-      }
-    },
-    {
-      element: '[data-tour="dashboard-kpis"]',
-      popover: {
-        title: "Statistik Utama",
-        description: `Pantau jumlah ${labelSantri.toLowerCase()} aktif, persentase kehadiran hari ini, jumlah setoran pekan ini, dan pencapaian target hafalan.`,
-        side: "bottom",
-        align: "center"
-      }
-    },
-    {
-      element: '[data-tour="dashboard-charts"]',
-      popover: {
-        title: "Visualisasi Grafik",
-        description: `Analisis grafik aktivitas setoran pekan/bulanan serta diagram lingkaran kehadiran ${labelHalaqah.toLowerCase()} Anda.`,
-        side: "top",
-        align: "center"
-      }
-    },
-    {
-      element: '[data-tour="dashboard-progress"]',
-      popover: {
-        title: `Progres Target ${labelSantri}`,
-        description: `Lihat daftar capaian real-time ${labelSantri.toLowerCase()} Anda terhadap target hafalan sekolah untuk memastikan kelancaran belajar.`,
-        side: "top",
-        align: "start"
-      }
-    }
-  ];
+  const steps: DriveStep[] = useMemo(
+    () => [
+      {
+        element: '[data-tour="dashboard-header"]',
+        popover: {
+          title: `Dashboard ${labelMuhafiz}`,
+          description: `Selamat datang di halaman utama Anda! Pantau perkembangan hafalan dan kehadiran ${labelSantri.toLowerCase()} secara cepat.`,
+          side: "bottom",
+          align: "start",
+        },
+      },
+      {
+        element: '[data-tour="dashboard-actions"]',
+        popover: {
+          title: "Aksi Cepat",
+          description: `Gunakan tombol ini untuk mencatat kehadiran ${labelHalaqah.toLowerCase()} atau merekam setoran hafalan baru ${labelSantri.toLowerCase()} Anda secara langsung.`,
+          side: "bottom",
+          align: "end",
+        },
+      },
+      {
+        element: '[data-tour="dashboard-kpis"]',
+        popover: {
+          title: "Statistik Utama",
+          description: `Pantau jumlah ${labelSantri.toLowerCase()} aktif, persentase kehadiran hari ini, jumlah setoran pekan ini, dan pencapaian target hafalan.`,
+          side: "bottom",
+          align: "center",
+        },
+      },
+      {
+        element: '[data-tour="dashboard-charts"]',
+        popover: {
+          title: "Visualisasi Grafik",
+          description: `Analisis grafik aktivitas setoran pekan/bulanan serta diagram lingkaran kehadiran ${labelHalaqah.toLowerCase()} Anda.`,
+          side: "top",
+          align: "center",
+        },
+      },
+      {
+        element: '[data-tour="dashboard-progress"]',
+        popover: {
+          title: `Progres Target ${labelSantri}`,
+          description: `Lihat daftar capaian real-time ${labelSantri.toLowerCase()} Anda terhadap target hafalan sekolah untuk memastikan kelancaran belajar.`,
+          side: "top",
+          align: "start",
+        },
+      },
+    ],
+    [labelMuhafiz, labelSantri, labelHalaqah]
+  );
 
   const { restartTour } = useTour({
     tourKey: "tour_muhafiz_dashboard",
@@ -231,7 +250,7 @@ export function MuhafizDashboard() {
             <span className="font-semibold text-foreground">{halaqahName}</span>
           </p>
         </div>
-        <div className="flex items-center gap-2" data-tour="dashboard-actions">
+        <div className="flex flex-wrap items-center gap-2" data-tour="dashboard-actions">
           <Button
             onClick={() => navigate("/muhafidz/absensi")}
             variant="outline"
@@ -243,7 +262,6 @@ export function MuhafizDashboard() {
           <Button
             onClick={() => navigate("/muhafidz/setoran")}
             size="sm"
-            className="mr-2"
           >
             <BookOpen className="mr-2 h-4 w-4" />
             Catat Setoran
@@ -258,6 +276,24 @@ export function MuhafizDashboard() {
           </Button>
         </div>
       </div>
+
+      {hasError && (
+        <Alert variant="destructive" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
+            <div>
+              <AlertTitle>Sebagian data dashboard gagal dimuat</AlertTitle>
+              <AlertDescription>
+                Terjadi kendala saat mengambil data terbaru. Coba muat ulang agar angka yang tampil tetap akurat.
+              </AlertDescription>
+            </div>
+          </div>
+          <Button variant="outline" size="sm" onClick={refetchAll} className="shrink-0">
+            <RefreshCw className="mr-2 h-4 w-4" />
+            Muat Ulang
+          </Button>
+        </Alert>
+      )}
 
       {/* 2. KPI CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4" data-tour="dashboard-kpis">
@@ -351,7 +387,7 @@ export function MuhafizDashboard() {
             <div className="space-y-1">
               <CardTitle className="text-base font-semibold flex items-center gap-2">
                 <TrendingUp className="h-5 w-5 text-primary" />
-                Progres Target Santri
+                Progres Target <Term code="SANTRI" />
               </CardTitle>
               <CardDescription className="text-xs">
                 Capaian real-time terhadap target sekolah
@@ -371,19 +407,21 @@ export function MuhafizDashboard() {
             {progresData.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-muted-foreground text-sm">
                 <Users className="h-10 w-10 text-muted-foreground/30 mb-3" />
-                Belum ada data progres santri
+                Belum ada data progres {labelSantri.toLowerCase()}
               </div>
             ) : (
               <div className="divide-y max-h-[300px] sm:max-h-[400px] overflow-y-auto scrollbar-thin">
                 {progresData.map((item) => (
                   <div
                     key={item.id_santri}
-                    className="px-4 py-2.5 hover:bg-muted/30 transition-colors duration-200 flex items-center justify-between"
+                    className="px-4 py-2.5 hover:bg-muted/30 transition-colors duration-200 flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-sm truncate">{item.nama_santri}</p>
                       <p className="text-[10px] text-muted-foreground truncate mt-0">
-                        Target: {item.target?.nama_target || "Bebas"} • {item.progres?.capaian} {item.progres?.satuan} ({item.progres?.persentase || 0}%)
+                        {item.target
+                          ? `Target: ${item.target.nama_target} • ${item.progres?.capaian ?? 0} ${item.progres?.satuan ?? ""} (${item.progres?.persentase ?? 0}%)`
+                          : "Target: Bebas"}
                       </p>
                     </div>
                     <Badge className={`border text-[9px] font-semibold tracking-wide uppercase shrink-0 ${getStatusColor(item.progres?.status)}`}>
@@ -405,7 +443,7 @@ export function MuhafizDashboard() {
                 Setoran Terbaru
               </CardTitle>
               <CardDescription className="text-xs">
-                Log 5 setoran hafalan terakhir di halaqah
+                Log 5 setoran hafalan terakhir di {labelHalaqah.toLowerCase()}
               </CardDescription>
             </div>
             <Button
@@ -422,7 +460,7 @@ export function MuhafizDashboard() {
             {recentSetorans.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-muted-foreground text-sm">
                 <BookOpen className="h-10 w-10 text-muted-foreground/30 mb-3" />
-                Belum ada setoran masuk pekan ini
+                Belum ada setoran masuk bulan ini
               </div>
             ) : (
               <div className="divide-y max-h-[250px] sm:max-h-[400px] overflow-y-auto scrollbar-thin">
@@ -451,9 +489,7 @@ export function MuhafizDashboard() {
                       </div>
 
                       <div className="text-xs text-muted-foreground flex flex-col gap-0.5">
-                        <p>
-                          Juz {setoran.juz} • {setoran.surat} : {setoran.ayat}
-                        </p>
+                        <p>{formatSetoranSummary(setoran)}</p>
                         {setoran.keterangan && (
                           <p className="text-[10px] italic text-muted-foreground/90">
                             {setoran.keterangan}
@@ -465,9 +501,9 @@ export function MuhafizDashboard() {
                     <div className="text-[10px] text-muted-foreground shrink-0 text-right flex flex-col items-end gap-1">
                       <span className="flex items-center gap-1">
                         <Calendar className="h-3 w-3" />
-                        {format(new Date(setoran.tanggal_setoran), "dd MMM yyyy", { locale: id })}
+                        {formatDashboardDateId(setoran.tanggal_setoran)}
                       </span>
-                      {setoran.taqwim > 0 && (
+                      {(setoran.taqwim ?? 0) > 0 && (
                         <span className="inline-flex items-center rounded-full bg-rose-500/10 px-1.5 py-0.5 text-[9px] font-semibold text-rose-500">
                           {setoran.taqwim} kesalahan
                         </span>

@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { Pin } from "lucide-react";
@@ -31,8 +31,21 @@ export function PengumumanDetailDialog({
   onMarkAsRead,
   canManage = false,
 }: PengumumanDetailDialogProps) {
+  const markedIdRef = useRef<number | null>(null);
+
   useEffect(() => {
-    if (open && item && !canManage && item.is_read === false && onMarkAsRead) {
+    if (!open) {
+      markedIdRef.current = null;
+      return;
+    }
+    if (
+      item &&
+      !canManage &&
+      item.is_read === false &&
+      onMarkAsRead &&
+      markedIdRef.current !== item.id_pengumuman
+    ) {
+      markedIdRef.current = item.id_pengumuman;
       onMarkAsRead(item.id_pengumuman);
     }
   }, [open, item, canManage, onMarkAsRead]);
@@ -114,12 +127,12 @@ export function PengumumanDetailDialog({
                   Disematkan
                 </Badge>
               )}
-              {item.prioritas === "URGENT" && (
+              {(item.prioritas === "URGENT" || (item.prioritas as string) === "MENDESAK") && (
                 <Badge
                   variant="outline"
                   className="bg-destructive/10 text-destructive border-destructive/25 text-xs font-medium"
                 >
-                  Urgent
+                  Mendesak
                 </Badge>
               )}
               {item.prioritas === "PENTING" && (

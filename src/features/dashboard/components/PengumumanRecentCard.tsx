@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { Pin } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -26,6 +26,16 @@ export function PengumumanRecentCard({ items, isLoading, className }: Pengumuman
   const [selectedItem, setSelectedItem] = useState<PengumumanItem | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const { markAsReadMutation } = usePengumumanMutations();
+
+  const handleMarkAsRead = useCallback(
+    (id: number) => {
+      markAsReadMutation.mutate(id);
+      setSelectedItem((prev) =>
+        prev && prev.id_pengumuman === id ? { ...prev, is_read: true } : prev
+      );
+    },
+    [markAsReadMutation]
+  );
 
   if (!isLoading && items.length === 0) {
     return null;
@@ -101,10 +111,11 @@ export function PengumumanRecentCard({ items, isLoading, className }: Pengumuman
                 }
 
                 return (
-                  <div
+                  <button
                     key={item.id_pengumuman}
+                    type="button"
                     onClick={() => handleItemClick(item)}
-                    className="p-3.5 hover:bg-muted/50 transition-colors cursor-pointer"
+                    className="w-full text-left p-3.5 hover:bg-muted/50 transition-colors cursor-pointer"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-1.5 flex-wrap min-w-0">
@@ -129,7 +140,7 @@ export function PengumumanRecentCard({ items, isLoading, className }: Pengumuman
                     <p className="text-xs text-muted-foreground mt-1 line-clamp-2 leading-relaxed">
                       {item.isi}
                     </p>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -141,7 +152,7 @@ export function PengumumanRecentCard({ items, isLoading, className }: Pengumuman
         open={isDetailOpen}
         onOpenChange={setIsDetailOpen}
         item={selectedItem}
-        onMarkAsRead={(id) => markAsReadMutation.mutate(id)}
+        onMarkAsRead={handleMarkAsRead}
         canManage={false}
       />
     </>

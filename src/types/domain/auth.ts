@@ -134,6 +134,10 @@ export interface AuthResponse {
       id_tenant?: number | null;
       tenant_slug?: string | null;
       id_halaqah?: number | null;
+      halaqahs?: Array<{
+        id_halaqah: number;
+        name_halaqah?: string;
+      }>;
       has_halaqah?: boolean;
       is_verified?: boolean;
       roles?: string[];
@@ -179,6 +183,10 @@ export interface AuthUser {
     name_halaqah: string;
     id_muhafiz?: number;
   } | null;
+  halaqahs?: Array<{
+    id_halaqah: number;
+    name_halaqah?: string;
+  }>;
   roles?: string[];
   permissions?: string[];
   originalUser?: {
