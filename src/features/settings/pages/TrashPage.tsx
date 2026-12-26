@@ -1,5 +1,6 @@
-import { ChevronLeft, RotateCcw, User, Home, Loader2, Building2 } from "lucide-react";
+import { ChevronLeft, RotateCcw, User, Home, Loader2, Building2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useTrashSection } from "../hooks/useTrashSection";
@@ -9,8 +10,12 @@ export default function TrashPage() {
     navigate,
     isSuperadmin,
     basePath,
+    activeTab,
+    setActiveTab,
     loading,
-    processingId,
+    error,
+    refetch,
+    processingKey,
     deletedHalaqah,
     deletedMuhafiz,
     deletedSchools,
@@ -30,13 +35,25 @@ export default function TrashPage() {
           <div>
             <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0">Tempat Sampah</h3>
             <p className="text-sm text-muted-foreground mt-1 mb-0">
-              Pulihkan atau hapus data entitas yang sebelumnya dihapus sementara.
+              Pulihkan data entitas yang sebelumnya dihapus sementara.
             </p>
           </div>
         </div>
       </div>
 
-      <Tabs defaultValue={isSuperadmin ? "sekolah" : "muhafiz"} className="w-full">
+      {error && (
+        <Alert variant="destructive" className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <AlertDescription className="text-xs">{error}</AlertDescription>
+          </div>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+            Coba Lagi
+          </Button>
+        </Alert>
+      )}
+
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="grid w-full grid-cols-2 mb-8 h-11 p-1 bg-muted/50">
           {isSuperadmin ? (
             <>
@@ -88,14 +105,14 @@ export default function TrashPage() {
                       <TableCell className="font-medium">{item.nama_sekolah}</TableCell>
                       <TableCell className="hidden sm:table-cell text-muted-foreground">{item.kota || "-"}</TableCell>
                       <TableCell className="text-right py-4">
-                        <Button 
-                          variant="secondary" 
+                        <Button
+                          variant="secondary"
                           size="sm"
                           className="h-8 px-4"
-                          disabled={processingId === item.id_sekolah}
+                          disabled={processingKey === `sekolah:${item.id_sekolah}`}
                           onClick={() => handleRestoreSchool(item.id_sekolah)}
                         >
-                          {processingId === item.id_sekolah ? (
+                          {processingKey === `sekolah:${item.id_sekolah}` ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" />
                           ) : (
                             <RotateCcw className="h-3.5 w-3.5 mr-2" />
@@ -143,14 +160,14 @@ export default function TrashPage() {
                     <TableCell className="font-medium">{item.name}</TableCell>
                     <TableCell className="hidden sm:table-cell text-muted-foreground">{item.email}</TableCell>
                     <TableCell className="text-right py-4">
-                      <Button 
-                        variant="secondary" 
+                      <Button
+                        variant="secondary"
                         size="sm"
                         className="h-8 px-4"
-                        disabled={processingId === item.id_user}
+                        disabled={processingKey === `muhafiz:${item.id_user}`}
                         onClick={() => handleRestoreMuhafiz(item.id_user)}
                       >
-                        {processingId === item.id_user ? (
+                        {processingKey === `muhafiz:${item.id_user}` ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" />
                         ) : (
                           <RotateCcw className="h-3.5 w-3.5 mr-2" />
@@ -192,14 +209,14 @@ export default function TrashPage() {
                     <TableRow key={item.id_halaqah} className="hover:bg-muted/30">
                       <TableCell className="font-medium py-4">{item.name_halaqah}</TableCell>
                       <TableCell className="text-right py-4">
-                        <Button 
-                          variant="secondary" 
+                        <Button
+                          variant="secondary"
                           size="sm"
                           className="h-8 px-4"
-                          disabled={processingId === item.id_halaqah}
+                          disabled={processingKey === `halaqah:${item.id_halaqah}`}
                           onClick={() => handleRestoreHalaqah(item.id_halaqah)}
                         >
-                          {processingId === item.id_halaqah ? (
+                          {processingKey === `halaqah:${item.id_halaqah}` ? (
                             <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" />
                           ) : (
                             <RotateCcw className="h-3.5 w-3.5 mr-2" />

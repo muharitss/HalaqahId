@@ -97,12 +97,8 @@ export function useProfilMuhafiz() {
 
   // ── Actions: Avatar ──────────────────────────────────────────────────────
   const handleUploadAvatar = async (file: File) => {
-    try {
-      await uploadAvatarMutation.mutateAsync(file);
-      await refetch();
-    } catch {
-      // Error handled by mutation toast
-    }
+    await uploadAvatarMutation.mutateAsync(file);
+    await refetch();
   };
 
   const handleRemoveAvatar = async () => {
@@ -111,7 +107,6 @@ export function useProfilMuhafiz() {
         foto: null,
         foto_url: null,
       });
-      toast.success("Foto profil berhasil dihapus");
       await refetch();
     } catch {
       // Error handled by mutation toast
@@ -119,19 +114,21 @@ export function useProfilMuhafiz() {
   };
 
   // ── Actions: Password ────────────────────────────────────────────────────
-  const handleGantiPassword = async (values: GantiPasswordFormValues) => {
-    if (!user?.id_user) return;
+  const handleGantiPassword = async (values: GantiPasswordFormValues): Promise<boolean> => {
+    if (!user?.id_user) return false;
 
     if (values.password_baru !== values.konfirmasi_password) {
       toast.error("Konfirmasi password tidak cocok.");
-      return;
+      return false;
     }
 
     try {
       await gantiPasswordMutation.mutateAsync(values);
       setIsEditingPassword(false);
+      return true;
     } catch {
       // Error handled by mutation toast
+      return false;
     }
   };
 

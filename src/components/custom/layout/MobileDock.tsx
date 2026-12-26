@@ -55,14 +55,18 @@ export function MobileDock() {
   };
 
   return (
-    <div className="dock fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-t border-border/60 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2">
+    <nav
+      aria-label="Navigasi Mobile"
+      className="dock fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-t border-border/60 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2"
+    >
       {quickItems.map((item) => {
         const IconComp = item.icon;
         const isActive = isRouteActive(item.path);
-        const dockLink = (
+        let dockLink = (
           <Link
             key={item.path}
             to={item.path}
+            aria-current={isActive ? "page" : undefined}
             className={cn(
               "transition-all duration-200 ease-in-out",
               isActive ? "dock-active text-primary scale-105" : "text-muted-foreground/80 hover:text-foreground"
@@ -75,8 +79,16 @@ export function MobileDock() {
           </Link>
         );
 
+        if (item.featureCode) {
+          dockLink = (
+            <FeatureGate key={`feature-${item.path}`} code={item.featureCode}>
+              {dockLink}
+            </FeatureGate>
+          );
+        }
+
         if (item.permission) {
-          return (
+          dockLink = (
             <PermissionGate key={item.path} permission={item.permission}>
               {dockLink}
             </PermissionGate>
@@ -106,7 +118,7 @@ export function MobileDock() {
             <SheetTitle className="flex items-center justify-between">
               <span>Menu Navigasi</span>
               <span className="text-xs font-normal text-muted-foreground capitalize">
-                {user?.name} ({user?.role?.toLowerCase()})
+                {user?.name} ({user?.role?.toLowerCase().replace(/_/g, " ")})
               </span>
             </SheetTitle>
           </SheetHeader>
@@ -214,6 +226,6 @@ export function MobileDock() {
           </div>
         </SheetContent>
       </Sheet>
-    </div>
+    </nav>
   );
 }

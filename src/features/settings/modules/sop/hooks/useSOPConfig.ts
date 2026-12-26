@@ -1,5 +1,7 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { toast } from "sonner";
 import { sekolahService } from "@/features/sekolah";
+import { getErrorMessage } from "@/utils/error";
 import type { SOPConfig, SOPSection, SOPItem, SOPItemType } from "@/types/domain/sekolah";
 import { nanoid } from "@/utils/nanoid";
 
@@ -10,55 +12,67 @@ export function useSOPConfig() {
   const [isLoading, setIsLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // ── Fetch ────────────────────────────────────────────────────────────────
-  useEffect(() => {
-    let cancelled = false;
-    sekolahService
-      .getProfile()
-      .then((res) => {
-        if (!cancelled) {
-          setConfig(res.data?.sop_config ?? null);
-          setIsLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setError("Gagal memuat konfigurasi SOP");
-          setIsLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
+  const fetchConfig = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const res = await sekolahService.getProfile();
+      setConfig(res.data?.sop_config ?? null);
+    } catch (err) {
+      setError(getErrorMessage(err, "Gagal memuat konfigurasi SOP"));
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void fetchConfig();
+    return () => {
+      if (savedTimerRef.current) {
+        clearTimeout(savedTimerRef.current);
+      }
+    };
+  }, [fetchConfig]);
 
   // ── Save ─────────────────────────────────────────────────────────────────
   const save = useCallback(async (newConfig: SOPConfig) => {
     setSaveStatus("saving");
+    if (savedTimerRef.current) {
+      clearTimeout(savedTimerRef.current);
+      savedTimerRef.current = null;
+    }
     try {
       const res = await sekolahService.updateProfile({ sop_config: newConfig });
       setConfig(res.data?.sop_config ?? null);
       setSaveStatus("saved");
-      setTimeout(() => setSaveStatus("idle"), 2500);
-    } catch {
+      toast.success("SOP berhasil disimpan");
+      savedTimerRef.current = setTimeout(() => setSaveStatus("idle"), 2500);
+    } catch (err) {
       setSaveStatus("error");
+      toast.error(getErrorMessage(err, "Gagal menyimpan SOP"));
     }
   }, []);
 
   // ── Section CRUD ─────────────────────────────────────────────────────────
   const addSection = useCallback((): SOPSection => {
+    const id = nanoid();
     const newSection: SOPSection = {
-      id: nanoid(),
+      id,
       title: "",
-      order: (config?.sections.length ?? 0) + 1,
+      order: 1,
       items: [],
     };
-    setConfig((prev) => ({
-      sections: [...(prev?.sections ?? []), newSection],
-    }));
+    setConfig((prev) => {
+      const sections = Array.isArray(prev?.sections) ? prev.sections : [];
+      return {
+        sections: [...sections, { ...newSection, order: sections.length + 1 }],
+      };
+    });
     return newSection;
-  }, [config]);
+  }, []);
 
   const updateSection = useCallback((id: string, updates: Partial<Pick<SOPSection, "title">>) => {
     setConfig((prev) => ({
@@ -221,6 +235,7 @@ export function useSOPConfig() {
     isLoading,
     saveStatus,
     error,
+    refetch: fetchConfig,
     save,
     // Section ops
     addSection,

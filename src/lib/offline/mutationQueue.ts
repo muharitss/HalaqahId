@@ -94,3 +94,32 @@ export async function updateOfflineMutationStatus(
   });
 }
 
+export async function deleteOfflineMutation(clientMutationId: string): Promise<void> {
+  const db = await openOfflineDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    tx.objectStore(STORE_NAME).delete(clientMutationId);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+export async function pruneSyncedOfflineMutations(): Promise<void> {
+  const db = await openOfflineDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const store = tx.objectStore(STORE_NAME);
+    const req = store.getAll();
+    req.onsuccess = () => {
+      const items = (req.result || []) as OfflineQueuedMutation[];
+      for (const item of items) {
+        if (item.status === "SYNCED") {
+          store.delete(item.client_mutation_id);
+        }
+      }
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+

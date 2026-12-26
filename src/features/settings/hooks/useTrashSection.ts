@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/components/auth-provider";
@@ -20,43 +20,79 @@ export function useTrashSection() {
     : user && isKepalaRole(user.role)
       ? "/kepala-muhafidz/settings"
       : "/muhafidz/settings";
+
+  const [activeTab, setActiveTab] = useState<string>(isSuperadmin ? "sekolah" : "muhafiz");
   const [loading, setLoading] = useState(true);
-  const [processingId, setProcessingId] = useState<number | null>(null);
-  
+  const [error, setError] = useState<string | null>(null);
+  const [processingKey, setProcessingKey] = useState<string | null>(null);
+
   const [deletedHalaqah, setDeletedHalaqah] = useState<Halaqah[]>([]);
   const [deletedMuhafiz, setDeletedMuhafiz] = useState<Muhafiz[]>([]);
   const [deletedSchools, setDeletedSchools] = useState<Sekolah[]>([]);
-
-  const fetchData = async () => {
-    try {
-      if (isSuperadmin) {
-        const [resSchools, resMuhafiz] = await Promise.all([
-          sekolahService.getDeletedSchools(),
-          muhafizService.getDeletedMuhafiz()
-        ]);
-        setDeletedSchools(resSchools.data || []);
-        setDeletedMuhafiz(resMuhafiz);
-      } else {
-        const [resHalaqah, resMuhafiz] = await Promise.all([
-          halaqahService.getDeletedHalaqah(),
-          muhafizService.getDeletedMuhafiz()
-        ]);
-        setDeletedHalaqah(resHalaqah.data || []);
-        setDeletedMuhafiz(resMuhafiz);
-      }
-    } catch {
-      toast.error("Gagal mengambil data sampah");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
-    fetchData();
-  }, []);
+    setActiveTab(isSuperadmin ? "sekolah" : "muhafiz");
+  }, [isSuperadmin]);
+
+  const fetchData = useCallback(async () => {
+    const reqId = ++requestIdRef.current;
+    setLoading(true);
+    setError(null);
+    const failedParts: string[] = [];
+
+    if (isSuperadmin) {
+      const [schoolsRes, muhafizRes] = await Promise.allSettled([
+        sekolahService.getDeletedSchools(),
+        muhafizService.getDeletedMuhafiz(),
+      ]);
+      if (reqId !== requestIdRef.current) return;
+
+      if (schoolsRes.status === "fulfilled") {
+        setDeletedSchools(schoolsRes.value.data || []);
+      } else {
+        failedParts.push("sekolah");
+      }
+      if (muhafizRes.status === "fulfilled") {
+        setDeletedMuhafiz(muhafizRes.value || []);
+      } else {
+        failedParts.push("pengguna");
+      }
+      setDeletedHalaqah([]);
+    } else {
+      const [halaqahRes, muhafizRes] = await Promise.allSettled([
+        halaqahService.getDeletedHalaqah(),
+        muhafizService.getDeletedMuhafiz(),
+      ]);
+      if (reqId !== requestIdRef.current) return;
+
+      if (halaqahRes.status === "fulfilled") {
+        setDeletedHalaqah(halaqahRes.value.data || []);
+      } else {
+        failedParts.push("halaqah");
+      }
+      if (muhafizRes.status === "fulfilled") {
+        setDeletedMuhafiz(muhafizRes.value || []);
+      } else {
+        failedParts.push("muhafiz");
+      }
+      setDeletedSchools([]);
+    }
+
+    if (failedParts.length > 0) {
+      const msg = `Gagal mengambil data sampah: ${failedParts.join(", ")}`;
+      setError(msg);
+      toast.error(msg);
+    }
+    setLoading(false);
+  }, [isSuperadmin]);
+
+  useEffect(() => {
+    void fetchData();
+  }, [fetchData]);
 
   const handleRestoreHalaqah = async (id: number) => {
-    setProcessingId(id);
+    setProcessingKey(`halaqah:${id}`);
     try {
       await halaqahService.restoreHalaqah(id);
       toast.success("Halaqah berhasil dipulihkan");
@@ -64,15 +100,15 @@ export function useTrashSection() {
         fetchData(),
         queryClient.invalidateQueries({ queryKey: ["halaqah-management"] }),
       ]);
-    } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Gagal memulihkan halaqah");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal memulihkan halaqah");
     } finally {
-      setProcessingId(null);
+      setProcessingKey(null);
     }
   };
 
   const handleRestoreMuhafiz = async (id: number) => {
-    setProcessingId(id);
+    setProcessingKey(`muhafiz:${id}`);
     try {
       await muhafizService.restoreMuhafiz(id);
       toast.success("Akun berhasil dipulihkan");
@@ -80,15 +116,15 @@ export function useTrashSection() {
         fetchData(),
         queryClient.invalidateQueries({ queryKey: ["muhafiz-init"] }),
       ]);
-    } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Gagal memulihkan akun");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal memulihkan akun");
     } finally {
-      setProcessingId(null);
+      setProcessingKey(null);
     }
   };
 
   const handleRestoreSchool = async (id: number) => {
-    setProcessingId(id);
+    setProcessingKey(`sekolah:${id}`);
     try {
       await sekolahService.restoreSekolah(id);
       toast.success("Sekolah berhasil dipulihkan");
@@ -96,10 +132,10 @@ export function useTrashSection() {
         fetchData(),
         queryClient.invalidateQueries({ queryKey: ["sekolah-list"] }),
       ]);
-    } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Gagal memulihkan sekolah");
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal memulihkan sekolah");
     } finally {
-      setProcessingId(null);
+      setProcessingKey(null);
     }
   };
 
@@ -107,8 +143,12 @@ export function useTrashSection() {
     navigate,
     isSuperadmin,
     basePath,
+    activeTab,
+    setActiveTab,
     loading,
-    processingId,
+    error,
+    refetch: fetchData,
+    processingKey,
     deletedHalaqah,
     deletedMuhafiz,
     deletedSchools,

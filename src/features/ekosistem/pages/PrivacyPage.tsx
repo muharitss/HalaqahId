@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Shield, Download, Trash2, CheckCircle2, ArrowLeft, Loader2 } from "lucide-react";
+import { getErrorMessage } from "@/utils/error";
 import { platformService } from "../api/platformService";
 import { santriService } from "@/features/santri/api/services/santriService";
 import { useAuth } from "@/features/auth/components/auth-provider";
@@ -15,6 +16,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export default function PrivacyPage({ publicMode = false }: { publicMode?: boolean }) {
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const isAuthenticated = Boolean(user) && !publicMode;
   const isAdmin = user?.role ? isKepalaRole(user.role) : false;
@@ -23,6 +25,12 @@ export default function PrivacyPage({ publicMode = false }: { publicMode?: boole
   const [consentType, setConsentType] = useState("DATA_SANTRI");
   const [erasureReason, setErasureReason] = useState("");
   const [erasureConfirm, setErasureConfirm] = useState("");
+
+  const handleSelectSantri = (value: string) => {
+    setSelectedSantriId(value);
+    setErasureReason("");
+    setErasureConfirm("");
+  };
 
   const { data: policy } = useQuery({
     queryKey: ["privacy-policy"],
@@ -49,10 +57,7 @@ export default function PrivacyPage({ publicMode = false }: { publicMode?: boole
       toast.success("Log persetujuan (consent) UU PDP tercatat");
     },
     onError: (err: unknown) => {
-      toast.error(
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          "Gagal mencatat persetujuan"
-      );
+      toast.error(getErrorMessage(err, "Gagal mencatat persetujuan"));
     },
   });
 
@@ -69,10 +74,7 @@ export default function PrivacyPage({ publicMode = false }: { publicMode?: boole
       toast.success("Ekspor portabilitas data JSON berhasil diunduh");
     },
     onError: (err: unknown) => {
-      toast.error(
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          "Gagal mengekspor data santri"
-      );
+      toast.error(getErrorMessage(err, "Gagal mengekspor data santri"));
     },
   });
 
@@ -82,12 +84,11 @@ export default function PrivacyPage({ publicMode = false }: { publicMode?: boole
       toast.success("Data PII santri telah dianonimisasi dan ditandai terhapus");
       setErasureReason("");
       setErasureConfirm("");
+      setSelectedSantriId("");
+      void queryClient.invalidateQueries({ queryKey: ["santri-list-all"] });
     },
     onError: (err: unknown) => {
-      toast.error(
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          "Gagal memproses penghapusan data"
-      );
+      toast.error(getErrorMessage(err, "Gagal memproses penghapusan data"));
     },
   });
 
@@ -152,7 +153,7 @@ export default function PrivacyPage({ publicMode = false }: { publicMode?: boole
               <Label className="text-xs">Pilih Santri</Label>
               <Select
                 value={activeSantri ? String(activeSantri.id_santri) : ""}
-                onValueChange={setSelectedSantriId}
+                onValueChange={handleSelectSantri}
               >
                 <SelectTrigger><SelectValue placeholder="Pilih santri..." /></SelectTrigger>
                 <SelectContent>

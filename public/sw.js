@@ -1,4 +1,4 @@
-const CACHE_NAME = "halaqahid-offline-cache-v2";
+const CACHE_NAME = "halaqahid-offline-cache-v3";
 const OFFLINE_URL = "/offline.html";
 const APP_SHELL_URLS = [OFFLINE_URL, "/", "/manifest.json"];
 
@@ -29,12 +29,11 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
 
-  // Cache-first for static Quran pages and fonts
+  // Network-first with cache fallback for public Quran corpus and static fonts only.
+  // Authenticated endpoints (e.g., sync bootstrap) must never be stored in shared SW cache.
   if (
     event.request.method === "GET" &&
-    (url.pathname.startsWith("/api/quran/") ||
-      url.pathname.startsWith("/api/sync/bootstrap") ||
-      url.pathname.startsWith("/fonts/"))
+    (url.pathname.startsWith("/api/quran/") || url.pathname.startsWith("/fonts/"))
   ) {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
@@ -47,7 +46,16 @@ self.addEventListener("fetch", (event) => {
         } catch {
           const cachedResponse = await cache.match(event.request);
           if (cachedResponse) return cachedResponse;
-          throw new Error("Offline and not in cache");
+          return new Response(
+            JSON.stringify({
+              success: false,
+              message: "Offline dan data belum tersedia di cache",
+            }),
+            {
+              status: 503,
+              headers: { "Content-Type": "application/json" },
+            }
+          );
         }
       })
     );
@@ -56,10 +64,17 @@ self.addEventListener("fetch", (event) => {
 
   if (event.request.mode === "navigate") {
     event.respondWith(
-      fetch(event.request).catch(() => {
-        return caches.open(CACHE_NAME).then((cache) => {
-          return cache.match(OFFLINE_URL);
-        });
+      fetch(event.request).catch(async () => {
+        const cache = await caches.open(CACHE_NAME);
+        const offlinePage = await cache.match(OFFLINE_URL);
+        if (offlinePage) return offlinePage;
+        return new Response(
+          "<!doctype html><html lang='id'><body><h1>Koneksi Terputus</h1><p>Silakan periksa jaringan internet Anda.</p></body></html>",
+          {
+            status: 503,
+            headers: { "Content-Type": "text/html; charset=utf-8" },
+          }
+        );
       })
     );
   }

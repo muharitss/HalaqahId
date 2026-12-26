@@ -71,6 +71,8 @@ vi.mock("@/features/auth/api/services/authService", () => ({
 vi.mock("@/lib/offline/mutationQueue", () => ({
   listOfflineMutations: listOfflineMutationsMock,
   updateOfflineMutationStatus: vi.fn().mockResolvedValue(undefined),
+  deleteOfflineMutation: vi.fn().mockResolvedValue(undefined),
+  pruneSyncedOfflineMutations: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { useAuthStore } from "@/store/useAuthStore";

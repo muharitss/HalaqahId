@@ -2,8 +2,9 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { Code2, KeyRound, Webhook, Plus, Copy, Ban, Play, Trash2, Loader2 } from "lucide-react";
-import { platformService } from "../api/platformService";
+import { Code2, KeyRound, Webhook, Plus, Copy, Ban, Play, Trash2, Loader2, X } from "lucide-react";
+import { getErrorMessage } from "@/utils/error";
+import { platformService, type ApiClientItem, type WebhookItem } from "../api/platformService";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export default function DeveloperPage() {
@@ -19,9 +30,12 @@ export default function DeveloperPage() {
   const [clientDialog, setClientDialog] = useState(false);
   const [clientForm, setClientForm] = useState({ nama_client: "", scopes: "read:santri, read:setoran", rate_limit_rpm: "120" });
   const [revealedSecret, setRevealedSecret] = useState<{ client_key: string; client_secret: string } | null>(null);
+  const [confirmRevokeClient, setConfirmRevokeClient] = useState<ApiClientItem | null>(null);
 
   const [whDialog, setWhDialog] = useState(false);
   const [whForm, setWhForm] = useState({ target_url: "", events: "setoran.created, ijazah.issued" });
+  const [revealedWebhookSecret, setRevealedWebhookSecret] = useState<{ target_url: string; secret_hmac: string } | null>(null);
+  const [confirmDeleteWebhook, setConfirmDeleteWebhook] = useState<WebhookItem | null>(null);
 
   const { data: clients = [], isLoading: loadingClients } = useQuery({
     queryKey: ["dev-api-clients"],
@@ -34,12 +48,17 @@ export default function DeveloperPage() {
   });
 
   const createClientMutation = useMutation({
-    mutationFn: () =>
-      platformService.createApiClient({
+    mutationFn: () => {
+      const parsedRpm = Number(clientForm.rate_limit_rpm);
+      if (!Number.isInteger(parsedRpm) || parsedRpm < 1 || parsedRpm > 10000) {
+        throw new Error("Rate limit harus berupa angka bulat antara 1 dan 10000 RPM");
+      }
+      return platformService.createApiClient({
         nama_client: clientForm.nama_client.trim(),
         scopes: clientForm.scopes.split(",").map((s) => s.trim()).filter(Boolean),
-        rate_limit_rpm: Number(clientForm.rate_limit_rpm) || 120,
-      }),
+        rate_limit_rpm: parsedRpm,
+      });
+    },
     onSuccess: (created) => {
       toast.success("API Client dibuat. Salin Client Secret sekarang!");
       setClientDialog(false);
@@ -50,10 +69,7 @@ export default function DeveloperPage() {
       void queryClient.invalidateQueries({ queryKey: ["dev-api-clients"] });
     },
     onError: (err: unknown) => {
-      toast.error(
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          "Gagal membuat API client"
-      );
+      toast.error(getErrorMessage(err, "Gagal membuat API client"));
     },
   });
 
@@ -61,27 +77,39 @@ export default function DeveloperPage() {
     mutationFn: platformService.revokeApiClient,
     onSuccess: () => {
       toast.success("API Client dicabut");
+      setConfirmRevokeClient(null);
       void queryClient.invalidateQueries({ queryKey: ["dev-api-clients"] });
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Gagal mencabut API client"));
     },
   });
 
   const createWhMutation = useMutation({
-    mutationFn: () =>
-      platformService.createWebhook({
-        target_url: whForm.target_url.trim(),
+    mutationFn: () => {
+      const trimmedUrl = whForm.target_url.trim();
+      if (!/^https?:\/\//i.test(trimmedUrl)) {
+        throw new Error("URL webhook harus diawali http:// atau https://");
+      }
+      return platformService.createWebhook({
+        target_url: trimmedUrl,
         events: whForm.events.split(",").map((s) => s.trim()).filter(Boolean),
-      }),
+      });
+    },
     onSuccess: (created) => {
-      toast.success(`Webhook terdaftar (${created.secret_hmac ? "Secret HMAC dibuat" : "OK"})`);
+      toast.success("Webhook terdaftar. Salin Secret HMAC sekarang!");
       setWhDialog(false);
       setWhForm({ target_url: "", events: "setoran.created, ijazah.issued" });
+      if (created.secret_hmac) {
+        setRevealedWebhookSecret({
+          target_url: created.target_url,
+          secret_hmac: created.secret_hmac,
+        });
+      }
       void queryClient.invalidateQueries({ queryKey: ["dev-webhooks"] });
     },
     onError: (err: unknown) => {
-      toast.error(
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          "Gagal mendaftarkan webhook"
-      );
+      toast.error(getErrorMessage(err, "Gagal mendaftarkan webhook"));
     },
   });
 
@@ -92,6 +120,9 @@ export default function DeveloperPage() {
       toast.success("Status webhook diperbarui");
       void queryClient.invalidateQueries({ queryKey: ["dev-webhooks"] });
     },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Gagal memperbarui status webhook"));
+    },
   });
 
   const testWhMutation = useMutation({
@@ -100,13 +131,20 @@ export default function DeveloperPage() {
       toast.info(`Uji webhook: ${res.log.status} (HTTP ${res.log.response_code ?? "-"})`);
       void queryClient.invalidateQueries({ queryKey: ["dev-webhooks"] });
     },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Gagal menguji pengiriman webhook"));
+    },
   });
 
   const deleteWhMutation = useMutation({
     mutationFn: platformService.deleteWebhook,
     onSuccess: () => {
       toast.success("Webhook dihapus");
+      setConfirmDeleteWebhook(null);
       void queryClient.invalidateQueries({ queryKey: ["dev-webhooks"] });
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Gagal menghapus webhook"));
     },
   });
 
@@ -140,8 +178,11 @@ export default function DeveloperPage() {
         <TabsContent value="clients" className="space-y-4">
           {revealedSecret && (
             <Card className="border-amber-500/40 bg-amber-500/5">
-              <CardHeader className="pb-2">
+              <CardHeader className="pb-2 flex flex-row items-start justify-between gap-2">
                 <CardTitle className="text-sm">Simpan Client Secret Ini Sekarang (Hanya Ditampilkan Sekali)</CardTitle>
+                <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0" onClick={() => setRevealedSecret(null)} aria-label="Tutup">
+                  <X className="h-3.5 w-3.5" />
+                </Button>
               </CardHeader>
               <CardContent className="space-y-2 text-xs">
                 <div className="flex items-center justify-between gap-2 bg-card p-2 rounded border">
@@ -210,7 +251,7 @@ export default function DeveloperPage() {
                                 size="sm"
                                 variant="outline"
                                 className="h-7 text-xs text-destructive"
-                                onClick={() => revokeClientMutation.mutate(c.id_client)}
+                                onClick={() => setConfirmRevokeClient(c)}
                               >
                                 <Ban className="h-3.5 w-3.5 mr-1" /> Cabut
                               </Button>
@@ -226,7 +267,30 @@ export default function DeveloperPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="webhooks">
+        <TabsContent value="webhooks" className="space-y-4">
+          {revealedWebhookSecret && (
+            <Card className="border-amber-500/40 bg-amber-500/5">
+              <CardHeader className="pb-2 flex flex-row items-start justify-between gap-2">
+                <CardTitle className="text-sm">Simpan Secret HMAC Webhook Ini Sekarang (Hanya Ditampilkan Sekali)</CardTitle>
+                <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0" onClick={() => setRevealedWebhookSecret(null)} aria-label="Tutup">
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+              </CardHeader>
+              <CardContent className="space-y-2 text-xs">
+                <div className="bg-card p-2 rounded border">
+                  <span className="text-muted-foreground">Target: </span>
+                  <code className="font-mono break-all">{revealedWebhookSecret.target_url}</code>
+                </div>
+                <div className="flex items-center justify-between gap-2 bg-card p-2 rounded border">
+                  <span>Secret HMAC: <code className="font-mono break-all">{revealedWebhookSecret.secret_hmac}</code></span>
+                  <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => copyText(revealedWebhookSecret.secret_hmac)}>
+                    <Copy className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <div>
@@ -284,7 +348,7 @@ export default function DeveloperPage() {
                           size="icon"
                           variant="ghost"
                           className="h-7 w-7 text-destructive"
-                          onClick={() => deleteWhMutation.mutate(wh.id_webhook)}
+                          onClick={() => setConfirmDeleteWebhook(wh)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
@@ -343,6 +407,8 @@ export default function DeveloperPage() {
               <Label className="text-xs">Rate Limit (RPM)</Label>
               <Input
                 type="number"
+                min={1}
+                max={10000}
                 value={clientForm.rate_limit_rpm}
                 onChange={(e) => setClientForm((p) => ({ ...p, rate_limit_rpm: e.target.value }))}
               />
@@ -388,6 +454,50 @@ export default function DeveloperPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* AlertDialog Confirm Revoke API Client */}
+      <AlertDialog open={Boolean(confirmRevokeClient)} onOpenChange={(open) => !open && setConfirmRevokeClient(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cabut API Client?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Kredensial <strong>{confirmRevokeClient?.nama_client}</strong> akan langsung dinonaktifkan dan tidak dapat digunakan lagi oleh integrasi eksternal.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={revokeClientMutation.isPending}>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={revokeClientMutation.isPending}
+              onClick={() => confirmRevokeClient && revokeClientMutation.mutate(confirmRevokeClient.id_client)}
+            >
+              Ya, Cabut Kredensial
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* AlertDialog Confirm Delete Webhook */}
+      <AlertDialog open={Boolean(confirmDeleteWebhook)} onOpenChange={(open) => !open && setConfirmDeleteWebhook(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Endpoint Webhook?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Webhook ke <code className="font-mono break-all">{confirmDeleteWebhook?.target_url}</code> beserta riwayat pengirimannya akan dihapus permanen.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteWhMutation.isPending}>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={deleteWhMutation.isPending}
+              onClick={() => confirmDeleteWebhook && deleteWhMutation.mutate(confirmDeleteWebhook.id_webhook)}
+            >
+              Ya, Hapus Webhook
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

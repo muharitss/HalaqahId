@@ -1,9 +1,20 @@
+import { useState } from "react";
 import { Edit, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import type { RedirectRule } from "../types/superadmin.types";
 
 interface RedirectsCardProps {
@@ -16,6 +27,7 @@ interface RedirectsCardProps {
   setStatusCode: (code: string) => void;
   editingRedirectId: number | null;
   setEditingRedirectId: (id: number | null) => void;
+  savingRedirect: boolean;
   handleSaveRedirect: (e: React.FormEvent) => void;
   handleEditRedirectClick: (red: RedirectRule) => void;
   handleDeleteRedirect: (id: number) => void;
@@ -31,10 +43,13 @@ export function RedirectsCard({
   setStatusCode,
   editingRedirectId,
   setEditingRedirectId,
+  savingRedirect,
   handleSaveRedirect,
   handleEditRedirectClick,
   handleDeleteRedirect,
 }: RedirectsCardProps) {
+  const [confirmDelete, setConfirmDelete] = useState<RedirectRule | null>(null);
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
       <div className="lg:col-span-4">
@@ -75,12 +90,14 @@ export function RedirectsCard({
                   <SelectContent>
                     <SelectItem value="301">301 - Permanent Redirect</SelectItem>
                     <SelectItem value="302">302 - Temporary Redirect</SelectItem>
+                    <SelectItem value="307">307 - Temporary Redirect (Preserve Method)</SelectItem>
+                    <SelectItem value="308">308 - Permanent Redirect (Preserve Method)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="flex gap-2">
-                <Button type="submit" className="flex-1 font-bold text-xs">
-                  Simpan Rule
+                <Button type="submit" className="flex-1 font-bold text-xs" disabled={savingRedirect}>
+                  {savingRedirect ? "Menyimpan..." : "Simpan Rule"}
                 </Button>
                 {editingRedirectId && (
                   <Button
@@ -144,7 +161,7 @@ export function RedirectsCard({
                           <Button
                             variant="ghost"
                             size="icon"
-                            onClick={() => handleDeleteRedirect(red.id_redirect)}
+                            onClick={() => setConfirmDelete(red)}
                             className="h-8 w-8 text-red-500 hover:text-red-800"
                           >
                             <Trash2 size={14} />
@@ -159,6 +176,32 @@ export function RedirectsCard({
           </CardContent>
         </Card>
       </div>
+
+      <AlertDialog open={Boolean(confirmDelete)} onOpenChange={(open) => !open && setConfirmDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Aturan Redireksi?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Pengalihan dari <code className="font-mono">{confirmDelete?.from_path}</code> ke{" "}
+              <code className="font-mono">{confirmDelete?.to_path}</code> akan dihapus permanen.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (confirmDelete) {
+                  handleDeleteRedirect(confirmDelete.id_redirect);
+                  setConfirmDelete(null);
+                }
+              }}
+            >
+              Ya, Hapus
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

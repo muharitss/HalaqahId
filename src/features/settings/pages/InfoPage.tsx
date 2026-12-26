@@ -28,6 +28,7 @@ export default function InfoPage() {
     isLoading,
     saveStatus,
     error,
+    refetch,
     save,
     addSection,
     updateSection,
@@ -43,11 +44,12 @@ export default function InfoPage() {
     changeItemType,
   } = useSOPConfig();
 
-  const hasContent = (config?.sections.length ?? 0) > 0;
+  const sections = Array.isArray(config?.sections) ? config.sections : [];
+  const hasContent = sections.length > 0;
 
   function handleSave() {
     if (!config) return;
-    save(config);
+    void save({ sections });
   }
 
   function handleCreateFirst() {
@@ -77,7 +79,7 @@ export default function InfoPage() {
             </p>
           </div>
         </div>
-        {canEdit && hasContent && !isLoading && (
+        {canEdit && (hasContent || isEditing) && !isLoading && (
           <div className="flex items-center gap-2">
             <Button
               variant={isEditing ? "secondary" : "outline"}
@@ -111,14 +113,14 @@ export default function InfoPage() {
       ) : error ? (
         <div className="py-12 text-center space-y-2">
           <p className="text-sm text-destructive font-medium">{error}</p>
-          <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+          <Button variant="outline" size="sm" onClick={() => void refetch()}>
             Coba Lagi
           </Button>
         </div>
       ) : isEditing && canEdit ? (
         /* ── EDIT MODE ──────────────────────────────────────────────────── */
         <SOPBuilderPanel
-          config={config ?? { sections: [] }}
+          config={{ sections }}
           saveStatus={saveStatus}
           onSave={handleSave}
           onAddSection={addSection}
@@ -137,7 +139,7 @@ export default function InfoPage() {
       ) : hasContent ? (
         /* ── VIEW MODE ──────────────────────────────────────────────────── */
         <Accordion type="single" collapsible className="w-full">
-          {[...(config?.sections ?? [])]
+          {[...sections]
             .sort((a, b) => a.order - b.order)
             .map((section) => (
               <SOPSectionCard key={section.id} section={section} />

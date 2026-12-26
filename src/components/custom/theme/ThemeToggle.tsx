@@ -1,15 +1,19 @@
 import { Button } from "@/components/ui/button";
-import { useThemeStore } from "@/store/useThemeStore";
+import { resolveEffectiveTheme, useThemeStore } from "@/store/useThemeStore";
 
 export function ThemeToggle() {
-  const { theme, setTheme } = useThemeStore();
-  const isDark = theme === "dark";
+  const theme = useThemeStore((s) => s.theme);
+  const setTheme = useThemeStore((s) => s.setTheme);
+  const isDark = resolveEffectiveTheme(theme) === "dark";
+  const label = isDark ? "Ubah ke mode terang" : "Ubah ke mode gelap";
 
   return (
     <Button
       variant="ghost"
       size="icon"
       className="relative size-10 overflow-hidden"
+      aria-label={label}
+      title={label}
       onClick={() => setTheme(isDark ? "light" : "dark")}
     >
       <div className="relative size-6">

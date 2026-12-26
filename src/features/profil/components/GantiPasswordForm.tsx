@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { KeyRound, Eye, EyeOff, Lock, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,7 @@ interface GantiPasswordFormProps {
   isSubmitting: boolean;
   onToggle: () => void;
   onCancel: () => void;
-  onSave: (values: GantiPasswordFormValues) => void;
+  onSave: (values: GantiPasswordFormValues) => Promise<boolean | void> | void;
 }
 
 export function GantiPasswordForm({
@@ -28,27 +28,43 @@ export function GantiPasswordForm({
   const [showBaru, setShowBaru] = useState(false);
   const [showKonfirmasi, setShowKonfirmasi] = useState(false);
 
+  const clearFields = () => {
+    setPasswordLama("");
+    setPasswordBaru("");
+    setKonfirmasiPassword("");
+    setShowLama(false);
+    setShowBaru(false);
+    setShowKonfirmasi(false);
+  };
+
+  useEffect(() => {
+    if (!isExpanded) {
+      clearFields();
+    }
+  }, [isExpanded]);
+
   const isPasswordMismatch =
     konfirmasiPassword.length > 0 && passwordBaru !== konfirmasiPassword;
   const isFormValid =
-    passwordLama.length >= 6 &&
+    passwordLama.length >= 1 &&
     passwordBaru.length >= 8 &&
     passwordBaru === konfirmasiPassword;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isFormValid) return;
-    onSave({
+    const result = await onSave({
       password_lama: passwordLama,
       password_baru: passwordBaru,
       konfirmasi_password: konfirmasiPassword,
     });
+    if (result !== false) {
+      clearFields();
+    }
   };
 
   const handleCancel = () => {
-    setPasswordLama("");
-    setPasswordBaru("");
-    setKonfirmasiPassword("");
+    clearFields();
     onCancel();
   };
 
@@ -89,7 +105,7 @@ export function GantiPasswordForm({
                 placeholder="Masukkan password saat ini"
                 className="pl-9 pr-9 h-10"
                 required
-                minLength={6}
+                minLength={1}
                 autoFocus
               />
               <button

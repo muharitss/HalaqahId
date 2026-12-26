@@ -50,20 +50,27 @@ export function useAvatarUploadFlow({
     if (!img) return;
 
     setIsUploading(true);
+    let croppedFile: File;
     try {
-      const croppedFile = await exportCroppedCanvasToFile({
+      croppedFile = await exportCroppedCanvasToFile({
         img,
         zoom,
         rotation,
         offset,
         fileName: selectedFileName,
       });
-
-      await onUpload(croppedFile);
-      setIsCropOpen(false);
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : "Gagal memproses gambar";
       toast.error(msg);
+      setIsUploading(false);
+      return;
+    }
+
+    try {
+      await onUpload(croppedFile);
+      setIsCropOpen(false);
+    } catch {
+      // Keep crop dialog open; upload mutation already displays error toast
     } finally {
       setIsUploading(false);
     }

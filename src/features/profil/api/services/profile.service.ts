@@ -9,6 +9,11 @@ import type {
   AvatarUploadResponse,
 } from "../../types";
 
+function isLegacyEndpointMissing(error: unknown): boolean {
+  const status = (error as { response?: { status?: number } })?.response?.status;
+  return status === 404 || status === 405;
+}
+
 export const profileService = {
   /**
    * Mengambil data profil user yang sedang login sesuai API backend (/api/profil).
@@ -19,8 +24,9 @@ export const profileService = {
       let res;
       try {
         res = await axiosClient.get("/profil");
-      } catch {
-        // Fallback jika backend versi lama
+      } catch (err) {
+        if (!isLegacyEndpointMissing(err)) throw err;
+        // Fallback hanya jika backend versi lama tidak memiliki endpoint /profil
         res = await axiosClient.get("/halaqah/auth/me");
       }
 
@@ -74,8 +80,9 @@ export const profileService = {
       let res;
       try {
         res = await axiosClient.put("/profil", body);
-      } catch {
-        // Fallback jika backend versi lama
+      } catch (err) {
+        if (!isLegacyEndpointMissing(err)) throw err;
+        // Fallback hanya jika backend versi lama tidak memiliki endpoint /profil
         res = await axiosClient.patch("/halaqah/auth/me", {
           ...body,
           ...(body.nama_lengkap !== undefined ? { name: body.nama_lengkap } : {}),
@@ -116,14 +123,7 @@ export const profileService = {
    */
   uploadFoto: async (file: File): Promise<AvatarUploadResponse> => {
     try {
-      const cloudName = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME;
-      const uploadPreset = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET;
-
-      if (!cloudName || !uploadPreset) {
-        throw new Error("Konfigurasi Cloudinary belum tersedia untuk mengunggah foto.");
-      }
-
-      const result = await uploadToCloudinary(file, "halaqah/avatars");
+      const result = await uploadToCloudinary(file, "avatars");
       const finalUrl = result.secure_url;
 
       if (!finalUrl) {

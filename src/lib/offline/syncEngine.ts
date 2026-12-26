@@ -1,12 +1,46 @@
 import axiosClient from "@/lib/axiosClient";
 import {
+  deleteOfflineMutation,
   listOfflineMutations,
+  pruneSyncedOfflineMutations,
   updateOfflineMutationStatus,
   type OfflineQueuedMutation,
 } from "./mutationQueue";
 
 export const OFFLINE_QUEUE_EVENT = "halaqah:offline-queue-updated";
 export const OFFLINE_BOOTSTRAP_CACHE_KEY = "halaqah_offline_bootstrap_v1";
+
+function getActiveSessionScope(): { id_user?: number; id_sekolah?: number | null } {
+  if (typeof localStorage === "undefined") return {};
+  try {
+    const rawUser = localStorage.getItem("user");
+    if (!rawUser) return {};
+    const parsed = JSON.parse(rawUser) as { id_user?: number; id_sekolah?: number | null };
+    return {
+      id_user: parsed.id_user,
+      id_sekolah: parsed.id_sekolah ?? null,
+    };
+  } catch {
+    return {};
+  }
+}
+
+function matchesActiveScope(
+  item: OfflineQueuedMutation,
+  scope: { id_user?: number; id_sekolah?: number | null }
+): boolean {
+  if (item.id_user !== undefined && scope.id_user !== undefined && item.id_user !== scope.id_user) {
+    return false;
+  }
+  if (
+    item.id_sekolah !== undefined &&
+    scope.id_sekolah !== undefined &&
+    item.id_sekolah !== scope.id_sekolah
+  ) {
+    return false;
+  }
+  return true;
+}
 
 export function notifyOfflineQueueChanged() {
   if (typeof window !== "undefined") {
@@ -39,7 +73,7 @@ export interface SyncBatchItemResult {
   record_type?: "SETORAN" | "ABSENSI";
   record_id?: number;
   reason?: string;
-  server_state?: Record<string, any>;
+  server_state?: Record<string, unknown>;
 }
 
 export async function getOfflineStats(): Promise<{
@@ -48,7 +82,8 @@ export async function getOfflineStats(): Promise<{
   rejectedItems: OfflineQueuedMutation[];
 }> {
   try {
-    const all = await listOfflineMutations();
+    const scope = getActiveSessionScope();
+    const all = (await listOfflineMutations()).filter((m) => matchesActiveScope(m, scope));
     return {
       pendingCount: all.filter((m) => m.status === "PENDING").length,
       conflictItems: all.filter((m) => m.status === "NEEDS_REVIEW"),
@@ -59,41 +94,24 @@ export async function getOfflineStats(): Promise<{
   }
 }
 
-export async function flushOfflineMutations(
-  forceResolution?: { clientMutationId: string; resolution: "MERGE" | "OVERWRITE" | "DISCARD" }
-) {
-  let activeUserId: number | undefined;
-  let activeSekolahId: number | null | undefined;
-  if (typeof localStorage !== "undefined") {
-    try {
-      const rawUser = localStorage.getItem("user");
-      if (rawUser) {
-        const parsed = JSON.parse(rawUser) as { id_user?: number; id_sekolah?: number | null };
-        activeUserId = parsed.id_user;
-        activeSekolahId = parsed.id_sekolah ?? null;
-      }
-    } catch {
-      // Ignore parse errors
-    }
-  }
+export async function dismissOfflineMutation(clientMutationId: string): Promise<void> {
+  await deleteOfflineMutation(clientMutationId);
+  notifyOfflineQueueChanged();
+}
 
+let flushInFlight: Promise<{ synced: number; conflicts: number; rejected: number }> | null = null;
+
+async function runFlushOfflineMutations(
+  forceResolution?: { clientMutationId: string; resolution: "MERGE" | "OVERWRITE" | "DISCARD" }
+): Promise<{ synced: number; conflicts: number; rejected: number }> {
+  const scope = getActiveSessionScope();
   const all = await listOfflineMutations();
   const pending = all.filter((m) => {
     const isTarget =
       m.status === "PENDING" ||
       (forceResolution && m.client_mutation_id === forceResolution.clientMutationId);
     if (!isTarget) return false;
-    if (m.id_user !== undefined && activeUserId !== undefined && m.id_user !== activeUserId) {
-      return false;
-    }
-    if (
-      m.id_sekolah !== undefined &&
-      activeSekolahId !== undefined &&
-      m.id_sekolah !== activeSekolahId
-    ) {
-      return false;
-    }
-    return true;
+    return matchesActiveScope(m, scope);
   });
 
   if (pending.length === 0) return { synced: 0, conflicts: 0, rejected: 0 };
@@ -138,6 +156,28 @@ export async function flushOfflineMutations(
     }
   }
 
+  await pruneSyncedOfflineMutations().catch(() => {});
   notifyOfflineQueueChanged();
   return { synced, conflicts, rejected };
+}
+
+export async function flushOfflineMutations(
+  forceResolution?: { clientMutationId: string; resolution: "MERGE" | "OVERWRITE" | "DISCARD" }
+): Promise<{ synced: number; conflicts: number; rejected: number }> {
+  if (flushInFlight) {
+    if (!forceResolution) {
+      return flushInFlight;
+    }
+    await flushInFlight.catch(() => {});
+  }
+
+  const current = runFlushOfflineMutations(forceResolution);
+  flushInFlight = current;
+  try {
+    return await current;
+  } finally {
+    if (flushInFlight === current) {
+      flushInFlight = null;
+    }
+  }
 }

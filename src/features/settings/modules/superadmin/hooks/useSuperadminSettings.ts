@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { systemSettingsService } from "@/features/settings/api/services/systemSettingsService";
 import { toast } from "sonner";
 import { landingService, seoService } from "@/features/landing/api";
+import { getErrorMessage } from "@/utils/error";
 import type { LandingSection, RedirectRule } from "../types/superadmin.types";
 
 export type { LandingSection, RedirectRule };
@@ -14,6 +15,7 @@ export function useSuperadminSettings() {
   const [saving, setSaving] = useState(false);
   const [showOpenaiKey, setShowOpenaiKey] = useState(false);
   const [showWaKey, setShowWaKey] = useState(false);
+  const [showSmtpPassword, setShowSmtpPassword] = useState(false);
 
   // --- Redirects State ---
   const [redirects, setRedirects] = useState<RedirectRule[]>([]);
@@ -21,19 +23,21 @@ export function useSuperadminSettings() {
   const [toPath, setToPath] = useState("");
   const [statusCode, setStatusCode] = useState("301");
   const [editingRedirectId, setEditingRedirectId] = useState<number | null>(null);
+  const [savingRedirect, setSavingRedirect] = useState(false);
 
   // --- Landing Sections State ---
   const [landingSections, setLandingSections] = useState<LandingSection[]>([]);
   const [editingSectionKey, setEditingSectionKey] = useState<string | null>(null);
+  const [savingSection, setSavingSection] = useState(false);
   const [sectTitle, setSectTitle] = useState("");
   const [sectSubtitle, setSectSubtitle] = useState("");
   const [sectActive, setSectActive] = useState(true);
   const [sectOrder, setSectOrder] = useState("0");
 
   useEffect(() => {
-    fetchSettings();
-    fetchRedirects();
-    fetchLandingSections();
+    void fetchSettings();
+    void fetchRedirects();
+    void fetchLandingSections();
   }, []);
 
   const fetchSettings = async () => {
@@ -50,7 +54,7 @@ export function useSuperadminSettings() {
         toast.error("Gagal memuat pengaturan sistem.");
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Terjadi kesalahan");
+      toast.error(getErrorMessage(error, "Terjadi kesalahan"));
     } finally {
       setLoading(false);
     }
@@ -62,7 +66,7 @@ export function useSuperadminSettings() {
       if (res && res.success) {
         setRedirects(res.data);
       }
-    } catch (e) {
+    } catch {
       console.error("Gagal memuat pengalihan URL");
     }
   };
@@ -73,7 +77,7 @@ export function useSuperadminSettings() {
       if (res && res.success) {
         setLandingSections(res.data);
       }
-    } catch (e) {
+    } catch {
       console.error("Gagal memuat section landing page");
     }
   };
@@ -103,7 +107,7 @@ export function useSuperadminSettings() {
         toast.error("Gagal menyimpan pengaturan.");
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Terjadi kesalahan");
+      toast.error(getErrorMessage(error, "Terjadi kesalahan"));
     } finally {
       setSaving(false);
     }
@@ -114,19 +118,22 @@ export function useSuperadminSettings() {
     e.preventDefault();
     if (!fromPath || !toPath) return;
 
+    setSavingRedirect(true);
     try {
+      const parsedStatus = Number.parseInt(statusCode, 10);
+      const safeStatus = Number.isInteger(parsedStatus) ? parsedStatus : 301;
       if (editingRedirectId) {
         await seoService.updateRedirect(editingRedirectId, {
-          from_path: fromPath,
-          to_path: toPath,
-          status_code: parseInt(statusCode),
+          from_path: fromPath.trim(),
+          to_path: toPath.trim(),
+          status_code: safeStatus,
         });
         toast.success("Redireksi berhasil diperbarui!");
       } else {
         await seoService.createRedirect({
-          from_path: fromPath,
-          to_path: toPath,
-          status_code: parseInt(statusCode),
+          from_path: fromPath.trim(),
+          to_path: toPath.trim(),
+          status_code: safeStatus,
         });
         toast.success("Redireksi baru berhasil dibuat!");
       }
@@ -134,20 +141,21 @@ export function useSuperadminSettings() {
       setToPath("");
       setStatusCode("301");
       setEditingRedirectId(null);
-      fetchRedirects();
-    } catch (err: any) {
-      toast.error(err.response?.data?.message || "Gagal menyimpan redireksi");
+      await fetchRedirects();
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Gagal menyimpan redireksi"));
+    } finally {
+      setSavingRedirect(false);
     }
   };
 
   const handleDeleteRedirect = async (id: number) => {
-    if (!confirm("Hapus aturan redireksi ini?")) return;
     try {
       await seoService.deleteRedirect(id);
       toast.success("Redireksi berhasil dihapus");
-      fetchRedirects();
-    } catch (e) {
-      toast.error("Gagal menghapus redireksi");
+      await fetchRedirects();
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Gagal menghapus redireksi"));
     }
   };
 
@@ -160,7 +168,7 @@ export function useSuperadminSettings() {
   };
 
   // --- Landing Section Handlers ---
-  const handleEditSection = (section: any) => {
+  const handleEditSection = (section: LandingSection) => {
     setEditingSectionKey(section.section_key);
     setSectTitle(section.title || "");
     setSectSubtitle(section.subtitle || "");
@@ -172,18 +180,22 @@ export function useSuperadminSettings() {
     e.preventDefault();
     if (!editingSectionKey) return;
 
+    setSavingSection(true);
     try {
+      const parsedOrder = Number.parseInt(sectOrder, 10);
       await landingService.updateAdminSection(editingSectionKey, {
         title: sectTitle,
         subtitle: sectSubtitle,
         is_active: sectActive,
-        order: parseInt(sectOrder),
+        order: Number.isFinite(parsedOrder) ? parsedOrder : 0,
       });
       toast.success("Section landing page berhasil diperbarui!");
       setEditingSectionKey(null);
-      fetchLandingSections();
-    } catch (e) {
-      toast.error("Gagal menyimpan section landing page");
+      await fetchLandingSections();
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Gagal menyimpan section landing page"));
+    } finally {
+      setSavingSection(false);
     }
   };
 
@@ -196,6 +208,8 @@ export function useSuperadminSettings() {
     setShowOpenaiKey,
     showWaKey,
     setShowWaKey,
+    showSmtpPassword,
+    setShowSmtpPassword,
     redirects,
     fromPath,
     setFromPath,
@@ -205,9 +219,11 @@ export function useSuperadminSettings() {
     setStatusCode,
     editingRedirectId,
     setEditingRedirectId,
+    savingRedirect,
     landingSections,
     editingSectionKey,
     setEditingSectionKey,
+    savingSection,
     sectTitle,
     setSectTitle,
     sectSubtitle,

@@ -11,6 +11,8 @@ interface IntegrasiSettingsCardProps {
   setShowOpenaiKey: (show: boolean) => void;
   showWaKey: boolean;
   setShowWaKey: (show: boolean) => void;
+  showSmtpPassword: boolean;
+  setShowSmtpPassword: (show: boolean) => void;
   handleInputChange: (key: string, value: string) => void;
   handleSubmit: (e: React.FormEvent) => void;
 }
@@ -22,6 +24,8 @@ export function IntegrasiSettingsCard({
   setShowOpenaiKey,
   showWaKey,
   setShowWaKey,
+  showSmtpPassword,
+  setShowSmtpPassword,
   handleInputChange,
   handleSubmit,
 }: IntegrasiSettingsCardProps) {
@@ -101,6 +105,55 @@ export function IntegrasiSettingsCard({
                   onClick={() => setShowWaKey(!showWaKey)}
                 >
                   {showWaKey ? <EyeOff size={14} /> : <Eye size={14} />}
+                </Button>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="smtp_host">SMTP Host</Label>
+              <Input
+                id="smtp_host"
+                value={formData.smtp_host || ""}
+                onChange={(e) => handleInputChange("smtp_host", e.target.value)}
+                placeholder="smtp-relay.brevo.com"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="smtp_port">SMTP Port</Label>
+              <Input
+                id="smtp_port"
+                type="number"
+                min={1}
+                max={65535}
+                value={formData.smtp_port || ""}
+                onChange={(e) => handleInputChange("smtp_port", e.target.value)}
+                placeholder="587"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="smtp_user">SMTP Username</Label>
+              <Input
+                id="smtp_user"
+                value={formData.smtp_user || ""}
+                onChange={(e) => handleInputChange("smtp_user", e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="smtp_password">SMTP Password</Label>
+              <div className="relative">
+                <Input
+                  id="smtp_password"
+                  type={showSmtpPassword ? "text" : "password"}
+                  value={formData.smtp_password || ""}
+                  onChange={(e) => handleInputChange("smtp_password", e.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute right-0 top-0 h-full w-10 hover:bg-transparent"
+                  onClick={() => setShowSmtpPassword(!showSmtpPassword)}
+                >
+                  {showSmtpPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                 </Button>
               </div>
             </div>

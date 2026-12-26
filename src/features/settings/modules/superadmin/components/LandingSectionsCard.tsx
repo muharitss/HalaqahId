@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { LandingSection } from "../types/superadmin.types";
 
@@ -10,6 +11,7 @@ interface LandingSectionsCardProps {
   landingSections: LandingSection[];
   editingSectionKey: string | null;
   setEditingSectionKey: (key: string | null) => void;
+  savingSection: boolean;
   sectTitle: string;
   setSectTitle: (title: string) => void;
   sectSubtitle: string;
@@ -26,6 +28,7 @@ export function LandingSectionsCard({
   landingSections,
   editingSectionKey,
   setEditingSectionKey,
+  savingSection,
   sectTitle,
   setSectTitle,
   sectSubtitle,
@@ -60,12 +63,12 @@ export function LandingSectionsCard({
             </div>
             <div className="space-y-2">
               <Label htmlFor="sectSub">Subjudul / Deskripsi Section</Label>
-              <textarea
+              <Textarea
                 id="sectSub"
                 value={sectSubtitle}
                 onChange={(e) => setSectSubtitle(e.target.value)}
                 rows={3}
-                className="w-full px-3 py-2 border rounded-xl text-sm focus:outline-none focus:border-primary resize-none bg-white dark:bg-slate-900"
+                className="text-sm resize-none"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -91,8 +94,8 @@ export function LandingSectionsCard({
                 </Select>
               </div>
             </div>
-            <Button type="submit" className="font-bold text-xs">
-              Simpan Section
+            <Button type="submit" className="font-bold text-xs" disabled={savingSection}>
+              {savingSection ? "Menyimpan..." : "Simpan Section"}
             </Button>
           </form>
         </CardContent>

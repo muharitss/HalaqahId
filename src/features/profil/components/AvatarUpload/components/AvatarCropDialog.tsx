@@ -39,9 +39,9 @@ export function AvatarCropDialog({
     rotate90,
     offset,
     resetCrop,
-    handleMouseDown,
-    handleMouseMove,
-    handleMouseUp,
+    handlePointerDown,
+    handlePointerMove,
+    handlePointerUp,
   } = useImageCrop({ isOpen, imageSrc, canvasSize: 300 });
 
   return (
@@ -62,11 +62,11 @@ export function AvatarCropDialog({
           <div className="relative w-75 h-75 rounded-2xl overflow-hidden bg-muted/80 border shadow-inner flex items-center justify-center select-none cursor-grab active:cursor-grabbing">
             <canvas
               ref={canvasRef}
-              onMouseDown={handleMouseDown}
-              onMouseMove={handleMouseMove}
-              onMouseUp={handleMouseUp}
-              onMouseLeave={handleMouseUp}
-              className="w-75 h-75"
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              className="w-75 h-75 touch-none"
             />
             {/* Circular Mask */}
             <div className="pointer-events-none absolute inset-0 rounded-full border-2 border-primary/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)] m-4" />

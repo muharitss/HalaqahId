@@ -1,6 +1,4 @@
-// shortcut: unsigned upload kept while halaqahid-be:main lacks /media/cloudinary-signature; switch to signed upload once BE alfin deploys.
-const CLOUD_NAME = import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string;
-const UPLOAD_PRESET = import.meta.env.VITE_CLOUDINARY_UPLOAD_PRESET as string;
+import axiosClient from "@/lib/axiosClient";
 
 export interface CloudinaryUploadResult {
   secure_url: string;
@@ -11,28 +9,59 @@ export interface CloudinaryUploadResult {
   bytes: number;
 }
 
+interface CloudinarySignatureResponse {
+  success: boolean;
+  data: {
+    signature: string;
+    timestamp: number;
+    api_key: string;
+    cloud_name: string;
+    folder: string;
+    transformation?: string;
+    upload_url: string;
+  };
+}
+
 export async function uploadToCloudinary(
   file: File,
   folder?: string
 ): Promise<CloudinaryUploadResult> {
-  if (!CLOUD_NAME || !UPLOAD_PRESET) {
-    throw new Error("Cloudinary configuration is missing. Check environment variables.");
+  const cleanFolder = (folder || "general")
+    .split("/")
+    .pop()
+    ?.replace(/[^a-zA-Z0-9_-]/g, "")
+    .slice(0, 40) || "general";
+
+  const sigRes = await axiosClient.post<CloudinarySignatureResponse>(
+    "/media/cloudinary-signature",
+    {
+      folder: cleanFolder,
+      file_type: file.type,
+      file_size: file.size,
+    }
+  );
+
+  const sig = sigRes.data?.data;
+  if (!sig?.signature || !sig?.api_key || !sig?.upload_url) {
+    throw new Error("Gagal mendapatkan signature upload dari server.");
   }
 
   const formData = new FormData();
   formData.append("file", file);
-  formData.append("upload_preset", UPLOAD_PRESET);
-  if (folder) {
-    formData.append("folder", folder);
+  formData.append("api_key", sig.api_key);
+  formData.append("timestamp", String(sig.timestamp));
+  formData.append("signature", sig.signature);
+  if (sig.folder) {
+    formData.append("folder", sig.folder);
+  }
+  if (sig.transformation) {
+    formData.append("transformation", sig.transformation);
   }
 
-  const response = await fetch(
-    `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
-    {
-      method: "POST",
-      body: formData,
-    }
-  );
+  const response = await fetch(sig.upload_url, {
+    method: "POST",
+    body: formData,
+  });
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => null);

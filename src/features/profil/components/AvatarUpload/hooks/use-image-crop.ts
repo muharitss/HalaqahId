@@ -69,13 +69,15 @@ export function useImageCrop({
 
   useEffect(() => {
     if (!imageSrc) return;
+    resetCrop();
     const img = new Image();
     img.src = imageSrc;
     img.onload = () => {
       imageElementRef.current = img;
       renderCanvas();
     };
-  }, [imageSrc, renderCanvas]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [imageSrc, resetCrop]);
 
   useEffect(() => {
     if (isOpen) {
@@ -83,12 +85,13 @@ export function useImageCrop({
     }
   }, [isOpen, renderCanvas]);
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
     setIsDragging(true);
     setDragStart({ x: e.clientX - offset.x, y: e.clientY - offset.y });
   };
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isDragging) return;
     setOffset({
       x: e.clientX - dragStart.x,
@@ -96,7 +99,10 @@ export function useImageCrop({
     });
   };
 
-  const handleMouseUp = () => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
     setIsDragging(false);
   };
 
@@ -113,8 +119,8 @@ export function useImageCrop({
     rotate90,
     offset,
     resetCrop,
-    handleMouseDown,
-    handleMouseMove,
-    handleMouseUp,
+    handlePointerDown,
+    handlePointerMove,
+    handlePointerUp,
   };
 }

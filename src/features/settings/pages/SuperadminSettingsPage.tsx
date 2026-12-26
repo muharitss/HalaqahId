@@ -33,6 +33,8 @@ export default function SuperadminSettingsPage() {
     setShowOpenaiKey,
     showWaKey,
     setShowWaKey,
+    showSmtpPassword,
+    setShowSmtpPassword,
     fromPath,
     setFromPath,
     toPath,
@@ -41,10 +43,12 @@ export default function SuperadminSettingsPage() {
     setStatusCode,
     editingRedirectId,
     setEditingRedirectId,
+    savingRedirect,
     redirects,
     landingSections,
     editingSectionKey,
     setEditingSectionKey,
+    savingSection,
     sectTitle,
     setSectTitle,
     sectSubtitle,
@@ -111,32 +115,32 @@ export default function SuperadminSettingsPage() {
 
       {/* TABS CONTAINER */}
       <Tabs defaultValue="platform" className="w-full">
-        <TabsList className="grid w-full grid-cols-7 mb-8 h-11 p-1 bg-muted/50 rounded-lg">
-          <TabsTrigger value="platform" className="flex items-center gap-1.5 text-[11px] font-bold">
+        <TabsList className="flex w-full overflow-x-auto sm:grid sm:grid-cols-7 mb-8 h-auto sm:h-11 p-1 bg-muted/50 rounded-lg">
+          <TabsTrigger value="platform" className="shrink-0 flex items-center gap-1.5 text-[11px] font-bold">
             <Settings size={14} />
             <span>Platform</span>
           </TabsTrigger>
-          <TabsTrigger value="integrasi" className="flex items-center gap-1.5 text-[11px] font-bold">
+          <TabsTrigger value="integrasi" className="shrink-0 flex items-center gap-1.5 text-[11px] font-bold">
             <Bot size={14} />
             <span>Integrasi</span>
           </TabsTrigger>
-          <TabsTrigger value="seo" className="flex items-center gap-1.5 text-[11px] font-bold">
+          <TabsTrigger value="seo" className="shrink-0 flex items-center gap-1.5 text-[11px] font-bold">
             <Globe size={14} />
             <span>SEO</span>
           </TabsTrigger>
-          <TabsTrigger value="redirects" className="flex items-center gap-1.5 text-[11px] font-bold">
+          <TabsTrigger value="redirects" className="shrink-0 flex items-center gap-1.5 text-[11px] font-bold">
             <Shuffle size={14} />
             <span>Redirect</span>
           </TabsTrigger>
-          <TabsTrigger value="landing" className="flex items-center gap-1.5 text-[11px] font-bold">
+          <TabsTrigger value="landing" className="shrink-0 flex items-center gap-1.5 text-[11px] font-bold">
             <LayoutTemplate size={14} />
             <span>Landing</span>
           </TabsTrigger>
-          <TabsTrigger value="testimoni" className="flex items-center gap-1.5 text-[11px] font-bold">
+          <TabsTrigger value="testimoni" className="shrink-0 flex items-center gap-1.5 text-[11px] font-bold">
             <MessageSquare size={14} />
             <span>Testimoni</span>
           </TabsTrigger>
-          <TabsTrigger value="keamanan" className="flex items-center gap-1.5 text-[11px] font-bold">
+          <TabsTrigger value="keamanan" className="shrink-0 flex items-center gap-1.5 text-[11px] font-bold">
             <Shield size={14} />
             <span>Keamanan</span>
           </TabsTrigger>
@@ -161,6 +165,8 @@ export default function SuperadminSettingsPage() {
             setShowOpenaiKey={setShowOpenaiKey}
             showWaKey={showWaKey}
             setShowWaKey={setShowWaKey}
+            showSmtpPassword={showSmtpPassword}
+            setShowSmtpPassword={setShowSmtpPassword}
             handleInputChange={handleInputChange}
             handleSubmit={handleSubmit}
           />
@@ -188,6 +194,7 @@ export default function SuperadminSettingsPage() {
             setStatusCode={setStatusCode}
             editingRedirectId={editingRedirectId}
             setEditingRedirectId={setEditingRedirectId}
+            savingRedirect={savingRedirect}
             handleSaveRedirect={handleSaveRedirect}
             handleEditRedirectClick={handleEditRedirectClick}
             handleDeleteRedirect={handleDeleteRedirect}
@@ -200,6 +207,7 @@ export default function SuperadminSettingsPage() {
             landingSections={landingSections}
             editingSectionKey={editingSectionKey}
             setEditingSectionKey={setEditingSectionKey}
+            savingSection={savingSection}
             sectTitle={sectTitle}
             setSectTitle={setSectTitle}
             sectSubtitle={sectSubtitle}

@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   OFFLINE_QUEUE_EVENT,
+  dismissOfflineMutation,
   flushOfflineMutations,
   getOfflineStats,
   prefetchOfflineBootstrap,
@@ -17,18 +18,25 @@ export function useOfflineSync(enabled: boolean) {
   const [isSyncing, setIsSyncing] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [conflictItems, setConflictItems] = useState<OfflineQueuedMutation[]>([]);
+  const [rejectedItems, setRejectedItems] = useState<OfflineQueuedMutation[]>([]);
 
   const refreshStats = useCallback(async () => {
     const stats = await getOfflineStats();
     setPendingCount(stats.pendingCount);
     setConflictItems(stats.conflictItems);
+    setRejectedItems(stats.rejectedItems);
   }, []);
+
+  const dismissRejected = useCallback(async (clientMutationId: string) => {
+    await dismissOfflineMutation(clientMutationId);
+    await refreshStats();
+  }, [refreshStats]);
 
   const syncNow = useCallback(async () => {
     if (!enabled || (typeof navigator !== "undefined" && !navigator.onLine)) return;
     setIsSyncing(true);
     try {
-      const { synced, conflicts } = await flushOfflineMutations();
+      const { synced, conflicts, rejected } = await flushOfflineMutations();
       if (synced > 0) {
         toast.success(`${synced} data offline berhasil disinkronkan.`);
         queryClient.invalidateQueries({ queryKey: ["setoran-history"] });
@@ -38,29 +46,32 @@ export function useOfflineSync(enabled: boolean) {
       if (conflicts > 0) {
         toast.warning(`${conflicts} konflik sinkronisasi memerlukan peninjauan Anda.`);
       }
+      if (rejected > 0) {
+        toast.error(`${rejected} data offline ditolak oleh server. Silakan periksa detailnya.`);
+      }
     } catch {
       // Non-blocking fallback
     } finally {
       setIsSyncing(false);
-      refreshStats();
+      await refreshStats();
     }
   }, [enabled, queryClient, refreshStats]);
 
   useEffect(() => {
     if (!enabled) return;
-    refreshStats();
-    prefetchOfflineBootstrap();
-    syncNow();
+    void refreshStats();
+    void prefetchOfflineBootstrap();
+    void syncNow();
 
     const handleOnline = () => {
       setIsOnline(true);
-      syncNow();
+      void syncNow();
     };
     const handleOffline = () => {
       setIsOnline(false);
     };
     const handleQueueUpdate = () => {
-      refreshStats();
+      void refreshStats();
     };
 
     window.addEventListener("online", handleOnline);
@@ -79,8 +90,10 @@ export function useOfflineSync(enabled: boolean) {
     isSyncing,
     pendingCount,
     conflictItems,
+    rejectedItems,
     activeConflict: conflictItems[0] || null,
     syncNow,
     refreshStats,
+    dismissRejected,
   };
 }
