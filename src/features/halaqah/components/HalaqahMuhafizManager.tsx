@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -63,6 +64,7 @@ export function HalaqahMuhafizManager({
   readOnly = false,
 }: HalaqahMuhafizManagerProps) {
   const labelMuhafiz = useTerminology("MUHAFIZ");
+  const queryClient = useQueryClient();
 
   // State muhafiz list
   const [internalList, setInternalList] = useState<ManagedMuhafiz[]>([]);
@@ -205,6 +207,7 @@ export function HalaqahMuhafizManager({
         setIsAddOpen(false);
         setSelectedUserId("");
         await fetchHalaqahMuhafiz();
+        queryClient.invalidateQueries({ queryKey: ["halaqah-management"] });
       } catch (err: unknown) {
         const errorMsg = err instanceof Error ? err.message : `Gagal menugaskan ${labelMuhafiz.toLowerCase()}`;
         toast.error(errorMsg);
@@ -242,16 +245,20 @@ export function HalaqahMuhafizManager({
 
   // Handle Change Role
   const handleChangeRole = async (target: ManagedMuhafiz, newRole: PeranMuhafiz) => {
-    if (target.peran === newRole) return;
+    if (target.peran === newRole || isSubmitting) return;
 
     if (idHalaqah) {
+      setIsSubmitting(true);
       try {
         await halaqahApi.updateMuhafiz(idHalaqah, target.id_user, { peran: newRole });
         toast.success(`Peran ${target.name} diubah menjadi ${formatRoleName(newRole)}`);
         await fetchHalaqahMuhafiz();
+        queryClient.invalidateQueries({ queryKey: ["halaqah-management"] });
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Gagal mengubah peran muhafiz";
         toast.error(msg);
+      } finally {
+        setIsSubmitting(false);
       }
     } else {
       const updated = currentList.map((m) => {
@@ -285,6 +292,7 @@ export function HalaqahMuhafizManager({
         toast.success(`${muhafizToDelete.name} berhasil dihapus dari halaqah`);
         setMuhafizToDelete(null);
         await fetchHalaqahMuhafiz();
+        queryClient.invalidateQueries({ queryKey: ["halaqah-management"] });
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Gagal menghapus muhafiz";
         toast.error(msg);

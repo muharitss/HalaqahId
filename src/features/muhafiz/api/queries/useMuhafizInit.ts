@@ -7,7 +7,6 @@ import { toast } from "sonner";
 
 export interface MuhafizInitData {
   muhafizList: Muhafiz[];
-  activeMuhafizIds: Set<number>;
   sesiList: SesiHalaqah[];
 }
 
@@ -16,15 +15,13 @@ export function useMuhafizInit(userId: number | undefined): UseQueryResult<Muhaf
     queryKey: ["muhafiz-init", userId],
     queryFn: async (): Promise<MuhafizInitData> => {
       try {
-        const [muhafizRes, activeIds, sesiRes] = await Promise.all([
+        const [muhafizRes, sesiRes] = await Promise.all([
           muhafizService.getAllMuhafiz(),
-          muhafizService.getActiveMuhafizIds(),
-          sesiService.getSesiHalaqah()
+          sesiService.getSesiHalaqah(),
         ]);
         const sesiData = sesiRes.data || [];
         return {
           muhafizList: muhafizRes,
-          activeMuhafizIds: activeIds,
           sesiList: sesiData,
         };
       } catch (err) {

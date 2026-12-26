@@ -14,8 +14,14 @@ import { faUserTie, faPlus } from "@fortawesome/free-solid-svg-icons";
 import type { BuatAkunProps } from "@/features/muhafiz/types";
 import { Term } from "@/components/ui/Term";
 
-export function BuatAkun({ onSuccess }: BuatAkunProps) {
-  const [open, setOpen] = useState(false);
+export function BuatAkun({ onSuccess, open: controlledOpen, onOpenChange }: BuatAkunProps) {
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : internalOpen;
+  const setOpen = (next: boolean) => {
+    if (!isControlled) setInternalOpen(next);
+    onOpenChange?.(next);
+  };
 
   const handleSuccess = () => {
     setOpen(false);

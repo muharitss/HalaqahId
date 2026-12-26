@@ -9,23 +9,19 @@ export function useAbsensiMuhafizDaily(
   return useQuery<Record<number, AbsensiStatus>, Error>({
     queryKey: ["absensi-muhafiz", selectedDate, activeSesiId],
     queryFn: async (): Promise<Record<number, AbsensiStatus>> => {
-      try {
-        if (!selectedDate) return {};
-        const res = await muhafizService.getDailyAsatidz(
-          selectedDate,
-          activeSesiId ?? undefined,
-        );
-        if (!res.success || !Array.isArray(res.data)) return {};
+      if (!selectedDate) return {};
+      const res = await muhafizService.getDailyAsatidz(
+        selectedDate,
+        activeSesiId ?? undefined,
+      );
+      if (!res.success || !Array.isArray(res.data)) return {};
 
-        return res.data.reduce<Record<number, AbsensiStatus>>((acc: Record<number, AbsensiStatus>, item: any) => {
-          if (item.id_user && item.status) {
-            acc[item.id_user] = item.status as AbsensiStatus;
-          }
-          return acc;
-        }, {});
-      } catch {
-        return {};
-      }
+      return res.data.reduce<Record<number, AbsensiStatus>>((acc: Record<number, AbsensiStatus>, item: any) => {
+        if (item.id_user && item.status) {
+          acc[item.id_user] = item.status as AbsensiStatus;
+        }
+        return acc;
+      }, {});
     },
     enabled: !!selectedDate,
   });

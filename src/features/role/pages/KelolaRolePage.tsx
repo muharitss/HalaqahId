@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import {
   useRoles,
   useRolePermissions,
@@ -90,6 +90,7 @@ export function KelolaRolePage() {
 
   // Selected permissions state for the permission dialog
   const [selectedPermissionCodes, setSelectedPermissionCodes] = useState<string[]>([]);
+  const syncedRoleIdRef = useRef<number | null>(null);
 
   // Fetch permissions when opening the permissions dialog
   const { data: rolePermissions = [], isLoading: isLoadingPermissions } = useRolePermissions(
@@ -98,19 +99,24 @@ export function KelolaRolePage() {
 
   // Sync permissions when dialog opens or data arrives
   const handleOpenPermissions = (role: RoleItem) => {
+    syncedRoleIdRef.current = null;
     setManagingPermissionsRole(role);
-    // If role already has included permissions from list, initialize with them
     const initialCodes =
       role.permissions?.map((rp) => rp.permission.code) || [];
     setSelectedPermissionCodes(initialCodes);
   };
 
-  // When query loads permissions from endpoint, update selectedCodes if dialog is open
-  useMemo(() => {
-    if (managingPermissionsRole && rolePermissions.length > 0) {
-      setSelectedPermissionCodes(rolePermissions.map((p) => p.code));
+  // Sync fetched permissions once per dialog open (supports 0-permission roles, won't wipe unsaved edits on focus refetch)
+  useEffect(() => {
+    if (!managingPermissionsRole) {
+      syncedRoleIdRef.current = null;
+      return;
     }
-  }, [managingPermissionsRole, rolePermissions]);
+    if (!isLoadingPermissions && syncedRoleIdRef.current !== managingPermissionsRole.id_role) {
+      setSelectedPermissionCodes(rolePermissions.map((p) => p.code));
+      syncedRoleIdRef.current = managingPermissionsRole.id_role;
+    }
+  }, [managingPermissionsRole, rolePermissions, isLoadingPermissions]);
 
   // Filtered roles
   const filteredRoles = useMemo(() => {
@@ -135,32 +141,48 @@ export function KelolaRolePage() {
   const customRolesCount = roles.filter((r) => !r.is_system).length;
 
   const handleCreateSubmit = async (data: { nama_role: string; kode_role: string }) => {
-    await createRoleMutation.mutateAsync(data);
-    setIsCreateOpen(false);
+    try {
+      await createRoleMutation.mutateAsync(data);
+      setIsCreateOpen(false);
+    } catch {
+      // Error toast handled by mutation onError
+    }
   };
 
   const handleEditSubmit = async (data: { nama_role: string; kode_role: string }) => {
     if (!editingRole) return;
-    await updateRoleMutation.mutateAsync({
-      id_role: editingRole.id_role,
-      payload: data,
-    });
-    setEditingRole(null);
+    try {
+      await updateRoleMutation.mutateAsync({
+        id_role: editingRole.id_role,
+        payload: data,
+      });
+      setEditingRole(null);
+    } catch {
+      // Error toast handled by mutation onError
+    }
   };
 
   const handleDeleteConfirm = async () => {
     if (!deletingRole) return;
-    await deleteRoleMutation.mutateAsync(deletingRole.id_role);
-    setDeletingRole(null);
+    try {
+      await deleteRoleMutation.mutateAsync(deletingRole.id_role);
+      setDeletingRole(null);
+    } catch {
+      // Error toast handled by mutation onError
+    }
   };
 
   const handleSavePermissions = async () => {
     if (!managingPermissionsRole) return;
-    await updateRolePermissionsMutation.mutateAsync({
-      id_role: managingPermissionsRole.id_role,
-      permissions: selectedPermissionCodes,
-    });
-    setManagingPermissionsRole(null);
+    try {
+      await updateRolePermissionsMutation.mutateAsync({
+        id_role: managingPermissionsRole.id_role,
+        permissions: selectedPermissionCodes,
+      });
+      setManagingPermissionsRole(null);
+    } catch {
+      // Error toast handled by mutation onError
+    }
   };
 
   return (
@@ -187,58 +209,6 @@ export function KelolaRolePage() {
           </Button>
         </div>
       </div>
-
-      {/* Stats Cards */}
-      {/* <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="bg-card shadow-xs">
-          <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Total Role
-            </CardTitle>
-            <Shield className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <div className="text-2xl font-bold">{totalRoles}</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Role terdaftar untuk instansi ini
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-card shadow-xs">
-          <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Role Sistem
-            </CardTitle>
-            <Lock className="h-4 w-4 text-amber-500" />
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <div className="text-2xl font-bold text-amber-600 dark:text-amber-500">
-              {systemRolesCount}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Role bawaan inti yang dilindungi
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-card shadow-xs">
-          <CardHeader className="p-4 pb-2 flex flex-row items-center justify-between space-y-0">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Role Kustom
-            </CardTitle>
-            <Sliders className="h-4 w-4 text-emerald-500" />
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-500">
-              {customRolesCount}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              Role fleksibel buatan admin
-            </p>
-          </CardContent>
-        </Card>
-      </div> */}
 
       {/* Main Table Card */}
       <Card className="shadow-xs overflow-hidden pt-0">
@@ -598,23 +568,25 @@ export function KelolaRolePage() {
               <Trash2 className="h-5 w-5" />
               Hapus Role Kustom?
             </AlertDialogTitle>
-            <AlertDialogDescription className="space-y-2">
-              <p>
-                Apakah Anda yakin ingin menghapus role{" "}
-                <strong>&quot;{deletingRole?.nama_role}&quot;</strong> (
-                <code className="font-mono text-xs">{deletingRole?.kode_role}</code>)?
-              </p>
-              {deletingRole?._count?.user_roles && deletingRole._count.user_roles > 0 ? (
-                <p className="text-destructive font-medium text-xs bg-destructive/10 p-2 rounded">
-                  Peringatan: Ada {deletingRole._count.user_roles} pengguna yang sedang
-                  menggunakan role ini. Menghapus role ini akan mencabut akses terkait dari
-                  pengguna tersebut.
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 text-sm text-muted-foreground">
+                <p>
+                  Apakah Anda yakin ingin menghapus role{" "}
+                  <strong>&quot;{deletingRole?.nama_role}&quot;</strong> (
+                  <code className="font-mono text-xs">{deletingRole?.kode_role}</code>)?
                 </p>
-              ) : (
-                <p className="text-xs text-muted-foreground">
-                  Tindakan ini tidak dapat dibatalkan.
-                </p>
-              )}
+                {deletingRole?._count?.user_roles && deletingRole._count.user_roles > 0 ? (
+                  <p className="text-destructive font-medium text-xs bg-destructive/10 p-2 rounded">
+                    Peringatan: Ada {deletingRole._count.user_roles} pengguna yang sedang
+                    menggunakan role ini. Lepaskan role dari semua pengguna terlebih dahulu
+                    sebelum menghapus.
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Tindakan ini tidak dapat dibatalkan.
+                  </p>
+                )}
+              </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

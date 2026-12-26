@@ -34,28 +34,37 @@ export function EditAkun({ muhafiz, isOpen, onClose, onSuccess }: EditAkunProps)
     e.preventDefault();
     if (!muhafiz) return;
 
+    const trimmedName = formData.name.trim();
+    const trimmedEmail = formData.email.trim();
+    const trimmedPhone = formData.nomor_telepon.trim();
+
+    if (trimmedName.length < 3) {
+      setError("Nama minimal harus 3 karakter");
+      return;
+    }
+    if (trimmedPhone && !/^[0-9+\-\s()]{8,20}$/.test(trimmedPhone)) {
+      setError("Format nomor telepon tidak valid (8-20 digit)");
+      return;
+    }
+
     setIsLoading(true);
     setError("");
     setSuccess("");
 
     try {
       const response = await muhafizService.updateMuhafiz(muhafiz.id_user, {
-        name: formData.name,
-        email: formData.email,
-        nomor_telepon: formData.nomor_telepon || null,
+        name: trimmedName,
+        email: trimmedEmail,
+        nomor_telepon: trimmedPhone || null,
       });
-      
+
       if (response.success) {
-        setSuccess("Data muhafidz berhasil diperbarui!");
-        setTimeout(() => {
-          onSuccess();
-          onClose();
-        }, 1000);
+        onSuccess();
+        handleClose();
       }
     } catch (err: unknown) {
       const message = getErrorMessage(err, "Gagal memperbarui data");
       setError(message);
-      console.error("Edit error:", err);
     } finally {
       setIsLoading(false);
     }

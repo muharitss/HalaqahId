@@ -17,5 +17,6 @@ export { useResetPasswordPublic } from "./mutations/useResetPasswordPublic";
 export { useVerifyUser } from "./mutations/useVerifyUser";
 export { useResetPassword } from "./mutations/useResetPassword";
 export { useDeleteUser } from "./mutations/useDeleteUser";
+export { useUpdateUserStatus } from "./mutations/useUpdateUserStatus";
 export { useImpersonateUser } from "./mutations/useImpersonateUser";
 

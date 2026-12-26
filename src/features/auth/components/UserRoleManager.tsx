@@ -50,8 +50,8 @@ export function UserRoleManager({ user, onClose }: UserRoleManagerProps) {
     user.id_user
   );
 
-  // Fetch available tenant roles
-  const { data: tenantRoles = [], isLoading: isLoadingTenantRoles } = useRoles();
+  // Fetch available tenant roles scoped to target user's tenant
+  const { data: tenantRoles = [], isLoading: isLoadingTenantRoles } = useRoles(user.id_tenant);
 
   // Mutations
   const assignRoleMutation = useAssignUserRole();
@@ -75,39 +75,51 @@ export function UserRoleManager({ user, onClose }: UserRoleManagerProps) {
     const roleIdNum = parseInt(selectedRoleId, 10);
     if (isNaN(roleIdNum)) return;
 
-    await assignRoleMutation.mutateAsync({
-      userId: user.id_user,
-      payload: {
-        id_role: roleIdNum,
-        is_primary: isPrimary || userRoles.length === 0, // Auto primary if first role
-      },
-    });
+    try {
+      await assignRoleMutation.mutateAsync({
+        userId: user.id_user,
+        payload: {
+          id_role: roleIdNum,
+          is_primary: isPrimary || userRoles.length === 0, // Auto primary if first role
+        },
+      });
 
-    setSelectedRoleId("");
-    setIsPrimary(false);
+      setSelectedRoleId("");
+      setIsPrimary(false);
+    } catch {
+      // Error toast handled by mutation onError
+    }
   };
 
   const handleSetPrimary = async (roleItem: UserRoleItem) => {
     if (roleItem.is_primary) return;
 
-    await assignRoleMutation.mutateAsync({
-      userId: user.id_user,
-      payload: {
-        id_role: roleItem.id_role,
-        is_primary: true,
-      },
-    });
+    try {
+      await assignRoleMutation.mutateAsync({
+        userId: user.id_user,
+        payload: {
+          id_role: roleItem.id_role,
+          is_primary: true,
+        },
+      });
+    } catch {
+      // Error toast handled by mutation onError
+    }
   };
 
   const handleConfirmRemove = async () => {
     if (!roleToRemove) return;
 
-    await removeRoleMutation.mutateAsync({
-      userId: user.id_user,
-      roleId: roleToRemove.id_role,
-    });
+    try {
+      await removeRoleMutation.mutateAsync({
+        userId: user.id_user,
+        roleId: roleToRemove.id_role,
+      });
 
-    setRoleToRemove(null);
+      setRoleToRemove(null);
+    } catch {
+      // Error toast handled by mutation onError
+    }
   };
 
   return (

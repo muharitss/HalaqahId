@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useVerifyEmail, useResendVerification } from "../api";
@@ -47,9 +47,11 @@ export function useVerifyEmailPage() {
   const verifyEmailMutation = useVerifyEmail();
   const resendMutation = useResendVerification();
   const isResending = resendMutation.isPending;
+  const verifiedTokenRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || verifiedTokenRef.current === token) return;
+    verifiedTokenRef.current = token;
     const verify = async () => {
       try {
         await verifyEmailMutation.mutateAsync(token);

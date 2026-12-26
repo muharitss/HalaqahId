@@ -51,20 +51,6 @@ export interface RoleDynamicItem {
   _count?: { user_roles: number };
 }
 
-export interface UserSekolahItem {
-  id_user: number;
-  id_sekolah: number;
-  is_primary: boolean;
-  sekolah: {
-    id_sekolah: number;
-    nama_sekolah: string;
-    nama_singkat?: string | null;
-    logo_url?: string | null;
-    slug?: string | null;
-  };
-  token?: string;
-}
-
 export interface ApiClientItem {
   id_client: number;
   id_tenant: number;
@@ -189,41 +175,6 @@ export const platformService = {
 
   removeUserRole: async (userId: number, roleId: number): Promise<void> => {
     await axiosClient.delete(`/users/${userId}/roles/${roleId}`);
-  },
-
-  // ── User Lifecycle & Multi-Sekolah ───────────────────────────────────────
-  updateUserStatus: async (userId: number, status: "ACTIVE" | "INACTIVE" | "SUSPENDED"): Promise<unknown> => {
-    const res = await axiosClient.put<ApiResponse<unknown>>(`/users/${userId}/status`, { status });
-    return res.data.data;
-  },
-
-  deactivateSelf: async (): Promise<void> => {
-    await axiosClient.post("/users/me/deactivate");
-  },
-
-  deactivateUser: async (userId: number): Promise<void> => {
-    await axiosClient.post(`/users/${userId}/deactivate`);
-  },
-
-  getUserSchools: async (userId: number): Promise<UserSekolahItem[]> => {
-    const res = await axiosClient.get<ApiResponse<UserSekolahItem[]>>(`/users/${userId}/sekolah`);
-    return res.data.data || [];
-  },
-
-  assignUserSchool: async (userId: number, payload: { id_sekolah: number; is_primary?: boolean }): Promise<UserSekolahItem> => {
-    const res = await axiosClient.post<ApiResponse<UserSekolahItem>>(`/users/${userId}/sekolah`, payload);
-    return res.data.data;
-  },
-
-  switchUserSchool: async (userId: number, idSekolah: number): Promise<UserSekolahItem> => {
-    const res = await axiosClient.put<ApiResponse<UserSekolahItem>>(`/users/${userId}/sekolah/switch`, {
-      id_sekolah: idSekolah,
-    });
-    return res.data.data;
-  },
-
-  removeUserSchool: async (userId: number, sekolahId: number): Promise<void> => {
-    await axiosClient.delete(`/users/${userId}/sekolah/${sekolahId}`);
   },
 
   // ── Developer API Clients & Webhooks ─────────────────────────────────────

@@ -10,7 +10,7 @@ export interface BulkCatatPayload {
 }
 
 export function useBulkCatatAbsensiAsatidz(
-  onSuccess?: () => void,
+  onSuccess?: (data: unknown, variables: BulkCatatPayload[]) => void,
   onError?: (err: unknown) => void
 ) {
   return useMutation({

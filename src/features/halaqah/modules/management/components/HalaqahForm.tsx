@@ -6,8 +6,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { toast } from "sonner";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faBook, faSpinner, faCheckCircle, faExclamationCircle } from "@fortawesome/free-solid-svg-icons";
+import { faBook, faSpinner, faExclamationCircle } from "@fortawesome/free-solid-svg-icons";
 import { halaqahManagementService } from "@/features/halaqah/api/halaqahManagementService";
 import { halaqahApi } from "@/features/halaqah/api/halaqah.api";
 import { sesiService } from "@/features/halaqah/api/sesiService";
@@ -52,7 +53,6 @@ export function HalaqahForm({ initialData, onSuccess }: HalaqahFormProps) {
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
 
   const {
     register,
@@ -116,6 +116,7 @@ export function HalaqahForm({ initialData, onSuccess }: HalaqahFormProps) {
         const newHalaqahId = createdRes?.data?.id_halaqah;
 
         // Tugaskan muhafiz tambahan (selain muhafiz utama yang sudah otomatis terbuat)
+        const failedAdditional: string[] = [];
         if (newHalaqahId) {
           const additionalMuhafiz = assignedMuhafiz.filter(
             (m) => m.id_user !== primaryMuhafiz.id_user
@@ -127,18 +128,25 @@ export function HalaqahForm({ initialData, onSuccess }: HalaqahFormProps) {
                 id_user: m.id_user,
                 peran: m.peran,
               });
-            } catch (assignErr) {
-              console.error(`Gagal menugaskan muhafiz ${m.id_user}:`, assignErr);
+            } catch {
+              failedAdditional.push(m.name || `#${m.id_user}`);
             }
           }
         }
+
+        if (failedAdditional.length > 0) {
+          toast.warning(
+            `${labelHalaqah} dibuat, tetapi gagal menugaskan: ${failedAdditional.join(", ")}. Silakan tambahkan manual via Kelola ${labelMuhafiz}.`
+          );
+        } else {
+          toast.success(`${labelHalaqah} berhasil dibuat!`);
+        }
       }
 
-      setSuccess(true);
-      setTimeout(() => {
-        setSuccess(false);
-        if (onSuccess) onSuccess();
-      }, 1000);
+      if (initialData?.id_halaqah) {
+        toast.success(`${labelHalaqah} diperbarui!`);
+      }
+      if (onSuccess) onSuccess();
     } catch (err) {
       setError(getErrorMessage(err, `Gagal menyimpan ${labelHalaqah.toLowerCase()}`));
     } finally {
@@ -152,19 +160,6 @@ export function HalaqahForm({ initialData, onSuccess }: HalaqahFormProps) {
         <Alert variant="destructive">
           <FontAwesomeIcon icon={faExclamationCircle} className="mr-2" />
           <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
-
-      {success && (
-        <Alert variant="default" className="bg-green-50 border-green-200 text-green-800">
-          <FontAwesomeIcon icon={faCheckCircle} className="mr-2" />
-          <AlertDescription>
-            {initialData ? (
-              <><Term code="HALAQAH" /> diperbarui!</>
-            ) : (
-              <><Term code="HALAQAH" /> berhasil dibuat!</>
-            )}
-          </AlertDescription>
         </Alert>
       )}
 

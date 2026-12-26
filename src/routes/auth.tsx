@@ -1,12 +1,9 @@
 import { lazy, Suspense } from "react";
-import { type RouteObject } from "react-router-dom";
+import { Navigate, type RouteObject } from "react-router-dom";
 import { GuestRoute, LoadingScreen } from "./guards";
 
 const LoginPage = lazy(() =>
   import("@/features/auth/pages/LoginPage").then((m) => ({ default: m.LoginPage }))
-);
-const RegisterPage = lazy(() =>
-  import("@/features/auth/pages/RegisterPage").then((m) => ({ default: m.RegisterPage }))
 );
 const VerifyEmailPage = lazy(() =>
   import("@/features/auth/pages/VerifyEmailPage").then((m) => ({ default: m.VerifyEmailPage }))
@@ -50,13 +47,7 @@ export const authRoutes: RouteObject[] = [
   },
   {
     path: "/register",
-    element: (
-      <GuestRoute>
-        <Suspense fallback={<LoadingScreen />}>
-          <RegisterPage />
-        </Suspense>
-      </GuestRoute>
-    ),
+    element: <Navigate to="/register-tenant" replace />,
   },
   {
     path: "/verify-email",

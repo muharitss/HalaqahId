@@ -5,7 +5,7 @@ import { useAuth } from "@/features/auth/components/auth-provider";
 import { isKepalaRole } from "@/types/domain/enums";
 import { halaqahManagementService as halaqahService } from "@/features/halaqah/api/halaqahManagementService";
 import type { Halaqah } from "@/features/halaqah/types";
-import { akunService, type Muhafiz } from "@/features/muhafiz";
+import { muhafizService, type Muhafiz } from "@/features/muhafiz";
 import { sekolahService } from "@/features/sekolah/api/services/sekolahService";
 import type { Sekolah } from "@/types/domain/sekolah";
 import { toast } from "sonner";
@@ -32,14 +32,14 @@ export function useTrashSection() {
       if (isSuperadmin) {
         const [resSchools, resMuhafiz] = await Promise.all([
           sekolahService.getDeletedSchools(),
-          akunService.getDeletedMuhafiz()
+          muhafizService.getDeletedMuhafiz()
         ]);
         setDeletedSchools(resSchools.data || []);
         setDeletedMuhafiz(resMuhafiz);
       } else {
         const [resHalaqah, resMuhafiz] = await Promise.all([
           halaqahService.getDeletedHalaqah(),
-          akunService.getDeletedMuhafiz()
+          muhafizService.getDeletedMuhafiz()
         ]);
         setDeletedHalaqah(resHalaqah.data || []);
         setDeletedMuhafiz(resMuhafiz);
@@ -60,9 +60,12 @@ export function useTrashSection() {
     try {
       await halaqahService.restoreHalaqah(id);
       toast.success("Halaqah berhasil dipulihkan");
-      await fetchData();
-    } catch {
-      toast.error("Gagal memulihkan halaqah");
+      await Promise.all([
+        fetchData(),
+        queryClient.invalidateQueries({ queryKey: ["halaqah-management"] }),
+      ]);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Gagal memulihkan halaqah");
     } finally {
       setProcessingId(null);
     }
@@ -71,11 +74,14 @@ export function useTrashSection() {
   const handleRestoreMuhafiz = async (id: number) => {
     setProcessingId(id);
     try {
-      await akunService.restoreMuhafiz(id);
+      await muhafizService.restoreMuhafiz(id);
       toast.success("Akun berhasil dipulihkan");
-      await fetchData();
-    } catch {
-      toast.error("Gagal memulihkan akun");
+      await Promise.all([
+        fetchData(),
+        queryClient.invalidateQueries({ queryKey: ["muhafiz-init"] }),
+      ]);
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Gagal memulihkan akun");
     } finally {
       setProcessingId(null);
     }

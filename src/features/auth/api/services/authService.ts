@@ -35,35 +35,9 @@ export const authService = {
     return response.data;
   },
 
-  logout: (): void => {
-    const userStr = localStorage.getItem("user");
-    let token = localStorage.getItem("token");
-    let refreshToken = localStorage.getItem("refresh_token");
-    if (userStr) {
-      try {
-        const u = JSON.parse(userStr);
-        if (u.token) token = u.token;
-        if (u.refresh_token) refreshToken = u.refresh_token;
-      } catch {}
-    }
-    axiosClient
-      .post(
-        "/halaqah/auth/logout",
-        refreshToken ? { refresh_token: refreshToken } : {},
-        token ? { headers: { Authorization: `Bearer ${token}` } } : undefined
-      )
-      .catch(() => {});
-    localStorage.removeItem("user");
-    localStorage.removeItem("superadmin_session");
-    localStorage.removeItem("token");
-    localStorage.removeItem("refresh_token");
-    localStorage.removeItem("user_sekolah_list");
-    sessionStorage.clear();
-  },
-
   verifyEmail: async (token: string): Promise<GlobalResponse<VerifyEmailResponse>> => {
     const response = await axiosClient.get<GlobalResponse<VerifyEmailResponse>>(
-      `/halaqah/auth/verify-email?token=${token}`
+      `/halaqah/auth/verify-email?token=${encodeURIComponent(token)}`
     );
     return response.data;
   },
@@ -137,6 +111,17 @@ export const authService = {
   deleteUser: async (id: number): Promise<GlobalResponse<null>> => {
     const response = await axiosClient.delete<GlobalResponse<null>>(
       `/halaqah/auth/users/${id}`
+    );
+    return response.data;
+  },
+
+  updateUserStatus: async (
+    id: number,
+    status: "ACTIVE" | "INACTIVE" | "SUSPENDED"
+  ): Promise<GlobalResponse<GlobalUser>> => {
+    const response = await axiosClient.put<GlobalResponse<GlobalUser>>(
+      `/users/${id}/status`,
+      { status }
     );
     return response.data;
   },

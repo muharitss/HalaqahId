@@ -12,33 +12,43 @@ export interface DailyAbsensiMuhafizItem {
   keterangan: string | null;
 }
 
-function normalizeMuhafiz(m: any): Muhafiz {
+export function normalizeMuhafiz(m: any): Muhafiz {
   if (!m) return m;
-  let halaqah = m.halaqah;
-  if (Array.isArray(halaqah)) {
-    if (halaqah.length === 0) {
-      halaqah = null;
-    } else {
-      const first = halaqah[0];
-      const sesiList = halaqah.flatMap((h: any) => h.halaqah_sesi || h.sesi_halaqahs || []);
-      const uniqueSesi = Array.from(new Map(sesiList.map((s: any) => [s.id_sesi, s])).values());
-      const name = halaqah.map((h: any) => h.name_halaqah || h.nama_halaqah).filter(Boolean).join(", ");
-      halaqah = {
-        id_halaqah: first.id_halaqah,
-        name_halaqah: name || first.name_halaqah || first.nama_halaqah || "",
-        nama_halaqah: name || first.nama_halaqah || first.name_halaqah || "",
-        sesi_halaqahs: uniqueSesi,
-        halaqah_sesi: uniqueSesi,
-      };
+  const legacyList = Array.isArray(m.halaqah)
+    ? m.halaqah
+    : m.halaqah && typeof m.halaqah === "object"
+      ? [m.halaqah]
+      : [];
+
+  const now = new Date();
+  const multiList = Array.isArray(m.halaqah_muhafiz)
+    ? m.halaqah_muhafiz
+        .filter((hm: any) => hm?.halaqah && (!hm.tanggal_selesai || new Date(hm.tanggal_selesai) >= now))
+        .map((hm: any) => hm.halaqah)
+    : [];
+
+  const mergedById = new Map<number, any>();
+  for (const h of [...legacyList, ...multiList]) {
+    if (!h) continue;
+    const key = h.id_halaqah ?? h.id;
+    if (key != null && !mergedById.has(key)) {
+      mergedById.set(key, h);
     }
-  } else if (halaqah && typeof halaqah === "object") {
-    const sesi = halaqah.halaqah_sesi || halaqah.sesi_halaqahs || [];
+  }
+  const combined = Array.from(mergedById.values());
+
+  let halaqah: Muhafiz["halaqah"] = null;
+  if (combined.length > 0) {
+    const first = combined[0];
+    const sesiList = combined.flatMap((h: any) => h.halaqah_sesi || h.sesi_halaqahs || []);
+    const uniqueSesi = Array.from(new Map(sesiList.map((s: any) => [s.id_sesi, s])).values());
+    const name = combined.map((h: any) => h.name_halaqah || h.nama_halaqah).filter(Boolean).join(", ");
     halaqah = {
-      ...halaqah,
-      name_halaqah: halaqah.name_halaqah || halaqah.nama_halaqah || "",
-      nama_halaqah: halaqah.nama_halaqah || halaqah.name_halaqah || "",
-      sesi_halaqahs: sesi,
-      halaqah_sesi: sesi,
+      id_halaqah: first.id_halaqah,
+      name_halaqah: name || first.name_halaqah || first.nama_halaqah || "",
+      nama_halaqah: name || first.nama_halaqah || first.name_halaqah || "",
+      sesi_halaqahs: uniqueSesi,
+      halaqah_sesi: uniqueSesi,
     };
   }
 
@@ -90,33 +100,6 @@ export const muhafizService = {
     }
   },
 
-  // Get muhafiz by ID
-  getMuhafizById: async (userId: number): Promise<Muhafiz> => {
-    try {
-      const response = await axiosClient.get<GlobalResponse<Muhafiz>>(`/halaqah/auth/muhafiz/${userId}`);
-      if (!response.data.data) throw new Error("Data muhafiz tidak ditemukan");
-      return normalizeMuhafiz(response.data.data);
-    } catch (error: unknown) {
-      throw new Error(getErrorMessage(error, "Gagal mengambil detail muhafiz"));
-    }
-  },
-
-  // Search muhafiz
-  searchMuhafiz: async (keyword: string): Promise<Muhafiz[]> => {
-    try {
-      const allData = await muhafizService.getAllMuhafiz();
-      if (!keyword) return allData;
-      const term = keyword.toLowerCase();
-      return allData.filter(
-        (muhafiz) =>
-          muhafiz.name.toLowerCase().includes(term) ||
-          muhafiz.email.toLowerCase().includes(term)
-      );
-    } catch (error: unknown) {
-      throw new Error(getErrorMessage(error, "Gagal mencari muhafiz"));
-    }
-  },
-
   // Create new muhafiz - Register
   createMuhafiz: async (data: { name: string; email: string; password: string; nomor_telepon?: string }) => {
     try {
@@ -124,15 +107,6 @@ export const muhafizService = {
       return response.data;
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error, "Gagal mendaftar muhafiz"));
-    }
-  },
-
-  updateAbsensiAsatidz: async (id: number, payload: { status: string; keterangan?: string }) => {
-    try {
-      const res = await axiosClient.patch(`/absensi/muhafiz/${id}`, payload);
-      return res.data;
-    } catch (error: unknown) {
-      throw new Error(getErrorMessage(error, "Gagal memperbarui absensi muhafiz"));
     }
   },
 
@@ -159,11 +133,12 @@ export const muhafizService = {
   // Get deleted muhafiz (trash)
   getDeletedMuhafiz: async (): Promise<Muhafiz[]> => {
     try {
-      const response = await axiosClient.get<GlobalResponse<Muhafiz[]>>("/halaqah/auth/muhafiz/deleted");
+      const response = await axiosClient.get<GlobalResponse<Muhafiz[]>>("/halaqah/auth/muhafiz/deleted", {
+        params: { limit: 100 },
+      });
       return (response.data.data || []).map(normalizeMuhafiz);
     } catch (error: unknown) {
-      console.error("Gagal mengambil data tempat sampah:", error);
-      return [];
+      throw new Error(getErrorMessage(error, "Gagal mengambil data tempat sampah muhafiz"));
     }
   },
 
@@ -177,17 +152,6 @@ export const muhafizService = {
       };
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error, "Gagal memulihkan muhafiz"));
-    }
-  },
-
-  // Get active muhafiz IDs
-  getActiveMuhafizIds: async (): Promise<Set<number>> => {
-    try {
-      // Implementasi sesuai kebutuhan di masa depan
-      return new Set();
-    } catch (error) {
-      console.error("Gagal mengecek status aktif muhafiz", error);
-      return new Set();
     }
   },
 

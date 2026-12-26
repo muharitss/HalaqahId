@@ -15,6 +15,9 @@ import {
   Check,
   Eye,
   EyeOff,
+  Ban,
+  UserCheck,
+  UserX,
 } from "lucide-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
@@ -63,12 +66,15 @@ export default function KelolaUserPage() {
     setSearch,
     roleFilter,
     setRoleFilter,
+    statusFilter,
+    setStatusFilter,
     schoolFilter,
     setSchoolFilter,
     page,
     setPage,
     showAll,
     setShowAll,
+    effectiveLimit,
     schools,
     users,
     isLoading,
@@ -101,9 +107,13 @@ export default function KelolaUserPage() {
     handleCloseSchoolManager,
     handleImpersonate,
     handleVerifyEmail,
+    handleUpdateStatus,
     handleResetPassword,
     handleDeleteSubmit,
   } = useKelolaUser();
+
+  const isPlatformCaller =
+    currentUser?.role === "SUPERADMIN" && currentUser?.id_tenant === 1 && !currentUser?.id_sekolah;
 
   return (
     <div className="w-full space-y-6">
@@ -119,7 +129,7 @@ export default function KelolaUserPage() {
       </div>
 
       {/* FILTERS */}
-      <div className="grid gap-4 md:grid-cols-3 items-end">
+      <div className="grid gap-4 md:grid-cols-4 items-end">
         <div className="space-y-2">
           <Label htmlFor="search">Cari Pengguna</Label>
           <div className="relative">
@@ -146,6 +156,21 @@ export default function KelolaUserPage() {
               <SelectItem value="ADMIN">Admin Sekolah</SelectItem>
               <SelectItem value="KOORDINATOR_TAHFIZ">Koordinator Tahfiz</SelectItem>
               <SelectItem value="MUHAFIZ">Muhafiz</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="status">Filter Status Akun</Label>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger id="status">
+              <SelectValue placeholder="Semua Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Semua Status</SelectItem>
+              <SelectItem value="ACTIVE">Aktif</SelectItem>
+              <SelectItem value="INACTIVE">Nonaktif</SelectItem>
+              <SelectItem value="SUSPENDED">Ditangguhkan</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -183,7 +208,7 @@ export default function KelolaUserPage() {
                 <TableHead className="w-[13%] min-w-27.5">Peran Sistem</TableHead>
                 <TableHead className="w-[21%] min-w-40">Roles & Hak Akses</TableHead>
                 <TableHead className="w-[16%] min-w-32.5">Lembaga / Sekolah</TableHead>
-                <TableHead className="w-[8%] min-w-22.5">Status Email</TableHead>
+                <TableHead className="w-[10%] min-w-25">Status</TableHead>
                 <TableHead className="text-right w-[8%] min-w-17.5">Aksi</TableHead>
               </TableRow>
             </TableHeader>
@@ -308,15 +333,26 @@ export default function KelolaUserPage() {
                       )}
                     </TableCell>
                     <TableCell>
-                      {u.is_verified ? (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-600">
-                          Terverifikasi
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-600">
-                          Belum Verifikasi
-                        </span>
-                      )}
+                      <div className="flex flex-col gap-1 items-start">
+                        {u.is_verified ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600">
+                            Terverifikasi
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600">
+                            Belum Verifikasi
+                          </span>
+                        )}
+                        {u.status && u.status !== "ACTIVE" && (
+                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                            u.status === "SUSPENDED"
+                              ? "bg-red-500/10 text-red-600"
+                              : "bg-slate-500/10 text-slate-600"
+                          }`}>
+                            {u.status === "SUSPENDED" ? "Ditangguhkan" : "Nonaktif"}
+                          </span>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
@@ -341,15 +377,19 @@ export default function KelolaUserPage() {
                             <Building className="mr-2 h-4 w-4 text-primary" />
                             Kelola Sekolah
                           </DropdownMenuItem>
-                          {u.id_user !== currentUser?.id_user && u.role !== "SUPERADMIN" && (
-                            <DropdownMenuItem
-                              onClick={() => handleImpersonate(u)}
-                              className="cursor-pointer"
-                            >
-                              <LogIn className="mr-2 h-4 w-4" />
-                              Login As
-                            </DropdownMenuItem>
-                          )}
+                          {u.id_user !== currentUser?.id_user &&
+                            u.role !== "SUPERADMIN" &&
+                            u.is_verified &&
+                            (!u.status || u.status === "ACTIVE") &&
+                            (currentUser?.role === "SUPERADMIN" || u.role !== "ADMIN") && (
+                              <DropdownMenuItem
+                                onClick={() => handleImpersonate(u)}
+                                className="cursor-pointer"
+                              >
+                                <LogIn className="mr-2 h-4 w-4" />
+                                Login As
+                              </DropdownMenuItem>
+                            )}
                           {!u.is_verified && (
                             <DropdownMenuItem
                               onClick={() => handleVerifyEmail(u.id_user)}
@@ -359,18 +399,49 @@ export default function KelolaUserPage() {
                               Verifikasi Manual
                             </DropdownMenuItem>
                           )}
-                          <DropdownMenuItem
-                            onClick={() => {
-                              setSelectedUser(u);
-                              setIsPasswordOpen(true);
-                            }}
-                            className="cursor-pointer"
-                          >
-                            <Key className="mr-2 h-4 w-4" />
-                            Reset Password
-                          </DropdownMenuItem>
+                          {u.id_user !== currentUser?.id_user &&
+                            (isPlatformCaller || u.role !== "SUPERADMIN") && (
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  setSelectedUser(u);
+                                  setIsPasswordOpen(true);
+                                }}
+                                className="cursor-pointer"
+                              >
+                                <Key className="mr-2 h-4 w-4" />
+                                Reset Password
+                              </DropdownMenuItem>
+                            )}
                           {u.id_user !== currentUser?.id_user && u.role !== "SUPERADMIN" && (
                             <>
+                              <DropdownMenuSeparator />
+                              {u.status !== "ACTIVE" && (
+                                <DropdownMenuItem
+                                  onClick={() => handleUpdateStatus(u, "ACTIVE")}
+                                  className="cursor-pointer text-emerald-600 focus:text-emerald-600"
+                                >
+                                  <UserCheck className="mr-2 h-4 w-4" />
+                                  Aktifkan Akun
+                                </DropdownMenuItem>
+                              )}
+                              {u.status !== "INACTIVE" && (
+                                <DropdownMenuItem
+                                  onClick={() => handleUpdateStatus(u, "INACTIVE")}
+                                  className="cursor-pointer"
+                                >
+                                  <UserX className="mr-2 h-4 w-4" />
+                                  Nonaktifkan Akun
+                                </DropdownMenuItem>
+                              )}
+                              {u.status !== "SUSPENDED" && (
+                                <DropdownMenuItem
+                                  onClick={() => handleUpdateStatus(u, "SUSPENDED")}
+                                  className="cursor-pointer text-amber-600 focus:text-amber-600"
+                                >
+                                  <Ban className="mr-2 h-4 w-4" />
+                                  Tangguhkan Akun
+                                </DropdownMenuItem>
+                              )}
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 onClick={() => {
@@ -398,15 +469,11 @@ export default function KelolaUserPage() {
           {(totalUsers > 10 || showAll) && (
             <div className="p-4 border-t flex flex-col sm:flex-row items-center justify-between gap-4 bg-muted/10 mt-4 rounded-xl">
               <div className="text-xs text-muted-foreground">
-                {showAll ? (
-                  <span>Menampilkan semua <strong>{totalUsers}</strong> pengguna</span>
-                ) : (
-                  <span>
-                    Menampilkan <strong>{Math.min((page - 1) * 10 + 1, totalUsers)}</strong> -{" "}
-                    <strong>{Math.min(page * 10, totalUsers)}</strong> dari{" "}
-                    <strong>{totalUsers}</strong> pengguna
-                  </span>
-                )}
+                <span>
+                  Menampilkan <strong>{totalUsers === 0 ? 0 : (page - 1) * effectiveLimit + 1}</strong> -{" "}
+                  <strong>{Math.min((page - 1) * effectiveLimit + users.length, totalUsers)}</strong> dari{" "}
+                  <strong>{totalUsers}</strong> pengguna
+                </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -418,10 +485,10 @@ export default function KelolaUserPage() {
                     setPage(1);
                   }}
                 >
-                  {showAll ? "Batasi 10 per Halaman" : "Tampilkan Semua"}
+                  {showAll ? "Batasi 10 per Halaman" : "Maks 100 per Halaman"}
                 </Button>
-                
-                {!showAll && totalPages > 1 && (
+
+                {totalPages > 1 && (
                   <div className="flex items-center gap-2 ml-2">
                     <Button
                       variant="outline"

@@ -115,7 +115,7 @@ export const kepalaRoutes: RouteObject[] = [
   {
     path: "/kepala-muhafidz/muhafiz",
     element: (
-      <ProtectedRoute allowedRoles={[Role.SUPERADMIN, Role.ADMIN]}>
+      <ProtectedRoute allowedRoles={[Role.SUPERADMIN, Role.ADMIN, Role.KOORDINATOR_TAHFIZ]}>
         <KelolaMuhafizPage />
       </ProtectedRoute>
     ),

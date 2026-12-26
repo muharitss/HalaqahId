@@ -17,4 +17,3 @@ export { sesiService } from "./api/sesiService";
 
 // Types
 export * from "./types";
-export * from "./validation/halaqah.schema";

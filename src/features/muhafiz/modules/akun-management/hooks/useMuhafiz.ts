@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { format } from "date-fns";
 import { useAuth } from "@/features/auth/components/auth-provider";
 import { authService } from "@/features/auth/api/services/authService";
 import { Role } from "@/types/domain/enums";
-import { useMuhafizInit, useAbsensiMuhafizDaily, useBulkCatatAbsensiAsatidz, useCatatAbsensiAsatidz } from "../../../api";
+import { useMuhafizInit, useAbsensiMuhafizDaily, useBulkCatatAbsensiAsatidz } from "../../../api";
 import { type Muhafiz, type AbsensiStatus } from "@/features/muhafiz/types";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
+import { getErrorMessage } from "@/utils/error";
 
 export const useMuhafiz = () => {
   const navigate = useNavigate();
@@ -20,7 +22,7 @@ export const useMuhafiz = () => {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
   // Absensi States
-  const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().split('T')[0]);
+  const [selectedDate, setSelectedDate] = useState<string>(format(new Date(), "yyyy-MM-dd"));
   const [selectedSesi, setSelectedSesi] = useState<number | null>(null);
   const [attendanceMap, setAttendanceMap] = useState<Record<number, AbsensiStatus>>({});
 
@@ -85,7 +87,7 @@ export const useMuhafiz = () => {
     toast.promise(promise(), {
       loading: `Menyiapkan sesi untuk ${muhafiz.name}...`,
       success: `Berhasil login sebagai ${muhafiz.name}`,
-      error: "Gagal login sebagai muhafidz",
+      error: (err) => getErrorMessage(err, "Gagal login sebagai muhafidz"),
     });
   };
 
@@ -101,11 +103,16 @@ export const useMuhafiz = () => {
   };
 
   const saveAbsensiMutation = useBulkCatatAbsensiAsatidz(
-    () => {
+    (_data: unknown, variables: Array<{ tanggal: string; id_sesi?: number }>) => {
       toast.success("Absensi berhasil disimpan/diperbarui");
       setAttendanceMap({});
+      const firstDate = variables?.[0]?.tanggal ?? selectedDate;
+      const firstSesi = variables?.[0]?.id_sesi ?? activeSesiId;
       queryClient.invalidateQueries({
-        queryKey: ["absensi-muhafiz", selectedDate, activeSesiId],
+        queryKey: ["absensi-muhafiz", firstDate, firstSesi],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["absensi-muhafiz-rekap"],
       });
     },
     (err: unknown) => {
@@ -125,37 +132,17 @@ export const useMuhafiz = () => {
       status: attendanceMap[userId],
       tanggal: selectedDate,
     }));
-    await saveAbsensiMutation.mutateAsync(payloads);
-  };
-
-  const absenSingleMutation = useCatatAbsensiAsatidz(
-    (_data: any, variables: any) => {
-      toast.success(`Berhasil mencatat absensi: ${variables.status}`);
-      queryClient.invalidateQueries({
-        queryKey: ["absensi-muhafiz", variables.tanggal, activeSesiId],
-      });
-    },
-    (error: unknown) => {
-      toast.error(error instanceof Error ? error.message : "Gagal mencatat absensi");
+    try {
+      await saveAbsensiMutation.mutateAsync(payloads);
+    } catch {
+      // Error toast handled by mutation onError
     }
-  );
-
-  const handleAbsenMuhafiz = async (userId: number, status: AbsensiStatus) => {
-    const today = new Date().toISOString().split('T')[0];
-    absenSingleMutation.mutate({
-      id_user: userId,
-      id_sesi: activeSesiId ?? undefined,
-      status: status,
-      tanggal: today,
-      keterangan: "",
-    });
   };
 
-  const isSubmitting = saveAbsensiMutation.isPending || absenSingleMutation.isPending;
+  const isSubmitting = saveAbsensiMutation.isPending;
 
   return {
     muhafizList: initData?.muhafizList || [],
-    activeMuhafizIds: initData?.activeMuhafizIds || new Set(),
     isLoading: isLoadingInit,
     editingMuhafiz,
     deletingMuhafiz,
@@ -183,6 +170,5 @@ export const useMuhafiz = () => {
     sesiList: initData?.sesiList || [],
     handleStatusChange,
     handleSaveAllAbsensi,
-    handleAbsenMuhafiz
   };
 };

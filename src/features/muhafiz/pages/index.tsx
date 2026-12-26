@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "@/features/auth/components/auth-provider";
+import { usePermission } from "@/lib/hooks/usePermission";
 import { Term } from "@/components/ui/Term";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Users, CalendarCheck, ClipboardList, Search, Calendar as CalendarIcon } from "lucide-react";
@@ -22,10 +23,10 @@ import { useTerminology } from "@/hooks/useTerminology";
 
 export default function KelolaMuhafizPage() {
   const { user } = useAuth();
+  const canManageMuhafiz = usePermission("muhafiz:manage");
   const labelMuhafiz = useTerminology("MUHAFIZ");
   const {
     muhafizList,
-    activeMuhafizIds,
     isLoading,
     editingMuhafiz,
     deletingMuhafiz,
@@ -51,9 +52,9 @@ export default function KelolaMuhafizPage() {
     handleStatusChange,
     handleSaveAllAbsensi,
     isSubmitting,
-    handleAbsenMuhafiz,
   } = useMuhafiz();
 
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [showAll, setShowAll] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -79,6 +80,12 @@ export default function KelolaMuhafizPage() {
   }, [muhafizList, searchTerm]);
 
   const totalPages = useMemo(() => Math.max(1, Math.ceil(filteredMuhafiz.length / 10)), [filteredMuhafiz.length]);
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
   const displayedMuhafiz = useMemo(() => {
     return showAll
       ? filteredMuhafiz
@@ -100,9 +107,11 @@ export default function KelolaMuhafizPage() {
             Kelola data akun {labelMuhafiz.toLowerCase()}, monitoring absensi, serta rekap keaktifan mengajar.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <BuatAkun onSuccess={handleCreateSuccess} />
-        </div>
+        {canManageMuhafiz && (
+          <div className="flex items-center gap-2">
+            <BuatAkun open={isCreateOpen} onOpenChange={setIsCreateOpen} onSuccess={handleCreateSuccess} />
+          </div>
+        )}
       </div>
 
       <Tabs defaultValue="daftar" className="w-full space-y-6">
@@ -138,13 +147,12 @@ export default function KelolaMuhafizPage() {
             
             <DaftarAkun
               muhafizList={displayedMuhafiz}
-              activeMuhafizIds={activeMuhafizIds}
               isLoading={isLoading}
+              canManage={canManageMuhafiz}
               onEditClick={openEditModal}
               onDeleteClick={openDeleteModal}
               onImpersonateClick={handleImpersonate}
-              onAbsenMuhafiz={handleAbsenMuhafiz} 
-              onCreateClick={handleCreateSuccess}
+              onCreateClick={() => setIsCreateOpen(true)}
             />
 
             {/* Pagination Section */}

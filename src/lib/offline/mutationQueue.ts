@@ -4,6 +4,8 @@ export interface OfflineQueuedMutation {
   client_recorded_at: string;
   status: "PENDING" | "SYNCED" | "NEEDS_REVIEW" | "REJECTED";
   payload: Record<string, any>;
+  id_user?: number;
+  id_sekolah?: number | null;
   server_conflict?: Record<string, any>;
   error_reason?: string;
 }
@@ -28,8 +30,24 @@ function openOfflineDb(): Promise<IDBDatabase> {
 export async function enqueueOfflineMutation(
   mutation: Omit<OfflineQueuedMutation, "status">
 ): Promise<OfflineQueuedMutation> {
+  let id_user = mutation.id_user;
+  let id_sekolah = mutation.id_sekolah;
+  if ((id_user === undefined || id_sekolah === undefined) && typeof localStorage !== "undefined") {
+    try {
+      const rawUser = localStorage.getItem("user");
+      if (rawUser) {
+        const parsed = JSON.parse(rawUser) as { id_user?: number; id_sekolah?: number | null };
+        if (id_user === undefined) id_user = parsed.id_user;
+        if (id_sekolah === undefined) id_sekolah = parsed.id_sekolah ?? null;
+      }
+    } catch {
+      // Ignore malformed stored user
+    }
+  }
   const item: OfflineQueuedMutation = {
     ...mutation,
+    id_user,
+    id_sekolah,
     status: "PENDING",
   };
   const db = await openOfflineDb();

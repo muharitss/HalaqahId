@@ -40,7 +40,7 @@ export function DeleteHalaqah({ halaqah, isOpen, onClose, onSuccess }: DeleteHal
     try {
       const response = await halaqahManagementService.deleteHalaqah(halaqah.id_halaqah);
       if (response.success) {
-        toast.success("Halaqah berhasil dihapus secara permanen");
+        toast.success("Halaqah dipindahkan ke Tempat Sampah");
         onSuccess();
         handleClose();
       }
@@ -62,7 +62,7 @@ export function DeleteHalaqah({ halaqah, isOpen, onClose, onSuccess }: DeleteHal
           <AlertDialogDescription asChild>
             <div className="text-sm space-y-3 pt-2">
               <p>
-                Tindakan ini akan menghapus halaqah secara permanen. Data santri di dalamnya mungkin akan kehilangan pengampu.
+                Tindakan ini akan menonaktifkan halaqah dan memindahkannya ke Tempat Sampah. Anda dapat memulihkannya kembali nanti jika diperlukan.
               </p>
               
               <div className="rounded-md border border-destructive/20 bg-destructive/5 p-3">

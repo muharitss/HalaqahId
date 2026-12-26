@@ -114,7 +114,7 @@ export function SantriListPanel({
   }
 
   const muhafizList = (selectedHalaqah.muhafiz_list && selectedHalaqah.muhafiz_list.length > 0)
-    ? selectedHalaqah.muhafiz_list
+    ? selectedHalaqah.muhafiz_list.filter((m) => m.is_active !== false)
     : selectedHalaqah.muhafiz?.name
       ? [{ id_user: selectedHalaqah.muhafiz.id_user, name: selectedHalaqah.muhafiz.name, peran: "UTAMA" as const }]
       : [];

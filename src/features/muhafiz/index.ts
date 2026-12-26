@@ -5,7 +5,7 @@ export { AccessDenied } from "./components/AccessDenied";
 export * from "./modules";
 
 // API
-export { muhafizService, akunService } from "./api";
+export { muhafizService } from "./api";
 
 // Types
 export * from "./types";

@@ -20,6 +20,7 @@ export type AbsensiStatus = StatusKehadiran;
 export interface MuhafizTableProps {
   muhafizList: Muhafiz[];
   isLoading: boolean;
+  canManage?: boolean;
   onEditClick: (muhafiz: Muhafiz) => void;
   onDeleteClick: (muhafiz: Muhafiz) => void;
   onImpersonateClick: (muhafiz: Muhafiz) => void;
@@ -28,6 +29,8 @@ export interface MuhafizTableProps {
 
 export interface BuatAkunProps {
   onSuccess: () => void;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export interface EditAkunProps {

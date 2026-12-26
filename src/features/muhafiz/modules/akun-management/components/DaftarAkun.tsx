@@ -29,7 +29,7 @@ import {
   faEllipsisH,
 } from "@fortawesome/free-solid-svg-icons";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
-import type { MuhafizTableProps, AbsensiStatus } from "@/features/muhafiz/types";
+import type { MuhafizTableProps } from "@/features/muhafiz/types";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { authService } from "@/features/auth/api/services/authService";
@@ -45,17 +45,15 @@ const formatWhatsApp = (phone: string | null | undefined) => {
   return `https://wa.me/${cleaned}`;
 };
 
-export function DaftarAkun({ 
-  muhafizList, 
-  isLoading, 
-  onEditClick, 
-  onDeleteClick, 
+export function DaftarAkun({
+  muhafizList,
+  isLoading,
+  canManage = true,
+  onEditClick,
+  onDeleteClick,
   onImpersonateClick,
   onCreateClick,
-}: MuhafizTableProps & { 
-  activeMuhafizIds?: Set<number>;
-  onAbsenMuhafiz: (userId: number, status: AbsensiStatus) => void;
-}) {
+}: MuhafizTableProps) {
   
   const handleResendVerification = (email: string) => {
     toast.promise(authService.resendVerification(email), {
@@ -102,10 +100,12 @@ export function DaftarAkun({
         <p className="mb-6 mt-2 text-sm md:text-base text-muted-foreground max-w-sm mx-auto">
           Daftar pengampu <Term code="HALAQAH" /> akan muncul di sini setelah Anda menambahkannya melalui tombol di atas atau tombol di bawah ini.
         </p>
-        <Button onClick={onCreateClick}>
-          <FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" />
-          Tambah <Term code="MUHAFIZ" />
-        </Button>
+        {canManage && (
+          <Button onClick={onCreateClick}>
+            <FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" />
+            Tambah <Term code="MUHAFIZ" />
+          </Button>
+        )}
       </div>
     );
   }
@@ -118,7 +118,9 @@ export function DaftarAkun({
             <TableHead className="font-bold text-xs md:text-sm py-4 w-[35%] min-w-[150px]">Informasi <Term code="MUHAFIZ" /></TableHead>
             <TableHead className="font-bold text-xs md:text-sm py-4 w-[25%] min-w-[140px]">Nomor Telepon</TableHead>
             <TableHead className="text-right font-bold text-xs md:text-sm py-4 pr-10 w-[30%] min-w-[120px]"><Term code="HALAQAH" /></TableHead>
-            <TableHead className="text-right font-bold text-xs md:text-sm py-4 pr-4 w-[10%] min-w-[80px]">Aksi</TableHead>
+            {canManage && (
+              <TableHead className="text-right font-bold text-xs md:text-sm py-4 pr-4 w-[10%] min-w-[80px]">Aksi</TableHead>
+            )}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -173,8 +175,9 @@ export function DaftarAkun({
                     )}
                   </div>
                 </TableCell>
-                <TableCell className="text-right pr-4">
-                  <DropdownMenu>
+                {canManage && (
+                  <TableCell className="text-right pr-4">
+                    <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full hover:bg-muted group-hover:bg-muted/80">
                         <FontAwesomeIcon icon={faEllipsisH} className="h-3.5 w-3.5" />
@@ -213,7 +216,8 @@ export function DaftarAkun({
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-                </TableCell>
+                  </TableCell>
+                )}
               </TableRow>
             );
           })}

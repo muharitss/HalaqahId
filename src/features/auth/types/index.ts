@@ -19,6 +19,7 @@ export interface GlobalUser {
   name: string;
   email: string;
   role: string;
+  status?: "ACTIVE" | "INACTIVE" | "SUSPENDED";
   is_verified: boolean;
   id_sekolah: number | null;
   id_tenant?: number;
@@ -34,6 +35,7 @@ export interface AllUsersParams {
   limit?: number;
   search?: string;
   role?: string;
+  status?: "ACTIVE" | "INACTIVE" | "SUSPENDED";
   id_sekolah?: number;
 }
 

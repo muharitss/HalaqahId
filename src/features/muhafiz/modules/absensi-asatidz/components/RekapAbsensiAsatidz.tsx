@@ -1,10 +1,11 @@
 // src/features/muhafiz/components/RekapAbsensiAsatidz.tsx
 
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDate, getMonth, getYear } from "date-fns";
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDate, getMonth, getYear, subMonths } from "date-fns";
 import { id } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { muhafizService } from "../../../api";
@@ -16,10 +17,44 @@ interface Props {
   sesiList: SesiHalaqah[];
 }
 
+export const getRecentMonthOptions = (count = 12, baseDate = new Date()) => {
+  const anchor = startOfMonth(baseDate);
+  return Array.from({ length: count }).map((_, i) => {
+    const d = subMonths(anchor, i);
+    return { value: format(d, "yyyy-MM"), label: format(d, "MMMM yyyy", { locale: id }) };
+  });
+};
+
+export const buildRekapStatusMap = (monthlyData: MonthlyAbsensiAsatidzRecord[]) => {
+  const map = new Map<string, MonthlyAbsensiAsatidzItem>();
+  for (const day of monthlyData) {
+    if (!day?.data) continue;
+    for (const item of day.data) {
+      const sesiKey = item.id_sesi == null ? "null" : String(item.id_sesi);
+      const key = `${item.id_user}|${day.tanggal}|${sesiKey}`;
+      if (!map.has(key)) {
+        map.set(key, item);
+      }
+    }
+  }
+  return map;
+};
+
 export const RekapAbsensiAsatidz = ({ muhafizList, sesiList }: Props) => {
-  const [viewDate, setViewDate] = useState<Date>(new Date());
-  const [monthlyData, setMonthlyData] = useState<MonthlyAbsensiAsatidzRecord[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const [viewDate, setViewDate] = useState<Date>(() => startOfMonth(new Date()));
+
+  const month = getMonth(viewDate) + 1;
+  const year = getYear(viewDate);
+
+  const { data: monthlyData = [], isLoading } = useQuery<MonthlyAbsensiAsatidzRecord[]>({
+    queryKey: ["absensi-muhafiz-rekap", month, year],
+    queryFn: async () => {
+      const res = await muhafizService.getMonthlyAsatidz(month, year);
+      return res.success && Array.isArray(res.data) ? res.data : [];
+    },
+  });
+
+  const monthOptions = useMemo(() => getRecentMonthOptions(12), []);
 
   const daysInMonth = useMemo(() => eachDayOfInterval({
     start: startOfMonth(viewDate),
@@ -30,54 +65,20 @@ export const RekapAbsensiAsatidz = ({ muhafizList, sesiList }: Props) => {
     return sesiList.length > 0 ? sesiList : [{ id_sesi: 0, nama_sesi: "Sesi" } as unknown as SesiHalaqah];
   }, [sesiList]);
 
-  const fetchRekap = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const month = getMonth(viewDate) + 1;
-      const year = getYear(viewDate);
-      const res = await muhafizService.getMonthlyAsatidz(month, year);
-      if (res.success) setMonthlyData(res.data);
-    } catch (error) {
-      console.error("Gagal memuat rekap:", error);
-    } finally {
-      setIsLoading(false);
+  const statusMap = useMemo(() => buildRekapStatusMap(monthlyData), [monthlyData]);
+
+  const getCellStatus = (userId: number, dateStr: string, sesiId: number, sesiIndex: number) => {
+    if (sesiId === 0) {
+      return statusMap.get(`${userId}|${dateStr}|null`)?.status;
     }
-  }, [viewDate]);
-
-  useEffect(() => { fetchRekap(); }, [fetchRekap]);
-
-  const getStatus = useCallback(
-    (userId: number, dateStr: string, sesiId: number) => {
-      const dayRecord = monthlyData.find((m) => m.tanggal === dateStr);
-      if (!dayRecord?.data) return undefined;
-      return dayRecord.data.find(
-        (item: MonthlyAbsensiAsatidzItem) =>
-          item.id_user === userId &&
-          (item.id_sesi === sesiId || sesiId === 0 || item.id_sesi === null)
-      )?.status;
-    },
-    [monthlyData]
-  );
-
-  const calculateTotal = useCallback(
-    (userId: number, sesiId: number) => {
-      const totals = { HADIR: 0, IZIN: 0, SAKIT: 0, ALFA: 0, TERLAMBAT: 0 };
-      monthlyData.forEach((day) => {
-        if (!day.data) return;
-        const found = day.data.find(
-          (item: MonthlyAbsensiAsatidzItem) =>
-            item.id_user === userId &&
-            (item.id_sesi === sesiId || sesiId === 0 || item.id_sesi === null)
-        );
-        const status = found?.status as keyof typeof totals | undefined;
-        if (status && status in totals) {
-          totals[status]++;
-        }
-      });
-      return totals;
-    },
-    [monthlyData]
-  );
+    const exact = statusMap.get(`${userId}|${dateStr}|${sesiId}`)?.status;
+    if (exact) return exact;
+    // Attribute session-less (id_sesi: null) records to only the first sesi slot to avoid double-counting
+    if (sesiIndex === 0) {
+      return statusMap.get(`${userId}|${dateStr}|null`)?.status;
+    }
+    return undefined;
+  };
 
   const getStatusStyle = (status?: string, hasSesi?: boolean) => {
     const base = "text-center p-0 border-r h-10 min-w-[34px] text-xs font-bold uppercase transition-colors";
@@ -99,18 +100,20 @@ export const RekapAbsensiAsatidz = ({ muhafizList, sesiList }: Props) => {
       {/* HEADER */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <h3 className="font-bold text-lg leading-tight p-4">Rekap Kehadiran Muhafiz</h3>
-        <Select 
-          value={format(viewDate, "yyyy-MM")} 
-          onValueChange={(val) => setViewDate(new Date(val + "-01"))}
+        <Select
+          value={format(viewDate, "yyyy-MM")}
+          onValueChange={(val) => {
+            const [y, m] = val.split("-").map(Number);
+            if (y && m) setViewDate(new Date(y, m - 1, 1));
+          }}
         >
           <SelectTrigger className="w-full sm:w-44 h-9">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {Array.from({ length: 12 }).map((_, i) => {
-              const d = new Date(); d.setMonth(d.getMonth() - i);
-              return <SelectItem key={i} value={format(d, "yyyy-MM")}>{format(d, "MMMM yyyy", { locale: id })}</SelectItem>;
-            })}
+            {monthOptions.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
@@ -186,20 +189,20 @@ export const RekapAbsensiAsatidz = ({ muhafizList, sesiList }: Props) => {
                 </TableRow>
               ) : (
                 muhafizList.map((m) => {
+                  const sesiListForM = m.halaqah?.sesi_halaqahs || m.halaqah?.halaqah_sesi;
                   const grandTotals = { HADIR: 0, IZIN: 0, SAKIT: 0, ALFA: 0, TERLAMBAT: 0 };
-                  relevantSesi.forEach((sesi) => {
-                    const sesiList = m.halaqah?.sesi_halaqahs || m.halaqah?.halaqah_sesi;
-                    const hasSesi = sesi.id_sesi === 0 || (
-                      sesiList?.some((s) => s.id_sesi === sesi.id_sesi)
-                    ) || false;
-                    if (hasSesi) {
-                      const t = calculateTotal(m.id_user, sesi.id_sesi);
-                      grandTotals.HADIR += t.HADIR;
-                      grandTotals.IZIN += t.IZIN;
-                      grandTotals.SAKIT += t.SAKIT;
-                      grandTotals.ALFA += t.ALFA;
-                      grandTotals.TERLAMBAT += t.TERLAMBAT;
-                    }
+                  daysInMonth.forEach((date) => {
+                    const dateStr = format(date, "yyyy-MM-dd");
+                    relevantSesi.forEach((sesi, sesiIndex) => {
+                      const hasSesi = sesi.id_sesi === 0 || (
+                        sesiListForM?.some((s) => s.id_sesi === sesi.id_sesi)
+                      ) || false;
+                      if (!hasSesi) return;
+                      const st = getCellStatus(m.id_user, dateStr, sesi.id_sesi, sesiIndex) as keyof typeof grandTotals | undefined;
+                      if (st && st in grandTotals) {
+                        grandTotals[st]++;
+                      }
+                    });
                   });
 
                   return (
@@ -211,15 +214,14 @@ export const RekapAbsensiAsatidz = ({ muhafizList, sesiList }: Props) => {
                       </TableCell>
                       {daysInMonth.map((date) => {
                         const dateStr = format(date, "yyyy-MM-dd");
-                        return relevantSesi.map((sesi) => {
-                          const sesiList = m.halaqah?.sesi_halaqahs || m.halaqah?.halaqah_sesi;
+                        return relevantSesi.map((sesi, sesiIndex) => {
                           const hasSesi = sesi.id_sesi === 0 || (
-                            sesiList?.some((s) => s.id_sesi === sesi.id_sesi)
+                            sesiListForM?.some((s) => s.id_sesi === sesi.id_sesi)
                           ) || false;
-                          const status = hasSesi ? getStatus(m.id_user, dateStr, sesi.id_sesi) : undefined;
+                          const status = hasSesi ? getCellStatus(m.id_user, dateStr, sesi.id_sesi, sesiIndex) : undefined;
                           return (
-                            <TableCell 
-                              key={`${date.toString()}-${sesi.id_sesi}`} 
+                            <TableCell
+                              key={`${date.toString()}-${sesi.id_sesi}`}
                               className={cn(getStatusStyle(status, hasSesi), "border-b h-10 text-center")}
                               title={hasSesi ? `${m.name} - ${format(date, "dd MMM")} - ${sesi.nama_sesi} : ${status || "Belum Ada"}` : `${m.name} - Tidak ada halaqah di sesi ini`}
                             >

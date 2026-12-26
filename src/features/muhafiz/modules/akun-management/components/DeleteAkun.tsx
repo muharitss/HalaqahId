@@ -15,7 +15,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { toast } from "sonner";
 import { getErrorMessage } from "@/utils/error";
 import type { DeleteAkunProps } from "@/features/muhafiz/types";
 
@@ -40,7 +39,6 @@ export function DeleteAkun({ muhafiz, isOpen, onClose, onSuccess }: DeleteAkunPr
     try {
       const response = await muhafizService.deleteMuhafiz(muhafiz.id_user);
       if (response.success) {
-        toast.success("Akun muhafidz berhasil dihapus secara permanen");
         onSuccess();
         handleClose();
       }
@@ -62,7 +60,7 @@ export function DeleteAkun({ muhafiz, isOpen, onClose, onSuccess }: DeleteAkunPr
           <AlertDialogDescription asChild>
             <div className="text-sm space-y-3 pt-2">
               <p>
-                Tindakan ini akan menghapus akun secara permanen. Pengguna tidak akan bisa lagi mengakses sistem dengan email ini.
+                Akun ini akan dinonaktifkan dan dipindahkan ke Tempat Sampah. Anda dapat memulihkannya kembali nanti jika diperlukan.
               </p>
               
               <div className="rounded-md border border-destructive/20 bg-destructive/5 p-3">

@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { HalaqahForm } from "./HalaqahForm";
 import {
   Dialog,
@@ -11,11 +12,20 @@ import { faEdit } from "@fortawesome/free-solid-svg-icons";
 import type { EditHalaqahProps } from "@/features/halaqah/types";
 
 export function EditHalaqah({ halaqah, isOpen, onClose, onSuccess }: EditHalaqahProps) {
+  const queryClient = useQueryClient();
   // Guard clause: Jangan render apapun jika data halaqah belum ada
   if (!halaqah) return null;
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) {
+          queryClient.invalidateQueries({ queryKey: ["halaqah-management"] });
+          onClose();
+        }
+      }}
+    >
       <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">

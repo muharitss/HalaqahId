@@ -50,9 +50,11 @@ export function UserSchoolManager({ user, onClose }: UserSchoolManagerProps) {
     user.id_user
   );
 
-  // Fetch available schools
-  const { data: allSchoolsData } = useSekolahQueryList(1, 100);
+  // Fetch available schools scoped to target user's tenant
+  const { data: allSchoolsData } = useSekolahQueryList(1, 100, undefined, undefined, user.id_tenant);
   const allSchools = allSchoolsData?.data || [];
+  const isPlatformSuperadminTarget =
+    user.role === "SUPERADMIN" && user.id_tenant === 1 && !user.id_sekolah;
 
   // Mutations
   const assignMutation = useAssignUserSchoolMutation();
@@ -72,38 +74,50 @@ export function UserSchoolManager({ user, onClose }: UserSchoolManagerProps) {
 
   const handleAssignSchool = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedSekolahId) return;
+    if (!selectedSekolahId || isPlatformSuperadminTarget) return;
 
     const sekolahIdNum = parseInt(selectedSekolahId, 10);
     if (isNaN(sekolahIdNum)) return;
 
-    await assignMutation.mutateAsync({
-      userId: user.id_user,
-      payload: {
-        id_sekolah: sekolahIdNum,
-        is_primary: isPrimary || userSchools.length === 0,
-      },
-    });
+    try {
+      await assignMutation.mutateAsync({
+        userId: user.id_user,
+        payload: {
+          id_sekolah: sekolahIdNum,
+          is_primary: isPrimary || userSchools.length === 0,
+        },
+      });
 
-    setSelectedSekolahId("");
-    setIsPrimary(false);
+      setSelectedSekolahId("");
+      setIsPrimary(false);
+    } catch {
+      // Error toast handled by mutation onError
+    }
   };
 
   const handleSetPrimary = async (item: UserSekolahItem) => {
     if (item.is_primary) return;
-    await setPrimaryMutation.mutateAsync({
-      userId: user.id_user,
-      sekolahId: item.id_sekolah,
-    });
+    try {
+      await setPrimaryMutation.mutateAsync({
+        userId: user.id_user,
+        sekolahId: item.id_sekolah,
+      });
+    } catch {
+      // Error toast handled by mutation onError
+    }
   };
 
   const handleConfirmRemove = async () => {
     if (!schoolToRemove) return;
-    await removeMutation.mutateAsync({
-      userId: user.id_user,
-      sekolahId: schoolToRemove.id_sekolah,
-    });
-    setSchoolToRemove(null);
+    try {
+      await removeMutation.mutateAsync({
+        userId: user.id_user,
+        sekolahId: schoolToRemove.id_sekolah,
+      });
+      setSchoolToRemove(null);
+    } catch {
+      // Error toast handled by mutation onError
+    }
   };
 
   return (
@@ -234,7 +248,11 @@ export function UserSchoolManager({ user, onClose }: UserSchoolManagerProps) {
           Tugaskan ke Sekolah Lain
         </Label>
 
-        {availableSchools.length === 0 ? (
+        {isPlatformSuperadminTarget ? (
+          <p className="text-xs text-muted-foreground italic bg-muted/20 p-3 rounded-lg border border-dashed">
+            Akun Platform Superadmin bersifat global dan tidak dapat ditugaskan ke sekolah tertentu.
+          </p>
+        ) : availableSchools.length === 0 ? (
           <p className="text-xs text-muted-foreground italic bg-muted/20 p-3 rounded-lg border border-dashed">
             Pengguna sudah ditugaskan ke seluruh sekolah yang tersedia.
           </p>

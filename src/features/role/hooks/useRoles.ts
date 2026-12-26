@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { roleApi } from "../api/role.api";
+import { useAuthStore } from "@/store/useAuthStore";
 import type { CreateRolePayload, UpdateRolePayload } from "../types";
 
 export const ROLE_QUERY_KEYS = {
@@ -92,6 +93,7 @@ export function useUpdateRolePermissions() {
       queryClient.invalidateQueries({
         queryKey: ROLE_QUERY_KEYS.permissions(variables.id_role),
       });
+      useAuthStore.getState().refreshUser().catch(() => {});
       toast.success("Hak akses role berhasil diperbarui");
     },
     onError: (err: any) => {

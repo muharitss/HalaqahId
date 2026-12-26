@@ -62,12 +62,39 @@ export async function getOfflineStats(): Promise<{
 export async function flushOfflineMutations(
   forceResolution?: { clientMutationId: string; resolution: "MERGE" | "OVERWRITE" | "DISCARD" }
 ) {
+  let activeUserId: number | undefined;
+  let activeSekolahId: number | null | undefined;
+  if (typeof localStorage !== "undefined") {
+    try {
+      const rawUser = localStorage.getItem("user");
+      if (rawUser) {
+        const parsed = JSON.parse(rawUser) as { id_user?: number; id_sekolah?: number | null };
+        activeUserId = parsed.id_user;
+        activeSekolahId = parsed.id_sekolah ?? null;
+      }
+    } catch {
+      // Ignore parse errors
+    }
+  }
+
   const all = await listOfflineMutations();
-  const pending = all.filter(
-    (m) =>
+  const pending = all.filter((m) => {
+    const isTarget =
       m.status === "PENDING" ||
-      (forceResolution && m.client_mutation_id === forceResolution.clientMutationId)
-  );
+      (forceResolution && m.client_mutation_id === forceResolution.clientMutationId);
+    if (!isTarget) return false;
+    if (m.id_user !== undefined && activeUserId !== undefined && m.id_user !== activeUserId) {
+      return false;
+    }
+    if (
+      m.id_sekolah !== undefined &&
+      activeSekolahId !== undefined &&
+      m.id_sekolah !== activeSekolahId
+    ) {
+      return false;
+    }
+    return true;
+  });
 
   if (pending.length === 0) return { synced: 0, conflicts: 0, rejected: 0 };
 

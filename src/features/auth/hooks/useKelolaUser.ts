@@ -4,16 +4,19 @@ import { toast } from "sonner";
 import { Role } from "@/types/domain/enums";
 import { useAuth } from "@/features/auth/components/auth-provider";
 import { useSekolahQueryList } from "@/features/sekolah";
+import { getErrorMessage } from "@/utils/error";
 import {
   useAllUsers,
   useImpersonateUser,
   useVerifyUser,
   useResetPassword,
   useDeleteUser,
+  useUpdateUserStatus,
 } from "../api";
 import { type GlobalUser } from "../types";
 
 const PAGE_SIZE = 10;
+const MAX_PAGE_SIZE = 100;
 
 export function useKelolaUser() {
   const navigate = useNavigate();
@@ -22,6 +25,7 @@ export function useKelolaUser() {
   // Filter States
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
+  const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [schoolFilter, setSchoolFilter] = useState<string>("ALL");
   
   // Pagination
@@ -32,23 +36,27 @@ export function useKelolaUser() {
   const { data: schoolsData } = useSekolahQueryList(1, 100);
   const schools = schoolsData?.data || [];
 
+  const effectiveLimit = showAll ? MAX_PAGE_SIZE : PAGE_SIZE;
+
   // React Query Queries
-  const { data: usersData, isLoading, refetch: fetchUsers } = useAllUsers({
-    page: showAll ? 1 : page,
-    limit: showAll ? 1000 : PAGE_SIZE,
+  const { data: usersData, isLoading } = useAllUsers({
+    page,
+    limit: effectiveLimit,
     search: search.trim() || undefined,
     role: roleFilter !== "ALL" ? roleFilter : undefined,
+    status: statusFilter !== "ALL" ? (statusFilter as "ACTIVE" | "INACTIVE" | "SUSPENDED") : undefined,
     id_sekolah: schoolFilter !== "ALL" ? parseInt(schoolFilter) : undefined,
   });
 
   const users = (usersData?.data || []) as GlobalUser[];
   const totalUsers = usersData?.pagination?.total ?? usersData?.data?.length ?? 0;
-  const totalPages = Math.max(1, Math.ceil(totalUsers / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(totalUsers / effectiveLimit));
 
   // Mutations
   const verifyUserMutation = useVerifyUser();
   const resetPasswordMutation = useResetPassword();
   const deleteUserMutation = useDeleteUser();
+  const updateUserStatusMutation = useUpdateUserStatus();
   const impersonateUserMutation = useImpersonateUser();
 
   // Dialog States
@@ -100,6 +108,11 @@ export function useKelolaUser() {
     setPage(1);
   };
 
+  const handleSetStatusFilter = (val: string) => {
+    setStatusFilter(val);
+    setPage(1);
+  };
+
   const handleSetSchoolFilter = (val: string) => {
     setSchoolFilter(val);
     setPage(1);
@@ -147,7 +160,7 @@ export function useKelolaUser() {
       }
     } catch (error: unknown) {
       toast.dismiss(confirmToast);
-      toast.error(error instanceof Error ? error.message : "Terjadi kesalahan");
+      toast.error(getErrorMessage(error, "Terjadi kesalahan saat melakukan impersonasi"));
     }
   };
 
@@ -157,12 +170,30 @@ export function useKelolaUser() {
       const res = await verifyUserMutation.mutateAsync(id);
       if (res.success) {
         toast.success("Email pengguna berhasil diverifikasi secara manual!");
-        fetchUsers();
       } else {
         toast.error(res.message || "Gagal memverifikasi email");
       }
     } catch (error: unknown) {
-      toast.error(error instanceof Error ? error.message : "Terjadi kesalahan");
+      toast.error(getErrorMessage(error, "Terjadi kesalahan"));
+    }
+  };
+
+  // ── UPDATE STATUS ──
+  const handleUpdateStatus = async (
+    user: GlobalUser,
+    status: "ACTIVE" | "INACTIVE" | "SUSPENDED"
+  ) => {
+    try {
+      const res = await updateUserStatusMutation.mutateAsync({ id: user.id_user, status });
+      if (res.success) {
+        const label =
+          status === "ACTIVE" ? "diaktifkan" : status === "INACTIVE" ? "dinonaktifkan" : "ditangguhkan";
+        toast.success(`Akun ${user.name} berhasil ${label}`);
+      } else {
+        toast.error(res.message || "Gagal memperbarui status pengguna");
+      }
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, "Terjadi kesalahan"));
     }
   };
 
@@ -201,7 +232,6 @@ export function useKelolaUser() {
         setIsDeleteOpen(false);
         setUserToDelete(null);
         setEmailConfirmation("");
-        fetchUsers();
       } else {
         toast.error(res.message || "Gagal menghapus pengguna");
       }
@@ -218,12 +248,15 @@ export function useKelolaUser() {
     setSearch: handleSetSearch,
     roleFilter,
     setRoleFilter: handleSetRoleFilter,
+    statusFilter,
+    setStatusFilter: handleSetStatusFilter,
     schoolFilter,
     setSchoolFilter: handleSetSchoolFilter,
     page,
     setPage,
     showAll,
     setShowAll,
+    effectiveLimit,
     schools,
     users,
     isLoading,
@@ -258,6 +291,7 @@ export function useKelolaUser() {
     handleCloseSchoolManager,
     handleImpersonate,
     handleVerifyEmail,
+    handleUpdateStatus,
     handleResetPassword,
     handleDeleteSubmit,
   };

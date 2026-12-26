@@ -31,6 +31,29 @@ export interface HalaqahListPanelProps {
 
 const PAGE_SIZE = 8;
 
+export interface PrimaryMuhafizCandidate {
+  id_user: number;
+  name: string;
+  peran?: "UTAMA" | "PENDAMPING" | "PENGGANTI" | string;
+  is_active?: boolean;
+}
+
+export function selectPrimaryMuhafiz(
+  muhafizList?: PrimaryMuhafizCandidate[] | null,
+  fallback?: { id_user: number; name: string } | null
+): PrimaryMuhafizCandidate | null {
+  if (muhafizList && muhafizList.length > 0) {
+    const active = muhafizList.filter((m) => m.is_active !== false);
+    const activeUtama = active.find((m) => m.peran === "UTAMA");
+    if (activeUtama) return activeUtama;
+    if (active.length > 0) return active[0];
+  }
+  if (fallback?.name) {
+    return { id_user: fallback.id_user, name: fallback.name, peran: "UTAMA", is_active: true };
+  }
+  return null;
+}
+
 export function HalaqahListPanel({
   halaqahs,
   selectedHalaqahId,
@@ -95,12 +118,7 @@ export function HalaqahListPanel({
           displayedHalaqahs.map((h) => {
             const isSelected = selectedHalaqahId === h.id_halaqah;
             const santriCount = santriMap[h.id_halaqah]?.length ?? h.total_santri ?? 0;
-            const muhafizList = (h.muhafiz_list && h.muhafiz_list.length > 0)
-              ? h.muhafiz_list
-              : h.muhafiz?.name
-                ? [{ id_user: h.muhafiz.id_user, name: h.muhafiz.name, peran: "UTAMA" as const }]
-                : [];
-            const primaryMuhafiz = muhafizList[0];
+            const primaryMuhafiz = selectPrimaryMuhafiz(h.muhafiz_list, h.muhafiz);
 
             return (
               <div

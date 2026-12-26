@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { roleApi } from "../api/role.api";
+import { useAuthStore } from "@/store/useAuthStore";
 import type { AssignUserRolePayload } from "../types";
 
 export const USER_ROLE_QUERY_KEYS = {
@@ -32,7 +33,9 @@ export function useAssignUserRole() {
     }) => roleApi.assignUserRole(userId, payload),
     onSuccess: (_, { userId }) => {
       queryClient.invalidateQueries({ queryKey: USER_ROLE_QUERY_KEYS.list(userId) });
-      queryClient.invalidateQueries({ queryKey: ["auth"] });
+      if (useAuthStore.getState().user?.id_user === userId) {
+        useAuthStore.getState().refreshUser().catch(() => {});
+      }
       toast.success("Role berhasil ditugaskan ke pengguna");
     },
     onError: (err: any) => {
@@ -50,7 +53,9 @@ export function useRemoveUserRole() {
       roleApi.removeUserRole(userId, roleId),
     onSuccess: (data, { userId }) => {
       queryClient.invalidateQueries({ queryKey: USER_ROLE_QUERY_KEYS.list(userId) });
-      queryClient.invalidateQueries({ queryKey: ["auth"] });
+      if (useAuthStore.getState().user?.id_user === userId) {
+        useAuthStore.getState().refreshUser().catch(() => {});
+      }
       toast.success(data?.message || "Role berhasil dicabut dari pengguna");
     },
     onError: (err: any) => {

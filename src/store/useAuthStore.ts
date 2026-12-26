@@ -164,11 +164,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       saveUserToStorage(updatedUser);
       localStorage.setItem("user_sekolah_list", JSON.stringify(updatedList));
-      if (newToken) {
-        localStorage.setItem("token", newToken);
-      }
+      localStorage.removeItem("halaqah_offline_bootstrap_v1");
 
-      queryClient.clear();
+      refreshUserInFlight = null;
+      await get().refreshUser();
+      await queryClient.resetQueries();
       toast.success(
         `Berhasil beralih ke ${active?.nama_sekolah || "sekolah terpilih"}`
       );
@@ -238,6 +238,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     localStorage.removeItem("superadmin_session");
     localStorage.removeItem("token");
     localStorage.removeItem("refresh_token");
+    localStorage.removeItem("halaqah_offline_bootstrap_v1");
     sessionStorage.clear();
     queryClient.clear();
   },
@@ -430,6 +431,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     queryClient.clear();
     localStorage.removeItem("superadmin_session");
     localStorage.removeItem("user_sekolah_list");
+    localStorage.removeItem("token");
+    localStorage.removeItem("halaqah_offline_bootstrap_v1");
     delete axiosClient.defaults.headers.common.Authorization;
 
     set({
