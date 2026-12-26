@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, Plus, Tag as TagIcon, FolderOpen, FileText } from "lucide-react";
@@ -52,6 +52,16 @@ export default function KelolaBlogPage() {
     queryKey: ["blog", "admin", "posts", { page, limit: ADMIN_POSTS_LIMIT }],
     queryFn: () => blogService.getAdminPosts({ page, limit: ADMIN_POSTS_LIMIT }),
   });
+
+  useEffect(() => {
+    const totalPages = postsQuery.data?.pagination?.totalPages;
+    if (typeof totalPages === "number") {
+      const maxPage = Math.max(1, totalPages);
+      if (page > maxPage) {
+        setPage(maxPage);
+      }
+    }
+  }, [postsQuery.data?.pagination?.totalPages, page]);
 
   const categoriesQuery = useQuery({
     queryKey: ["blog", "categories"],

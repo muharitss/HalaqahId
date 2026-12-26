@@ -56,7 +56,14 @@ axiosClient.interceptors.request.use(
         requestPath === "/blog/categories" ||
         requestPath === "/blog/tags");
 
-    if (isPublicBlogRequest || requestPath.startsWith("/onboarding/")) {
+    const isPublicPlatformRequest =
+      (requestMethod === "get" &&
+        (requestPath === "/landing/sections" ||
+          requestPath === "/seo/settings" ||
+          requestPath === "/seo/check")) ||
+      (requestMethod === "post" && requestPath === "/landing/contact");
+
+    if (isPublicBlogRequest || isPublicPlatformRequest || requestPath.startsWith("/onboarding/")) {
       return config;
     }
 
@@ -128,6 +135,8 @@ axiosClient.interceptors.request.use(
       config.url?.includes("/login") ||
       config.url?.includes("/forgot-password") ||
       config.url?.includes("/reset-password") ||
+      config.url?.includes("/verify-email") ||
+      config.url?.includes("/resend-verification") ||
       config.url?.includes("/refresh");
 
     if (token && !isAuthBypassRequest) {
@@ -193,8 +202,11 @@ axiosClient.interceptors.response.use(
       const url = originalRequest?.url || "";
       const isAuthOrPublicApi =
         url.includes("/login") ||
+        url.includes("/logout") ||
         url.includes("/refresh") ||
         url.includes("/register") ||
+        url.includes("/verify-email") ||
+        url.includes("/resend-verification") ||
         url.includes("/forgot-password") ||
         url.includes("/reset-password") ||
         url.includes("/onboarding/") ||
@@ -248,19 +260,26 @@ axiosClient.interceptors.response.use(
 
       try {
         const refreshBody =
-          isImpersonating && !refreshToken ? {} : { refresh_token: refreshToken };
+          isImpersonating && !refreshToken
+            ? { impersonation_only: true }
+            : { refresh_token: refreshToken };
         const refreshResponse = await axiosClient.post<{
           success: boolean;
           message: string;
-          data: { token: string; refresh_token?: string };
+          data: { token: string; refresh_token?: string; isImpersonating?: boolean };
         }>("/halaqah/auth/refresh", refreshBody);
+
+        if (isImpersonating && refreshResponse.data.data?.isImpersonating !== true) {
+          throw new Error("Impersonation session expired");
+        }
 
         const newToken = refreshResponse.data.data.token;
         const newRefreshToken = refreshResponse.data.data.refresh_token;
 
         if (userStr) {
           try {
-            const user = JSON.parse(userStr);
+            const latestUserRaw = localStorage.getItem("user") || userStr;
+            const user = JSON.parse(latestUserRaw);
             localStorage.setItem(
               "user",
               JSON.stringify({
@@ -282,6 +301,13 @@ axiosClient.interceptors.response.use(
         }
 
         axiosClient.defaults.headers.common.Authorization = `Bearer ${newToken}`;
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(
+            new CustomEvent("halaqah:token-refreshed", {
+              detail: { token: newToken, refresh_token: newRefreshToken },
+            })
+          );
+        }
         processQueue(null, newToken);
 
         if (originalRequest) {

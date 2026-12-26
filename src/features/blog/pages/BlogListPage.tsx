@@ -258,8 +258,19 @@ export default function BlogListPage() {
                     Tidak ada artikel ditemukan
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Coba ganti filter pencarian atau kategori Anda.
+                    {pageQuery > 1 && total > 0
+                      ? "Halaman yang Anda buka melebihi jumlah halaman yang tersedia."
+                      : "Coba ganti filter pencarian atau kategori Anda."}
                   </p>
+                  {pageQuery > 1 && total > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handlePageChange(1)}
+                      className="px-5 py-2.5 bg-primary text-white text-xs font-bold rounded-xl hover:bg-primary/90 transition-colors"
+                    >
+                      Kembali ke halaman 1
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-8">

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { BlogCategory, BlogCategoryPayload } from "../api";
-import { generateSlug } from "../utils/blogUtils";
+import { generateSlug, sanitizeSlugInput } from "../utils/blogUtils";
 
 interface BlogCategoriesManagerProps {
   categories: BlogCategory[];
@@ -55,12 +55,16 @@ export function BlogCategoriesManager({
       description: description.trim(),
     };
 
-    if (editingId !== null) {
-      await onUpdate(editingId, payload);
-    } else {
-      await onCreate(payload);
+    try {
+      if (editingId !== null) {
+        await onUpdate(editingId, payload);
+      } else {
+        await onCreate(payload);
+      }
+      resetForm();
+    } catch {
+      // Handled by mutation onError toast
     }
-    resetForm();
   };
 
   return (
@@ -100,7 +104,8 @@ export function BlogCategoriesManager({
                 <Input
                   id="catSlug"
                   value={slug}
-                  onChange={(e) => setSlug(generateSlug(e.target.value))}
+                  onChange={(e) => setSlug(sanitizeSlugInput(e.target.value))}
+                  onBlur={() => setSlug((prev) => generateSlug(prev))}
                   placeholder="tips-dan-trik"
                   required
                 />

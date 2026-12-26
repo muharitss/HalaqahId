@@ -72,12 +72,7 @@ export function LoginForm() {
 
             {backendError && (
               <div className="space-y-2">
-                {backendError.includes("telah dikirim ulang") ? (
-                  <Alert className="animate-in fade-in zoom-in duration-300 bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-900/30 text-green-800 dark:text-green-300">
-                    <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" />
-                    <AlertDescription>{backendError}</AlertDescription>
-                  </Alert>
-                ) : showResend ? (
+                {showResend ? (
                   <div className="space-y-3 animate-in fade-in zoom-in duration-300">
                     <Alert className="bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/30 text-amber-900 dark:text-amber-200">
                       <FontAwesomeIcon icon={faTriangleExclamation} className="h-4 w-4 text-amber-600 dark:text-amber-400 mt-0.5" />
@@ -217,7 +212,7 @@ export function LoginForm() {
       <CardFooter className="flex flex-col space-y-4">
         <div className="text-sm text-center text-muted-foreground w-full">
           Belum mendaftarkan institusi Anda?{" "}
-          <Link to="/register" className="font-semibold text-primary hover:underline">
+          <Link to="/register-tenant" className="font-semibold text-primary hover:underline">
             Daftar Sekarang
           </Link>
         </div>

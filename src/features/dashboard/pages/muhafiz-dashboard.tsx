@@ -78,19 +78,20 @@ export function MuhafizDashboard() {
   } = useMuhafizDashboard();
 
   // Fetch active announcements/notifications scoped per user & school
-  const { data: pengumumanList = [], isLoading: isPengumumanLoading } = useQuery<PengumumanItem[]>({
+  const {
+    data: pengumumanList = [],
+    isLoading: isPengumumanLoading,
+    isError: isPengumumanError,
+    refetch: refetchPengumuman,
+  } = useQuery<PengumumanItem[]>({
     queryKey: [
       ...pengumumanKeys.list({ active_only: true }),
       user?.id_user ?? null,
       user?.id_sekolah ?? null,
     ],
     queryFn: async () => {
-      try {
-        const res = await pengumumanService.getPengumumanList({ active_only: true });
-        return (res?.data || []) as PengumumanItem[];
-      } catch {
-        return [];
-      }
+      const res = await pengumumanService.getPengumumanList({ active_only: true });
+      return (res?.data || []) as PengumumanItem[];
     },
     enabled: !!user?.id_user,
   });
@@ -277,7 +278,7 @@ export function MuhafizDashboard() {
         </div>
       </div>
 
-      {hasError && (
+      {(hasError || isPengumumanError) && (
         <Alert variant="destructive" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2">
             <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" />
@@ -288,7 +289,15 @@ export function MuhafizDashboard() {
               </AlertDescription>
             </div>
           </div>
-          <Button variant="outline" size="sm" onClick={refetchAll} className="shrink-0">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              refetchAll();
+              if (isPengumumanError) refetchPengumuman();
+            }}
+            className="shrink-0"
+          >
             <RefreshCw className="mr-2 h-4 w-4" />
             Muat Ulang
           </Button>

@@ -79,7 +79,7 @@ export function getNavigationGroups(
           { label: "Branding & Tema", path: "/superadmin/settings/brand", icon: Palette },
           { label: "Terminologi", path: "/superadmin/settings/terminology", icon: Languages },
           { label: "Tempat Sampah", path: "/superadmin/settings/trash", icon: Trash2 },
-          { label: "Pengaturan Platform", path: "/superadmin/settings", icon: ShieldCheck },
+          { label: "Pengaturan Platform", path: "/superadmin/settings", icon: ShieldCheck, platformSuperadminOnly: true },
         ],
       },
     ];

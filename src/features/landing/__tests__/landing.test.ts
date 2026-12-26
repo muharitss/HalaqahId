@@ -44,6 +44,8 @@ describe("Landing & SEO utilities", () => {
       expect(isSafeInternalPath("/blog")).toBe(true);
       expect(isSafeInternalPath("/features#mushaf")).toBe(true);
       expect(isSafeInternalPath("//evil.com")).toBe(false);
+      expect(isSafeInternalPath("/\\evil.com")).toBe(false);
+      expect(isSafeInternalPath("/blog\r\nSet-Cookie: a=1")).toBe(false);
       expect(isSafeInternalPath("https://evil.com")).toBe(false);
       expect(isSafeInternalPath("javascript:alert(1)")).toBe(false);
     });
@@ -95,15 +97,42 @@ describe("Landing & SEO utilities", () => {
       ]);
     });
 
-    it("hides disabled sections and respects DB order when DB returns active list", () => {
+    it("hides explicitly disabled sections, preserves unconfigured sections, and respects DB order", () => {
       const sections = resolveVisibleLandingSections([
         { section_key: "hero", is_active: true, order: 1 },
+        { section_key: "description", is_active: false, order: 1 },
+        { section_key: "advantages", is_active: false, order: 2 },
+        { section_key: "features", is_active: false, order: 3 },
+        { section_key: "howitworks", is_active: false, order: 4 },
+        { section_key: "testimonials", is_active: false, order: 5 },
+        { section_key: "blogpreview", is_active: false, order: 6 },
         { section_key: "cta", is_active: true, order: 2 },
         { section_key: "faq", is_active: true, order: 3 },
-        // "features" intentionally omitted because GET /api/landing/sections filters is_active: true
       ]);
 
       expect(sections.map((s) => s.key)).toEqual(["cta", "faq"]);
+    });
+
+    it("keeps other sections visible on partial DB config and hides all when every section is disabled", () => {
+      const partial = resolveVisibleLandingSections([
+        { section_key: "testimonials", is_active: false, order: 5 },
+      ]);
+      expect(partial.map((s) => s.key)).not.toContain("testimonials");
+      expect(partial.map((s) => s.key)).toContain("features");
+
+      const allDisabled = resolveVisibleLandingSections(
+        [
+          "description",
+          "advantages",
+          "features",
+          "howitworks",
+          "testimonials",
+          "faq",
+          "blogpreview",
+          "cta",
+        ].map((section_key, idx) => ({ section_key, is_active: false, order: idx + 1 }))
+      );
+      expect(allDisabled).toEqual([]);
     });
   });
 

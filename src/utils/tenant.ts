@@ -18,6 +18,9 @@ const isPlatformHostname = (hostname: string): boolean =>
   hostname.endsWith(".netlify.app");
 
 const resolveSubdomainFromHostname = (hostname: string): string | null => {
+  if (!hostname || /^(?:\d{1,3}\.){3}\d{1,3}$/.test(hostname) || hostname.includes(":")) {
+    return null;
+  }
   const parts = hostname.split(".");
 
   // Handle local development subdomain (e.g., pesantren-a.localhost)

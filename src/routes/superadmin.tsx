@@ -79,7 +79,14 @@ export const superadminRoutes: RouteObject[] = [
   { path: "/superadmin/roles", element: <KelolaRolePage /> },
   { path: "/superadmin/audit-logs", element: <KelolaAuditLogPage /> },
   { path: "/superadmin/profil", element: <ProfilPage /> },
-  { path: "/superadmin/settings", element: <SuperadminSettingsPage /> },
+  {
+    path: "/superadmin/settings",
+    element: (
+      <PlatformSuperadminGuard>
+        <SuperadminSettingsPage />
+      </PlatformSuperadminGuard>
+    ),
+  },
   { path: "/superadmin/settings/info", element: <InfoPage /> },
   { path: "/superadmin/settings/terminology", element: <TerminologySettingsPage /> },
   { path: "/superadmin/settings/brand", element: <BrandingSettingsPage /> },

@@ -348,4 +348,71 @@ describe("Frontend Impersonation Lifecycle", () => {
     // Restore mockGetUserSchools reference usage to satisfy lint
     expect(mockAxiosGet).not.toHaveBeenCalled();
   });
+
+  it("stopImpersonating() preserves session and superadmin_session on non-401 backend failure", async () => {
+    localStorage.setItem(
+      "superadmin_session",
+      JSON.stringify({ id_user: 1, role: Role.SUPERADMIN, token: "orig-jwt" })
+    );
+    const impUser: AuthUser = {
+      id_user: 30,
+      name: "Muhafiz",
+      email: "m@t2.id",
+      role: Role.MUHAFIZ,
+      id_sekolah: 10,
+      id_tenant: 2,
+      token: "active-imp-jwt",
+      isImpersonating: true,
+    };
+    localStorage.setItem("user", JSON.stringify(impUser));
+    useAuthStore.setState({ user: impUser, isImpersonating: true });
+
+    vi.spyOn(axiosClient, "post").mockRejectedValueOnce(
+      Object.assign(new Error("Server error"), { response: { status: 500 } })
+    );
+
+    await useAuthStore.getState().stopImpersonating();
+
+    expect(useAuthStore.getState().isImpersonating).toBe(true);
+    expect(localStorage.getItem("superadmin_session")).not.toBeNull();
+  });
+
+  it("refreshUser() preserves rotated token written to localStorage while getCurrentUser was in flight", async () => {
+    const initialUser: AuthUser = {
+      id_user: 10,
+      name: "Admin",
+      email: "admin@halaqah.id",
+      role: Role.ADMIN,
+      id_tenant: 2,
+      token: "old-token",
+      refresh_token: "old-refresh",
+    };
+    localStorage.setItem("user", JSON.stringify(initialUser));
+
+    vi.spyOn(axiosClient, "get").mockImplementationOnce(async () => {
+      // Simulate axios interceptor rotating tokens during /auth/me
+      localStorage.setItem(
+        "user",
+        JSON.stringify({
+          ...initialUser,
+          token: "rotated-token",
+          refresh_token: "rotated-refresh",
+        })
+      );
+      return {
+        data: {
+          success: true,
+          data: {
+            user: { ...initialUser, name: "Admin Updated" },
+          },
+        },
+      } as any;
+    });
+
+    await useAuthStore.getState().refreshUser();
+
+    expect(useAuthStore.getState().user?.token).toBe("rotated-token");
+    expect(useAuthStore.getState().user?.refresh_token).toBe("rotated-refresh");
+    expect(useAuthStore.getState().user?.name).toBe("Admin Updated");
+  });
 });

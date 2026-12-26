@@ -71,6 +71,7 @@ const saveSuperadminSession = (superadminData: AuthUser) => {
         id_sekolah: superadminData.id_sekolah,
         id_tenant: superadminData.id_tenant,
         tenant_slug: superadminData.tenant_slug,
+        is_platform_tenant: superadminData.is_platform_tenant,
         is_verified: superadminData.is_verified,
       })
     );
@@ -140,10 +141,27 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const switchedData = res.data;
       const newToken = switchedData?.token || currentUser.token;
 
+      const currentLatestRaw = localStorage.getItem("user");
+      let latestRefreshToken = currentUser.refresh_token;
+      if (currentLatestRaw) {
+        try {
+          const parsedLatest = JSON.parse(currentLatestRaw) as AuthUser;
+          if (parsedLatest.refresh_token) {
+            latestRefreshToken = parsedLatest.refresh_token;
+          }
+        } catch {
+          // ignore
+        }
+      }
+
       const updatedUser: AuthUser = {
         ...currentUser,
         id_sekolah,
         token: newToken,
+        refresh_token: latestRefreshToken,
+        id_halaqah: null,
+        halaqah: null,
+        halaqahs: [],
       };
 
       const updatedList = get().sekolahList.map((item) => ({
@@ -285,16 +303,32 @@ export const useAuthStore = create<AuthState>((set, get) => ({
                   }
                 : parsedData.originalUser;
 
+          // Re-read latest tokens from localStorage in case axios rotated them while getCurrentUser was in flight
+          let latestToken = parsedData.token;
+          let latestRefreshToken = parsedData.refresh_token;
+          try {
+            const latestRaw = localStorage.getItem("user");
+            if (latestRaw) {
+              const latestParsed = JSON.parse(latestRaw) as AuthUser;
+              if (latestParsed.token) latestToken = latestParsed.token;
+              if (latestParsed.refresh_token !== undefined) {
+                latestRefreshToken = latestParsed.refresh_token;
+              }
+            }
+          } catch {
+            // ignore
+          }
+
           const fullUser: AuthUser = {
             ...userData,
             id_tenant:
               userData.id_tenant ??
               parsedData.id_tenant ??
-              extractTenantIdFromToken(parsedData.token) ??
+              extractTenantIdFromToken(latestToken) ??
               null,
             tenant_slug: userData.tenant_slug ?? parsedData.tenant_slug ?? null,
-            token: parsedData.token,
-            refresh_token: parsedData.refresh_token,
+            token: latestToken,
+            refresh_token: latestRefreshToken,
             name: userData.name || "User",
             isImpersonating: Boolean(isImpFromApi),
             originalUser: originalUserFromApi,
@@ -391,6 +425,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         return;
       }
       console.error("Gagal mencatat log stop impersonasi di backend:", error);
+      toast.error("Gagal menghentikan sesi impersonasi. Silakan coba lagi.");
+      return;
     }
 
     let sessionData: Partial<AuthUser> | null = null;
@@ -465,3 +501,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     await get().fetchUserSchools();
   },
 }));
+
+if (typeof window !== "undefined") {
+  window.addEventListener("halaqah:token-refreshed", ((event: CustomEvent<{ token?: string; refresh_token?: string }>) => {
+    const current = useAuthStore.getState().user;
+    if (!current || !event.detail?.token) return;
+    const updated: AuthUser = {
+      ...current,
+      token: event.detail.token,
+      ...(event.detail.refresh_token !== undefined
+        ? { refresh_token: event.detail.refresh_token }
+        : {}),
+    };
+    useAuthStore.setState({ user: updated });
+  }) as EventListener);
+}

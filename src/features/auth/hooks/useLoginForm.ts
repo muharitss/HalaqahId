@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { loginSchema, type LoginFormValues } from "../validation/auth.schema";
 import { useAuth } from "../components/auth-provider";
 import { getErrorMessage } from "@/utils/error";
@@ -9,7 +9,13 @@ import { useResendVerification } from "../api/mutations/useResendVerification";
 
 export function useLoginForm() {
   const [showPassword, setShowPassword] = useState(false);
-  const [backendError, setBackendError] = useState<string>("");
+  const [searchParams] = useSearchParams();
+  const reason = searchParams.get("reason");
+  const [backendError, setBackendError] = useState<string>(
+    reason === "session_expired"
+      ? "Sesi Anda telah berakhir. Silakan masuk kembali."
+      : ""
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showResend, setShowResend] = useState(false);
   const { login } = useAuth();
@@ -55,9 +61,14 @@ export function useLoginForm() {
 
   const handleResend = async () => {
     try {
-      const email = form.getValues("email");
+      const email = form.getValues("email")?.trim();
+      if (!email) {
+        setBackendError("Masukkan alamat email terlebih dahulu untuk mengirim ulang verifikasi.");
+        return;
+      }
       await resendMutation.mutateAsync(email);
-      setBackendError("Email verifikasi telah dikirim ulang. Silakan periksa inbox atau folder spam Anda.");
+      setBackendError("");
+      setSuccessMessage("Email verifikasi telah dikirim ulang. Silakan periksa inbox atau folder spam Anda.");
       setShowResend(false);
     } catch (error: unknown) {
       setBackendError(getErrorMessage(error, "Gagal mengirim ulang email verifikasi."));

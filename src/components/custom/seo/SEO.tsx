@@ -104,7 +104,8 @@ export const SEO: React.FC<SEOProps> = ({
   const siteOrigin = getSiteOrigin();
   const cleanPath =
     typeof window !== "undefined" ? normalizeLandingPath(window.location.pathname) : "/";
-  const currentUrl = canonical || `${siteOrigin}${cleanPath}`;
+  const safeCanonicalProp = isSafeAssetUrl(canonical) ? canonical!.trim() : null;
+  const currentUrl = safeCanonicalProp || `${siteOrigin}${cleanPath}`;
 
   const fallbackOgFromSettings = isSafeAssetUrl(settings?.seo_og_image_default)
     ? settings!.seo_og_image_default!.trim()
@@ -113,10 +114,13 @@ export const SEO: React.FC<SEOProps> = ({
     ? settings!.seo_twitter_image_default!.trim()
     : null;
 
+  const safeOgProp = isSafeAssetUrl(ogImage) ? ogImage!.trim() : null;
+  const safeTwitterProp = isSafeAssetUrl(twitterImage) ? twitterImage!.trim() : null;
+
   const defaultOgImage =
-    ogImage || fallbackOgFromSettings || `${siteOrigin}/og-image-default.png`;
+    safeOgProp || fallbackOgFromSettings || `${siteOrigin}/og-image-default.png`;
   const defaultTwitterImage =
-    twitterImage || fallbackTwitterFromSettings || defaultOgImage;
+    safeTwitterProp || fallbackTwitterFromSettings || defaultOgImage;
 
   const resolvedJsonLd =
     jsonLd ||

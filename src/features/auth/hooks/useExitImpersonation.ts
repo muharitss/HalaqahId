@@ -1,22 +1,31 @@
 import { useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/features/auth/components/auth-provider";
+import { useAuthStore } from "@/store/useAuthStore";
 import { Role } from "@/types/domain/enums";
 
 export function useExitImpersonation() {
   const navigate = useNavigate();
-  const { user, stopImpersonating } = useAuth();
+  const { stopImpersonating } = useAuth();
 
   return useCallback(async () => {
-    const originalRole = user?.originalUser?.role;
     await stopImpersonating();
+    const state = useAuthStore.getState();
 
-    if (originalRole === Role.SUPERADMIN) {
+    // If stop failed and we are still impersonating, stay on the current view
+    if (state.isImpersonating) {
+      return;
+    }
+
+    const restoredRole = state.user?.role;
+    if (!restoredRole) {
+      navigate("/login");
+    } else if (restoredRole === Role.SUPERADMIN) {
       navigate("/superadmin");
-    } else if (originalRole === Role.ADMIN || originalRole === Role.KOORDINATOR_TAHFIZ) {
+    } else if (restoredRole === Role.ADMIN || restoredRole === Role.KOORDINATOR_TAHFIZ) {
       navigate("/kepala-muhafidz");
     } else {
-      navigate("/login");
+      navigate("/muhafidz");
     }
-  }, [user?.originalUser?.role, stopImpersonating, navigate]);
+  }, [stopImpersonating, navigate]);
 }

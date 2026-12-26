@@ -62,6 +62,8 @@ describe("onboarding-validation", () => {
       expect(validateSlugFormat("-abc").valid).toBe(false);
       expect(validateSlugFormat("abc-").valid).toBe(false);
       expect(validateSlugFormat("---").valid).toBe(false);
+      expect(validateSlugFormat("12345").valid).toBe(false);
+      expect(validateSlugFormat("2026").error).toContain("angka");
 
       for (const reserved of ["admin", "api", "default", "platform", "www"]) {
         const res = validateSlugFormat(reserved);

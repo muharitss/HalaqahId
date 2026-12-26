@@ -57,6 +57,15 @@ describe("getTenantSlugFromUrl", () => {
     expect(getTenantSlugFromUrl()).toBe("default");
   });
 
+  it("should ignore IPv4 and IPv6 hostnames and fallback to default", () => {
+    setLocation("127.0.0.1");
+    expect(getTenantSlugFromUrl()).toBe("default");
+    expect(isApexTenantFallback()).toBe(true);
+
+    setLocation("::1");
+    expect(getTenantSlugFromUrl()).toBe("default");
+  });
+
   describe("isApexTenantFallback", () => {
     it("should return true on root/platform/localhost/reserved hostnames", () => {
       setLocation("halaqah.id");

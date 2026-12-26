@@ -2,11 +2,13 @@ import { useEffect, useMemo } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { SEO } from "@/components/custom/seo/SEO";
+import { isSafeInternalPath, normalizeLandingPath } from "@/components/custom/seo/seo-utils";
 import { Header } from "@/features/landing/components/Header";
 import { Footer } from "@/features/landing/components/Footer";
 import { Calendar, Clock, ChevronRight, Share2, Eye, ArrowLeft, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { blogService } from "../api";
+import { seoService } from "@/features/landing/api";
 import { formatBlogDate, parseBlogContentWithToc } from "../utils/blogUtils";
 
 const getErrorStatus = (error: unknown): number | undefined => {
@@ -37,10 +39,31 @@ export default function BlogDetailPage() {
     (postQuery.isSuccess && (!postQuery.data?.success || !postQuery.data.data?.post));
 
   useEffect(() => {
-    if (isNotFound) {
-      navigate("/404", { replace: true });
-    }
-  }, [isNotFound, navigate]);
+    if (!isNotFound) return;
+    let cancelled = false;
+    const resolveRedirectOrNotFound = async () => {
+      if (slug) {
+        try {
+          const fromPath = normalizeLandingPath(`/blog/${slug}`);
+          const checkRes = await seoService.checkRedirect(fromPath);
+          const target = checkRes?.data?.to_path;
+          if (!cancelled && target && isSafeInternalPath(target) && normalizeLandingPath(target) !== fromPath) {
+            navigate(target, { replace: true });
+            return;
+          }
+        } catch {
+          // Fall through to 404
+        }
+      }
+      if (!cancelled) {
+        navigate("/404", { replace: true });
+      }
+    };
+    resolveRedirectOrNotFound();
+    return () => {
+      cancelled = true;
+    };
+  }, [isNotFound, navigate, slug]);
 
   const postContent = postQuery.data?.data?.post?.content || "";
   const { html: parsedHtml, toc } = useMemo(

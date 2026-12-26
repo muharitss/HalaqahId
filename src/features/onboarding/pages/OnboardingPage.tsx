@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { useOnboardingWizard } from "../hooks/useOnboardingWizard";
 import { OnboardingWizard } from "../components/OnboardingWizard";
+import { getTenantSlugFromUrl, isApexTenantFallback } from "@/utils/tenant";
 
 export function OnboardingPage() {
   const navigate = useNavigate();
@@ -107,11 +108,32 @@ export function OnboardingPage() {
             <CardFooter className="pt-2 flex flex-col gap-2">
               <Button
                 className="w-full gap-2 shadow-md bg-primary hover:bg-primary/90 text-primary-foreground"
-                onClick={() =>
-                  navigate(
-                    `/login?tenant=${encodeURIComponent(successResult.tenant.slug)}`
-                  )
-                }
+                onClick={() => {
+                  const newSlug = successResult.tenant.slug;
+                  const currentSlug = getTenantSlugFromUrl();
+                  const isDifferentSubdomain =
+                    typeof window !== "undefined" &&
+                    !isApexTenantFallback() &&
+                    currentSlug &&
+                    currentSlug !== newSlug;
+
+                  if (isDifferentSubdomain) {
+                    const { protocol, port, hostname } = window.location;
+                    const parts = hostname.split(".");
+                    const portPart = port ? `:${port}` : "";
+                    if (parts.length === 2 && parts[1] === "localhost") {
+                      window.location.href = `${protocol}//${newSlug}.localhost${portPart}/login`;
+                      return;
+                    }
+                    if (parts.length > 2) {
+                      const baseDomain = parts.slice(1).join(".");
+                      window.location.href = `${protocol}//${newSlug}.${baseDomain}${portPart}/login`;
+                      return;
+                    }
+                  }
+
+                  navigate(`/login?tenant=${encodeURIComponent(newSlug)}`);
+                }}
               >
                 <span>Masuk ke Halaman Login</span>
                 <ArrowRight className="w-4 h-4" />

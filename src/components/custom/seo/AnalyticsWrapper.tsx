@@ -51,11 +51,12 @@ export const AnalyticsWrapper: React.FC<{ children: React.ReactNode }> = ({ chil
   useEffect(() => {
     if (!activeGaId) return;
 
-    // Initialize dataLayer and gtag without using innerHTML
+    // Initialize dataLayer and gtag with native Arguments object (gtag.js ignores plain Arrays)
     window.dataLayer = window.dataLayer || [];
     if (typeof window.gtag !== "function") {
-      window.gtag = (...args: unknown[]) => {
-        window.dataLayer?.push(args);
+      window.gtag = function () {
+        // eslint-disable-next-line prefer-rest-params
+        window.dataLayer?.push(arguments);
       };
       window.gtag("js", new Date());
     }
@@ -71,15 +72,18 @@ export const AnalyticsWrapper: React.FC<{ children: React.ReactNode }> = ({ chil
       document.head.appendChild(script);
     }
 
+    let lastPath = window.location.pathname;
     window.gtag("config", activeGaId, {
-      page_path: window.location.pathname,
+      page_path: lastPath,
     });
 
     // Track SPA navigations via React Router subscription (handles <Link> & popstate)
     const unsubscribe = router.subscribe((state) => {
-      if (typeof window.gtag === "function") {
+      const nextPath = state.location.pathname;
+      if (nextPath !== lastPath && typeof window.gtag === "function") {
+        lastPath = nextPath;
         window.gtag("config", activeGaId, {
-          page_path: state.location.pathname,
+          page_path: nextPath,
         });
       }
     });

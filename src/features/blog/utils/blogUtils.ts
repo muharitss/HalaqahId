@@ -136,14 +136,16 @@ export const buildPaginationPages = (
   return pages;
 };
 
-export const generateSlug = (val: string): string => {
+export const sanitizeSlugInput = (val: string): string => {
   return val
-    .trim()
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, "")
     .replace(/\s+/g, "-")
-    .replace(/-+/g, "-")
-    .replace(/^-+|-+$/g, "");
+    .replace(/-+/g, "-");
+};
+
+export const generateSlug = (val: string): string => {
+  return sanitizeSlugInput(val.trim()).replace(/^-+|-+$/g, "");
 };
 
 export const hasMeaningfulHtmlContent = (html: string): boolean => {

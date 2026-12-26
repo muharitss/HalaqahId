@@ -24,6 +24,7 @@ import {
   generateSlug,
   hasMeaningfulHtmlContent,
   runBlogSeoAudit,
+  sanitizeSlugInput,
 } from "../utils/blogUtils";
 
 interface BlogPostEditorProps {
@@ -117,22 +118,26 @@ export function BlogPostEditor({
       return;
     }
 
-    await onSubmit({
-      title: cleanTitle,
-      slug: cleanSlug,
-      excerpt: excerpt.trim(),
-      content,
-      thumbnail: thumbnail.trim(),
-      meta_title: metaTitle.trim(),
-      meta_description: metaDesc.trim(),
-      meta_keywords: metaKeywords.trim(),
-      canonical_url: canonicalUrl.trim(),
-      og_image: ogImage.trim(),
-      status,
-      featured,
-      id_category: categoryId === "none" ? null : Number.parseInt(categoryId, 10),
-      tagIds: selectedTagIds,
-    });
+    try {
+      await onSubmit({
+        title: cleanTitle,
+        slug: cleanSlug,
+        excerpt: excerpt.trim(),
+        content,
+        thumbnail: thumbnail.trim(),
+        meta_title: metaTitle.trim(),
+        meta_description: metaDesc.trim(),
+        meta_keywords: metaKeywords.trim(),
+        canonical_url: canonicalUrl.trim(),
+        og_image: ogImage.trim(),
+        status,
+        featured,
+        id_category: categoryId === "none" ? null : Number.parseInt(categoryId, 10),
+        tagIds: selectedTagIds,
+      });
+    } catch {
+      // Handled by mutation onError toast
+    }
   };
 
   return (
@@ -176,7 +181,8 @@ export function BlogPostEditor({
               <Input
                 id="postSlug"
                 value={slug}
-                onChange={(e) => setSlug(generateSlug(e.target.value))}
+                onChange={(e) => setSlug(sanitizeSlugInput(e.target.value))}
+                onBlur={() => setSlug((prev) => generateSlug(prev))}
                 placeholder="slug-url-artikel"
                 required
               />

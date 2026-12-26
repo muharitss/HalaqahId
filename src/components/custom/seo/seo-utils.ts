@@ -18,6 +18,7 @@ export function isSafeInternalPath(path?: string | null): boolean {
   return (
     trimmed.startsWith("/") &&
     !trimmed.startsWith("//") &&
+    !/[\\\r\n]/.test(trimmed) &&
     !PROTOCOL_SCHEME_REGEX.test(trimmed)
   );
 }

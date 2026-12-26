@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { BlogTag, BlogTagPayload } from "../api";
-import { generateSlug } from "../utils/blogUtils";
+import { generateSlug, sanitizeSlugInput } from "../utils/blogUtils";
 
 interface BlogTagsManagerProps {
   tags: BlogTag[];
@@ -47,12 +47,16 @@ export function BlogTagsManager({
     if (!cleanName || !cleanSlug) return;
 
     const payload: BlogTagPayload = { name: cleanName, slug: cleanSlug };
-    if (editingId !== null) {
-      await onUpdate(editingId, payload);
-    } else {
-      await onCreate(payload);
+    try {
+      if (editingId !== null) {
+        await onUpdate(editingId, payload);
+      } else {
+        await onCreate(payload);
+      }
+      resetForm();
+    } catch {
+      // Handled by mutation onError toast
     }
-    resetForm();
   };
 
   return (
@@ -92,7 +96,8 @@ export function BlogTagsManager({
                 <Input
                   id="tagSlug"
                   value={slug}
-                  onChange={(e) => setSlug(generateSlug(e.target.value))}
+                  onChange={(e) => setSlug(sanitizeSlugInput(e.target.value))}
+                  onBlur={() => setSlug((prev) => generateSlug(prev))}
                   placeholder="tahfidz"
                   required
                 />

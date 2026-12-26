@@ -159,8 +159,7 @@ export function resolveLandingHeroContent(
 export function resolveVisibleLandingSections(
   sectionsList: LandingSectionRecord[] | undefined | null
 ): Array<{ key: LandingSectionKey; section?: LandingSectionRecord }> {
-  const hasDbConfig = Array.isArray(sectionsList) && sectionsList.length > 0;
-  if (!hasDbConfig) {
+  if (!Array.isArray(sectionsList) || sectionsList.length === 0) {
     return DEFAULT_LANDING_SECTION_ORDER.map((key) => ({ key }));
   }
 
@@ -169,9 +168,12 @@ export function resolveVisibleLandingSections(
     dbMap[sec.section_key] = sec;
   }
 
-  return DEFAULT_LANDING_SECTION_ORDER.filter(
-    (key) => dbMap[key]?.is_active === true
-  )
+  return DEFAULT_LANDING_SECTION_ORDER.filter((key) => {
+    const record = dbMap[key];
+    // Missing keys default to visible so partial DB configs never hide other sections;
+    // explicit is_active === false hides the section even if all sections are disabled.
+    return record === undefined ? true : record.is_active === true;
+  })
     .map((key) => ({
       key,
       section: dbMap[key],

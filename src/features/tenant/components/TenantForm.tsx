@@ -90,7 +90,9 @@ export function TenantForm({ open, onOpenChange, initialData }: TenantFormProps)
       const autoSlug = val
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "");
+        .replace(/^-+|-+$/g, "")
+        .slice(0, 63)
+        .replace(/-+$/g, "");
       setSlug(autoSlug);
     }
   };

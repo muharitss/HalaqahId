@@ -3,6 +3,7 @@ import { ThemeToggle } from "@/components/custom/theme/ThemeToggle";
 import { useVerifyEmailPage } from "../hooks/useVerifyEmailPage";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SEO } from "@/components/custom/seo/SEO";
 
 export function VerifyEmailPage() {
   const {
@@ -19,6 +20,11 @@ export function VerifyEmailPage() {
 
   return (
     <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background-light dark:bg-background-dark p-6">
+      <SEO
+        title="Verifikasi Email"
+        description="Verifikasi alamat email akun Halaqah ID Anda."
+        robots="noindex, follow"
+      />
       <div className="absolute top-4 right-4 z-50">
         <ThemeToggle />
       </div>

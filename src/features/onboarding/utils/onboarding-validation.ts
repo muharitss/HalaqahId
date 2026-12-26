@@ -55,6 +55,14 @@ export function validateSlugFormat(rawSlug: string): {
     };
   }
 
+  if (/^\d+$/.test(cleanSlug)) {
+    return {
+      cleanSlug,
+      valid: false,
+      error: "Slug tidak boleh seluruhnya berupa angka",
+    };
+  }
+
   if (RESERVED_TENANT_SLUGS.has(cleanSlug)) {
     return {
       cleanSlug,

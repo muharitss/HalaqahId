@@ -7,6 +7,7 @@ import { ThemeToggle } from "@/components/custom/theme/ThemeToggle";
 import { SekolahSwitcher } from "@/components/ui/SekolahSwitcher";
 import { NotificationBell } from "@/features/pengumuman/components/NotificationBell";
 import { useAuth } from "@/features/auth/components/auth-provider";
+import { useExitImpersonation } from "@/features/auth/hooks/useExitImpersonation";
 import { Outlet, useNavigate } from "react-router-dom";
 import { PageSkeleton } from "@/components/custom/loading/PageSkeleton";
 import {
@@ -24,10 +25,13 @@ import { DEFAULT_BRAND_NAME } from "@/utils/brand-theme";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faBookOpen } from "@fortawesome/free-solid-svg-icons";
+import { LogOut, ShieldAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export default function DashboardLayout() {
   const { user, isImpersonating } = useAuth();
+  const exitImpersonation = useExitImpersonation();
   const { brand } = useTenant();
   const isMobile = useIsMobile();
   const navigate = useNavigate();
@@ -132,6 +136,29 @@ export default function DashboardLayout() {
         </header>
 
         <main className="flex-1 overflow-y-auto overflow-x-hidden w-full bg-slate-50/50 dark:bg-transparent flex flex-col justify-between">
+          {isImpersonating && (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-3 px-4 md:px-6 py-2 bg-amber-500/15 border-b border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs sm:text-sm"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <ShieldAlert className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span className="truncate">
+                  Mode Impersonasi: masuk sebagai <strong>{user?.name}</strong> ({user?.role})
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={exitImpersonation}
+                className="h-7 shrink-0 border-amber-500/40 bg-background/80 hover:bg-amber-500/20 text-amber-900 dark:text-amber-100 text-xs gap-1.5"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Keluar
+              </Button>
+            </div>
+          )}
           <div className="w-full p-4 md:p-6 box-border flex-1 space-y-4">
             <AppBreadcrumb />
             <Suspense fallback={<PageSkeleton />}>

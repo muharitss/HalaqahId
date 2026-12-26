@@ -297,7 +297,7 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
                       disabled={isCurrent || subscribeMutation.isPending}
                       onClick={() => {
                         if (!isAuthenticated) {
-                          navigate("/register");
+                          navigate("/register-tenant");
                           return;
                         }
                         subscribeMutation.mutate(plan.kode_plan);

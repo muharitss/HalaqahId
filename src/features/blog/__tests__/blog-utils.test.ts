@@ -7,6 +7,7 @@ import {
   hasMeaningfulHtmlContent,
   normalizeBlogPage,
   runBlogSeoAudit,
+  sanitizeSlugInput,
 } from "../utils/blogUtils";
 
 describe("blogUtils", () => {
@@ -70,10 +71,16 @@ describe("blogUtils", () => {
     });
   });
 
-  describe("generateSlug", () => {
-    it("trims whitespace and strips leading/trailing dashes", () => {
+  describe("generateSlug & sanitizeSlugInput", () => {
+    it("trims whitespace and strips leading/trailing dashes on generateSlug", () => {
       expect(generateSlug("  Tips & Trik!  ")).toBe("tips-trik");
       expect(generateSlug("---Hello   World---")).toBe("hello-world");
+    });
+
+    it("preserves trailing hyphen while typing in sanitizeSlugInput", () => {
+      expect(sanitizeSlugInput("tips-")).toBe("tips-");
+      expect(sanitizeSlugInput("tips tahfidz ")).toBe("tips-tahfidz-");
+      expect(sanitizeSlugInput("Tips--Trik!")).toBe("tips-trik");
     });
   });
 

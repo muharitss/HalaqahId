@@ -76,19 +76,36 @@ export function TestimonialsCard() {
     }
   };
 
-  const saveToBackend = async (data: Testimonial[]) => {
+  const saveToBackend = async (data: Testimonial[], nextIsActive = sectionMeta.is_active) => {
     try {
       await landingService.updateAdminSection("testimonials", {
         title: sectionMeta.title,
         subtitle: sectionMeta.subtitle,
         content: data,
-        is_active: sectionMeta.is_active,
+        is_active: nextIsActive,
         order: sectionMeta.order,
       });
       setTestimonials(data);
+      setSectionMeta((prev) => ({ ...prev, is_active: nextIsActive }));
     } catch (e) {
       console.error("Gagal menyimpan testimoni ke backend:", e);
       throw e;
+    }
+  };
+
+  const handleToggleActive = async (checked: boolean) => {
+    setSaving(true);
+    try {
+      await saveToBackend(testimonials, checked);
+      toast.success(
+        checked
+          ? "Seksi testimoni ditampilkan di halaman utama."
+          : "Seksi testimoni disembunyikan dari halaman utama."
+      );
+    } catch {
+      toast.error("Gagal mengubah status visibilitas testimoni.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -212,11 +229,32 @@ export function TestimonialsCard() {
       <div className="lg:col-span-7 space-y-4">
         <Card className="shadow-sm">
           <CardHeader>
-            <CardTitle className="text-base flex items-center justify-between">
+            <CardTitle className="text-base flex items-center justify-between gap-2">
               <span>Daftar Testimoni Aktif</span>
-              <span className="text-[11px] font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
-                {testimonials.length} Item
-              </span>
+              <div className="flex items-center gap-3">
+                <label className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground cursor-pointer">
+                  <span>{sectionMeta.is_active ? "Tampil" : "Tersembunyi"}</span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={sectionMeta.is_active}
+                    disabled={saving}
+                    onClick={() => handleToggleActive(!sectionMeta.is_active)}
+                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-50 ${
+                      sectionMeta.is_active ? "bg-primary" : "bg-muted-foreground/30"
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-background shadow transition-transform ${
+                        sectionMeta.is_active ? "translate-x-4" : "translate-x-0"
+                      }`}
+                    />
+                  </button>
+                </label>
+                <span className="text-[11px] font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+                  {testimonials.length} Item
+                </span>
+              </div>
             </CardTitle>
             <CardDescription className="text-xs">
               Testimoni di bawah ini disimpan aman di database server.
