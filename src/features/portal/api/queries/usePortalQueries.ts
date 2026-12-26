@@ -10,6 +10,9 @@ export const portalQueryKeys = {
   absensi: (page: number, limit: number) =>
     [...portalQueryKeys.all, "absensi", { page, limit }] as const,
   ujian: () => [...portalQueryKeys.all, "ujian"] as const,
+  rapor: () => [...portalQueryKeys.all, "rapor"] as const,
+  ijazah: () => [...portalQueryKeys.all, "ijazah"] as const,
+  pengumuman: () => [...portalQueryKeys.all, "pengumuman"] as const,
 };
 
 const hasPortalToken = (): boolean => {
@@ -66,5 +69,32 @@ export const usePortalUjian = (enabled: boolean = true) => {
     queryFn: () => portalService.getUjian(),
     enabled: enabled && hasPortalToken(),
     staleTime: 5 * 60 * 1000,
+  });
+};
+
+export const usePortalRapor = (enabled: boolean = true) => {
+  return useQuery({
+    queryKey: portalQueryKeys.rapor(),
+    queryFn: () => portalService.getRapor(),
+    enabled: enabled && hasPortalToken(),
+    staleTime: 5 * 60 * 1000,
+  });
+};
+
+export const usePortalIjazah = (enabled: boolean = true) => {
+  return useQuery({
+    queryKey: portalQueryKeys.ijazah(),
+    queryFn: () => portalService.getIjazah(),
+    enabled: enabled && hasPortalToken(),
+    staleTime: 5 * 60 * 1000,
+  });
+};
+
+export const usePortalPengumuman = (enabled: boolean = true) => {
+  return useQuery({
+    queryKey: portalQueryKeys.pengumuman(),
+    queryFn: () => portalService.getPengumuman(),
+    enabled: enabled && hasPortalToken(),
+    staleTime: 2 * 60 * 1000,
   });
 };

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/utils/error";
 import { pengumumanService } from "../services/pengumumanService";
 import { pengumumanKeys } from "../queries/usePengumumanQueries";
 import type { CreatePengumumanPayload, UpdatePengumumanPayload } from "../../types";
@@ -19,8 +20,7 @@ export function usePengumumanMutations() {
       toast.success("Pengumuman berhasil dibuat");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal membuat pengumuman";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal membuat pengumuman"));
     },
   });
 
@@ -40,9 +40,7 @@ export function usePengumumanMutations() {
       toast.success("Pengumuman berhasil diperbarui");
     },
     onError: (err: unknown) => {
-      const msg =
-        err instanceof Error ? err.message : "Gagal memperbarui pengumuman";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal memperbarui pengumuman"));
     },
   });
 
@@ -53,9 +51,7 @@ export function usePengumumanMutations() {
       toast.success("Pengumuman berhasil dihapus");
     },
     onError: (err: unknown) => {
-      const msg =
-        err instanceof Error ? err.message : "Gagal menghapus pengumuman";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal menghapus pengumuman"));
     },
   });
 
@@ -66,11 +62,7 @@ export function usePengumumanMutations() {
       queryClient.invalidateQueries({ queryKey: pengumumanKeys.detail(id) });
     },
     onError: (err: unknown) => {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Gagal menandai pengumuman sudah dibaca";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal menandai pengumuman sudah dibaca"));
     },
   });
 
@@ -86,11 +78,7 @@ export function usePengumumanMutations() {
       );
     },
     onError: (err: unknown) => {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Gagal mengubah status sematan pengumuman";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal mengubah status sematan pengumuman"));
     },
   });
 

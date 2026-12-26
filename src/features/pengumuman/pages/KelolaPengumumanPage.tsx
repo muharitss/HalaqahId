@@ -1,7 +1,9 @@
 import { useState, useMemo } from "react";
-import { Plus, Search, X } from "lucide-react";
+import { Plus, Search, X, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { getErrorMessage } from "@/utils/error";
 import {
   Select,
   SelectContent,
@@ -40,6 +42,7 @@ export function KelolaPengumumanPage() {
   const [search, setSearch] = useState("");
   const [prioritasFilter, setPrioritasFilter] = useState<string>("ALL");
   const [targetFilter, setTargetFilter] = useState<string>("ALL");
+  const [page, setPage] = useState(1);
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<PengumumanItem | null>(null);
@@ -50,6 +53,8 @@ export function KelolaPengumumanPage() {
 
   const queryFilters = useMemo(() => {
     return {
+      page,
+      limit: 20,
       search: search.trim() ? search.trim() : undefined,
       prioritas:
         prioritasFilter !== "ALL"
@@ -60,9 +65,9 @@ export function KelolaPengumumanPage() {
           ? (targetFilter as TargetTypePengumuman)
           : undefined,
     };
-  }, [search, prioritasFilter, targetFilter]);
+  }, [page, search, prioritasFilter, targetFilter]);
 
-  const { data: pengumumanResult, isLoading } = usePengumumanList(queryFilters);
+  const { data: pengumumanResult, isLoading, isError, error } = usePengumumanList(queryFilters);
   const {
     createPengumumanMutation,
     updatePengumumanMutation,
@@ -71,8 +76,9 @@ export function KelolaPengumumanPage() {
   } = usePengumumanMutations();
 
   const items = pengumumanResult?.data || [];
+  const pagination = pengumumanResult?.pagination;
 
-  const totalCount = items.length;
+  const totalCount = pagination?.total ?? items.length;
   const pinnedCount = items.filter((i) => i.is_pinned).length;
   const urgentCount = items.filter(
     (i) => i.prioritas === "URGENT" || i.prioritas === "PENTING"
@@ -85,6 +91,7 @@ export function KelolaPengumumanPage() {
     setSearch("");
     setPrioritasFilter("ALL");
     setTargetFilter("ALL");
+    setPage(1);
   };
 
   const handleCreateOpen = () => {
@@ -229,7 +236,10 @@ export function KelolaPengumumanPage() {
           <Input
             placeholder="Cari judul atau isi pengumuman..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             className="pl-9 pr-8 h-9"
           />
           {search && (
@@ -246,7 +256,10 @@ export function KelolaPengumumanPage() {
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
           <Select
             value={prioritasFilter}
-            onValueChange={setPrioritasFilter}
+            onValueChange={(v) => {
+              setPrioritasFilter(v);
+              setPage(1);
+            }}
           >
             <SelectTrigger className="w-full sm:w-40 h-9">
               <SelectValue placeholder="Prioritas" />
@@ -261,7 +274,10 @@ export function KelolaPengumumanPage() {
 
           <Select
             value={targetFilter}
-            onValueChange={setTargetFilter}
+            onValueChange={(v) => {
+              setTargetFilter(v);
+              setPage(1);
+            }}
           >
             <SelectTrigger className="w-full sm:w-40 h-9">
               <SelectValue placeholder="Target" />
@@ -292,6 +308,14 @@ export function KelolaPengumumanPage() {
       </div>
 
       {/* Pengumuman List */}
+      {isError && (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="text-xs">
+            {getErrorMessage(error, "Gagal memuat daftar pengumuman.")}
+          </AlertDescription>
+        </Alert>
+      )}
       {isLoading ? (
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (
@@ -342,6 +366,31 @@ export function KelolaPengumumanPage() {
               onViewDetail={handleViewDetail}
             />
           ))}
+          {pagination && pagination.totalPages > 1 && (
+            <div className="flex items-center justify-between pt-2">
+              <p className="text-xs text-muted-foreground tabular-nums">
+                Halaman {pagination.page} dari {pagination.totalPages}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Sebelumnya
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page >= pagination.totalPages}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Berikutnya
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

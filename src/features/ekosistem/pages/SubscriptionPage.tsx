@@ -11,6 +11,17 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { getErrorMessage } from "@/utils/error";
 
 function formatRupiah(amount: string | number) {
   const num = Number(amount || 0);
@@ -23,7 +34,9 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
   const navigate = useNavigate();
   const { user } = useAuth();
   const isAuthenticated = Boolean(user) && !publicMode;
+  const canManageBilling = user?.role === "ADMIN" || user?.role === "SUPERADMIN";
   const [durationMonths, setDurationMonths] = useState("1");
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [invoiceNotice, setInvoiceNotice] = useState<{
     status: string;
     message: string;
@@ -66,10 +79,7 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
       void queryClient.invalidateQueries({ queryKey: ["subscription-usage"] });
     },
     onError: (err: unknown) => {
-      toast.error(
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          "Gagal memproses langganan"
-      );
+      toast.error(getErrorMessage(err, "Gagal memproses langganan"));
     },
   });
 
@@ -77,14 +87,12 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
     mutationFn: platformService.cancelSubscription,
     onSuccess: () => {
       toast.success("Langganan berhasil dibatalkan");
+      setCancelConfirmOpen(false);
       void queryClient.invalidateQueries({ queryKey: ["subscription-current"] });
       void queryClient.invalidateQueries({ queryKey: ["subscription-usage"] });
     },
     onError: (err: unknown) => {
-      toast.error(
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          "Gagal membatalkan langganan"
-      );
+      toast.error(getErrorMessage(err, "Gagal membatalkan langganan"));
     },
   });
 
@@ -162,13 +170,13 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
                     ({usage?.days_remaining ?? 0} hari tersisa)
                   </p>
                 )}
-                {currentSub?.is_active && (
+                {currentSub?.is_active && canManageBilling && (
                   <Button
                     variant="outline"
                     size="sm"
                     className="text-destructive border-destructive/30 hover:bg-destructive/10 mt-2"
                     disabled={cancelMutation.isPending}
-                    onClick={() => cancelMutation.mutate()}
+                    onClick={() => setCancelConfirmOpen(true)}
                   >
                     <XCircle className="h-3.5 w-3.5 mr-1.5" /> Batalkan Langganan
                   </Button>
@@ -189,38 +197,58 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
             {usage ? (
               <>
                 <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs">
+                  <div className="flex justify-between items-center text-xs gap-2">
                     <span>Jumlah Santri</span>
-                    <span className="font-semibold">
+                    <span
+                      className={
+                        usage.usage.santri.is_exceeded
+                          ? "font-semibold text-destructive"
+                          : "font-semibold"
+                      }
+                    >
                       {usage.usage.santri.current} /{" "}
                       {usage.usage.santri.limit ?? "Tanpa Batas"}
+                      {usage.usage.santri.is_exceeded && " (Melebihi Kuota)"}
                     </span>
                   </div>
-                  <Progress
-                    value={
-                      usage.usage.santri.limit
-                        ? Math.min(100, (usage.usage.santri.current / usage.usage.santri.limit) * 100)
-                        : 25
-                    }
-                    className="h-2"
-                  />
+                  {usage.usage.santri.limit !== null ? (
+                    <Progress
+                      value={Math.min(
+                        100,
+                        (usage.usage.santri.current / Math.max(1, usage.usage.santri.limit)) * 100
+                      )}
+                      className="h-2"
+                    />
+                  ) : (
+                    <Badge variant="outline" className="text-[10px]">Tanpa batas</Badge>
+                  )}
                 </div>
                 <div className="space-y-1.5">
-                  <div className="flex justify-between text-xs">
+                  <div className="flex justify-between items-center text-xs gap-2">
                     <span>Jumlah Halaqah</span>
-                    <span className="font-semibold">
+                    <span
+                      className={
+                        usage.usage.halaqah.is_exceeded
+                          ? "font-semibold text-destructive"
+                          : "font-semibold"
+                      }
+                    >
                       {usage.usage.halaqah.current} /{" "}
                       {usage.usage.halaqah.limit ?? "Tanpa Batas"}
+                      {usage.usage.halaqah.is_exceeded && " (Melebihi Kuota)"}
                     </span>
                   </div>
-                  <Progress
-                    value={
-                      usage.usage.halaqah.limit
-                        ? Math.min(100, (usage.usage.halaqah.current / usage.usage.halaqah.limit) * 100)
-                        : 25
-                    }
-                    className="h-2"
-                  />
+                  {usage.usage.halaqah.limit !== null ? (
+                    <Progress
+                      value={Math.min(
+                        100,
+                        (usage.usage.halaqah.current / Math.max(1, usage.usage.halaqah.limit)) * 100
+                      )}
+                      className="h-2"
+                    />
+                  ) : (
+                    <Badge variant="outline" className="text-[10px]">Tanpa batas</Badge>
+                  )}
                 </div>
                 <div className="text-xs text-muted-foreground">
                   Sekolah terkelola dalam tenant: <strong>{usage.usage.sekolah_count}</strong>
@@ -294,7 +322,7 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
                       className="w-full"
                       size="sm"
                       variant={isCurrent ? "outline" : "default"}
-                      disabled={isCurrent || subscribeMutation.isPending}
+                      disabled={isCurrent || subscribeMutation.isPending || (isAuthenticated && !canManageBilling)}
                       onClick={() => {
                         if (!isAuthenticated) {
                           navigate("/register-tenant");
@@ -304,7 +332,13 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
                       }}
                     >
                       <Sparkles className="h-3.5 w-3.5 mr-1.5" />
-                      {!isAuthenticated ? "Daftar Lembaga" : isCurrent ? "Paket Aktif" : "Pilih Paket"}
+                      {!isAuthenticated
+                        ? "Daftar Lembaga"
+                        : isCurrent
+                          ? "Paket Aktif"
+                          : !canManageBilling
+                            ? "Khusus Admin"
+                            : "Pilih Paket"}
                     </Button>
                   </CardFooter>
                 </Card>
@@ -313,6 +347,27 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
           </div>
         )}
       </div>
+
+      <AlertDialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Batalkan Langganan?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Akses fitur premium lembaga Anda akan dihentikan setelah langganan dibatalkan. Anda dapat mengaktifkan paket lain kapan saja.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={cancelMutation.isPending}
+              onClick={() => cancelMutation.mutate()}
+            >
+              {cancelMutation.isPending ? "Membatalkan..." : "Ya, Batalkan"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -17,3 +17,12 @@ export const portalLoginSchema = z.object({
 });
 
 export type PortalLoginFormData = z.infer<typeof portalLoginSchema>;
+
+export const portalOtpSchema = z.object({
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, "Kode OTP harus terdiri dari 6 digit angka"),
+});
+
+export type PortalOtpFormData = z.infer<typeof portalOtpSchema>;

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { GitBranch, Plus, Pencil, Trash2, ArrowDown, Loader2 } from "lucide-react";
+import { GitBranch, Plus, Pencil, Trash2, ArrowDown, Loader2, ExternalLink, AlertCircle } from "lucide-react";
 import { evaluasiService, type SanadItem } from "../api/evaluasiService";
 import { santriService } from "@/features/santri/api/services/santriService";
+import { getErrorMessage } from "@/utils/error";
 import {
   SubscriptionPaywallBanner,
   extractSubscriptionError,
@@ -14,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
@@ -22,6 +24,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 function parseSanadChain(raw: string): string[] {
   return raw
@@ -30,11 +42,21 @@ function parseSanadChain(raw: string): string[] {
     .filter(Boolean);
 }
 
+function isSafeHttpsUrl(url?: string | null): url is string {
+  if (!url) return false;
+  try {
+    return new URL(url).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 export default function SanadPage() {
   const queryClient = useQueryClient();
   const [selectedSantriId, setSelectedSantriId] = useState<string>("");
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<SanadItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<SanadItem | null>(null);
   const [form, setForm] = useState({
     nama_sanad: "",
     qiraat: "Hafs 'an 'Ashim",
@@ -57,6 +79,7 @@ export default function SanadPage() {
     data: sanadList = [],
     isLoading,
     error: sanadError,
+    refetch,
   } = useQuery({
     queryKey: ["santri-sanad", activeSantriId],
     queryFn: () => evaluasiService.getSantriSanadList(activeSantriId!),
@@ -67,25 +90,31 @@ export default function SanadPage() {
   const paywallInfo = extractSubscriptionError(sanadError);
 
   const saveMutation = useMutation({
-    mutationFn: () =>
-      editing
-        ? evaluasiService.updateSanad(editing.id_sanad, {
-            nama_sanad: form.nama_sanad.trim(),
-            qiraat: form.qiraat.trim() || undefined,
-            jalur_riwayat: form.jalur_riwayat.trim() || undefined,
-            rantai_sanad: form.rantai_sanad.trim(),
-            keterangan: form.keterangan.trim() || undefined,
-            file_sanad_url: form.file_sanad_url.trim() || undefined,
-          })
-        : evaluasiService.createSanad({
-            id_santri: activeSantriId!,
-            nama_sanad: form.nama_sanad.trim(),
-            qiraat: form.qiraat.trim() || undefined,
-            jalur_riwayat: form.jalur_riwayat.trim() || undefined,
-            rantai_sanad: form.rantai_sanad.trim(),
-            keterangan: form.keterangan.trim() || undefined,
-            file_sanad_url: form.file_sanad_url.trim() || undefined,
-          }),
+    mutationFn: () => {
+      const trimmedFileUrl = form.file_sanad_url.trim();
+      if (trimmedFileUrl && !isSafeHttpsUrl(trimmedFileUrl)) {
+        throw new Error("URL file sanad harus menggunakan protokol https:// yang valid");
+      }
+      if (editing) {
+        return evaluasiService.updateSanad(editing.id_sanad, {
+          nama_sanad: form.nama_sanad.trim(),
+          qiraat: form.qiraat.trim() || null,
+          jalur_riwayat: form.jalur_riwayat.trim() || null,
+          rantai_sanad: form.rantai_sanad.trim(),
+          keterangan: form.keterangan.trim() || null,
+          file_sanad_url: trimmedFileUrl || null,
+        } as Parameters<typeof evaluasiService.updateSanad>[1]);
+      }
+      return evaluasiService.createSanad({
+        id_santri: activeSantriId!,
+        nama_sanad: form.nama_sanad.trim(),
+        qiraat: form.qiraat.trim() || undefined,
+        jalur_riwayat: form.jalur_riwayat.trim() || undefined,
+        rantai_sanad: form.rantai_sanad.trim(),
+        keterangan: form.keterangan.trim() || undefined,
+        file_sanad_url: trimmedFileUrl || undefined,
+      });
+    },
     onSuccess: () => {
       toast.success(editing ? "Data sanad diperbarui" : "Sanad hafalan ditambahkan");
       setModalOpen(false);
@@ -93,11 +122,7 @@ export default function SanadPage() {
     },
     onError: (err: unknown) => {
       const sub = extractSubscriptionError(err);
-      toast.error(
-        sub?.message ||
-          (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          "Gagal menyimpan sanad"
-      );
+      toast.error(sub?.message || getErrorMessage(err, "Gagal menyimpan sanad"));
     },
   });
 
@@ -105,7 +130,11 @@ export default function SanadPage() {
     mutationFn: evaluasiService.deleteSanad,
     onSuccess: () => {
       toast.success("Sanad dihapus");
+      setDeleteTarget(null);
       void queryClient.invalidateQueries({ queryKey: ["santri-sanad", activeSantriId] });
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Gagal menghapus sanad"));
     },
   });
 
@@ -168,11 +197,22 @@ export default function SanadPage() {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
+            {sanadError && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription className="flex items-center justify-between gap-2 text-xs">
+                  <span>{getErrorMessage(sanadError, "Gagal memuat data sanad")}</span>
+                  <Button variant="outline" size="sm" onClick={() => refetch()}>
+                    Coba Lagi
+                  </Button>
+                </AlertDescription>
+              </Alert>
+            )}
             {isLoading ? (
               <div className="py-10 flex items-center justify-center gap-2 text-muted-foreground text-sm">
                 <Loader2 className="h-4 w-4 animate-spin" /> Memuat silsilah sanad...
               </div>
-            ) : sanadList.length === 0 ? (
+            ) : sanadError ? null : sanadList.length === 0 ? (
               <div className="py-10 text-center text-xs text-muted-foreground border rounded-md border-dashed">
                 Belum ada catatan sanad untuk santri ini.
               </div>
@@ -190,6 +230,13 @@ export default function SanadPage() {
                         </div>
                       </div>
                       <div className="flex items-center gap-1">
+                        {isSafeHttpsUrl(item.file_sanad_url) && (
+                          <Button asChild variant="ghost" size="icon" className="h-8 w-8" title="Lihat Dokumen Sanad">
+                            <a href={item.file_sanad_url} target="_blank" rel="noopener noreferrer">
+                              <ExternalLink className="h-3.5 w-3.5" />
+                            </a>
+                          </Button>
+                        )}
                         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openModal(item)}>
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
@@ -197,7 +244,7 @@ export default function SanadPage() {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8 text-destructive"
-                          onClick={() => deleteMutation.mutate(item.id_sanad)}
+                          onClick={() => setDeleteTarget(item)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
@@ -269,6 +316,15 @@ export default function SanadPage() {
               />
             </div>
             <div className="space-y-1.5">
+              <Label className="text-xs">URL Dokumen Sanad HTTPS (opsional)</Label>
+              <Input
+                type="url"
+                value={form.file_sanad_url}
+                onChange={(e) => setForm((p) => ({ ...p, file_sanad_url: e.target.value }))}
+                placeholder="https://..."
+              />
+            </div>
+            <div className="space-y-1.5">
               <Label className="text-xs">Keterangan (opsional)</Label>
               <Input
                 value={form.keterangan}
@@ -287,6 +343,27 @@ export default function SanadPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Data Sanad?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Silsilah sanad <span className="font-semibold text-foreground">{deleteTarget?.nama_sanad}</span> akan dihapus dari catatan santri.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={deleteMutation.isPending}
+              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id_sanad)}
+            >
+              {deleteMutation.isPending ? "Menghapus..." : "Hapus"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

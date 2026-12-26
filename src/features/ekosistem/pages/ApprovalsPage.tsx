@@ -2,16 +2,18 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { CheckSquare, Plus, Check, X, Loader2 } from "lucide-react";
-import { komunikasiService } from "../api/komunikasiService";
+import { CheckSquare, Plus, Check, X, Loader2, AlertCircle } from "lucide-react";
+import { komunikasiService, type ApprovalItem } from "../api/komunikasiService";
+import { getErrorMessage } from "@/utils/error";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/features/auth/components/auth-provider";
 import { isKepalaRole } from "@/types/domain/enums";
@@ -23,6 +25,11 @@ export default function ApprovalsPage() {
 
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [modalOpen, setModalOpen] = useState(false);
+  const [decisionTarget, setDecisionTarget] = useState<{
+    item: ApprovalItem;
+    status: "APPROVED" | "REJECTED";
+  } | null>(null);
+  const [decisionNote, setDecisionNote] = useState("");
   const [form, setForm] = useState({
     entity_type: "IJAZAH",
     entity_id: "1",
@@ -30,44 +37,53 @@ export default function ApprovalsPage() {
     catatan: "",
   });
 
-  const { data: approvals = [], isLoading } = useQuery({
+  const { data: approvals = [], isLoading, isError, error } = useQuery({
     queryKey: ["approvals-list", statusFilter],
     queryFn: () => komunikasiService.getApprovals(statusFilter),
   });
 
   const createMutation = useMutation({
-    mutationFn: () =>
-      komunikasiService.createApproval({
+    mutationFn: () => {
+      const entityId = Number(form.entity_id);
+      if (!Number.isInteger(entityId) || entityId <= 0) {
+        throw new Error("ID entitas harus berupa bilangan bulat positif");
+      }
+      return komunikasiService.createApproval({
         entity_type: form.entity_type,
-        entity_id: Number(form.entity_id),
+        entity_id: entityId,
         action_type: form.action_type,
         catatan: form.catatan.trim() || undefined,
-      }),
+      });
+    },
     onSuccess: () => {
       toast.success("Permintaan persetujuan diajukan");
       setModalOpen(false);
+      setForm({ entity_type: "IJAZAH", entity_id: "1", action_type: "PUBLISH", catatan: "" });
       void queryClient.invalidateQueries({ queryKey: ["approvals-list"] });
     },
     onError: (err: unknown) => {
-      toast.error(
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          "Gagal mengajukan approval"
-      );
+      toast.error(getErrorMessage(err, "Gagal mengajukan approval"));
     },
   });
 
   const decideMutation = useMutation({
-    mutationFn: ({ id, status }: { id: number; status: "APPROVED" | "REJECTED" }) =>
-      komunikasiService.decideApproval(id, { status }),
+    mutationFn: ({
+      id,
+      status,
+      catatan,
+    }: {
+      id: number;
+      status: "APPROVED" | "REJECTED";
+      catatan?: string;
+    }) => komunikasiService.decideApproval(id, { status, catatan }),
     onSuccess: (_, vars) => {
       toast.success(vars.status === "APPROVED" ? "Permintaan disetujui" : "Permintaan ditolak");
+      setDecisionTarget(null);
+      setDecisionNote("");
       void queryClient.invalidateQueries({ queryKey: ["approvals-list"] });
     },
     onError: (err: unknown) => {
-      toast.error(
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          "Gagal menyimpan keputusan"
-      );
+      toast.error(getErrorMessage(err, "Gagal menyimpan keputusan"));
     },
   });
 
@@ -88,6 +104,15 @@ export default function ApprovalsPage() {
           <Plus className="h-4 w-4 mr-1.5" /> Ajukan Approval
         </Button>
       </div>
+
+      {isError && (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="text-xs">
+            {getErrorMessage(error, "Gagal memuat daftar persetujuan.")}
+          </AlertDescription>
+        </Alert>
+      )}
 
       <Card>
         <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -140,7 +165,9 @@ export default function ApprovalsPage() {
                         {item.catatan || "—"}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        {format(new Date(item.created_at), "dd/MM/yyyy")}
+                        {Number.isNaN(new Date(item.created_at).getTime())
+                          ? "-"
+                          : format(new Date(item.created_at), "dd/MM/yyyy")}
                       </TableCell>
                       <TableCell>
                         <Badge
@@ -164,9 +191,10 @@ export default function ApprovalsPage() {
                                 variant="outline"
                                 className="h-7 text-xs text-emerald-600"
                                 disabled={decideMutation.isPending}
-                                onClick={() =>
-                                  decideMutation.mutate({ id: item.id_approval, status: "APPROVED" })
-                                }
+                                onClick={() => {
+                                  setDecisionNote(item.catatan || "");
+                                  setDecisionTarget({ item, status: "APPROVED" });
+                                }}
                               >
                                 <Check className="h-3.5 w-3.5 mr-1" /> Setujui
                               </Button>
@@ -175,9 +203,10 @@ export default function ApprovalsPage() {
                                 variant="outline"
                                 className="h-7 text-xs text-destructive"
                                 disabled={decideMutation.isPending}
-                                onClick={() =>
-                                  decideMutation.mutate({ id: item.id_approval, status: "REJECTED" })
-                                }
+                                onClick={() => {
+                                  setDecisionNote(item.catatan || "");
+                                  setDecisionTarget({ item, status: "REJECTED" });
+                                }}
                               >
                                 <X className="h-3.5 w-3.5 mr-1" /> Tolak
                               </Button>
@@ -255,6 +284,53 @@ export default function ApprovalsPage() {
             <Button variant="outline" onClick={() => setModalOpen(false)}>Batal</Button>
             <Button disabled={!form.entity_id || createMutation.isPending} onClick={() => createMutation.mutate()}>
               Ajukan
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(decisionTarget)} onOpenChange={(open) => !open && setDecisionTarget(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {decisionTarget?.status === "APPROVED"
+                ? "Konfirmasi Persetujuan"
+                : "Konfirmasi Penolakan"}
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              {decisionTarget?.item.entity_type} #{decisionTarget?.item.entity_id} —{" "}
+              {decisionTarget?.item.action_type}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5 py-2">
+            <Label className="text-xs">Catatan Keputusan (opsional)</Label>
+            <Textarea
+              value={decisionNote}
+              onChange={(e) => setDecisionNote(e.target.value)}
+              placeholder="Tambahkan catatan atau alasan keputusan..."
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDecisionTarget(null)}>
+              Batal
+            </Button>
+            <Button
+              variant={decisionTarget?.status === "REJECTED" ? "destructive" : "default"}
+              disabled={decideMutation.isPending}
+              onClick={() =>
+                decisionTarget &&
+                decideMutation.mutate({
+                  id: decisionTarget.item.id_approval,
+                  status: decisionTarget.status,
+                  catatan: decisionNote.trim() || undefined,
+                })
+              }
+            >
+              {decideMutation.isPending
+                ? "Menyimpan..."
+                : decisionTarget?.status === "APPROVED"
+                  ? "Ya, Setujui"
+                  : "Ya, Tolak"}
             </Button>
           </DialogFooter>
         </DialogContent>

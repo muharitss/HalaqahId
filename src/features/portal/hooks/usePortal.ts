@@ -6,6 +6,9 @@ import {
   usePortalSetoran,
   usePortalAbsensi,
   usePortalUjian,
+  usePortalRapor,
+  usePortalIjazah,
+  usePortalPengumuman,
 } from "../api/queries/usePortalQueries";
 
 export function usePortal() {
@@ -19,6 +22,9 @@ export function usePortal() {
   const setoranQuery = usePortalSetoran(setoranPage, 15, isAuthenticated);
   const absensiQuery = usePortalAbsensi(absensiPage, 20, isAuthenticated);
   const ujianQuery = usePortalUjian(isAuthenticated);
+  const raporQuery = usePortalRapor(isAuthenticated);
+  const ijazahQuery = usePortalIjazah(isAuthenticated);
+  const pengumumanQuery = usePortalPengumuman(isAuthenticated);
 
   return {
     // Auth & Session
@@ -50,6 +56,15 @@ export function usePortal() {
 
     ujian: ujianQuery.data,
     isLoadingUjian: ujianQuery.isLoading,
+
+    rapor: raporQuery.data,
+    isLoadingRapor: raporQuery.isLoading,
+
+    ijazah: ijazahQuery.data,
+    isLoadingIjazah: ijazahQuery.isLoading,
+
+    pengumuman: pengumumanQuery.data,
+    isLoadingPengumuman: pengumumanQuery.isLoading,
   };
 }
 

@@ -9,7 +9,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Users, BookOpen, GraduationCap, Key, ShieldAlert } from "lucide-react";
+import { Users, BookOpen, GraduationCap, Key, ShieldAlert, AlertCircle } from "lucide-react";
+import { getErrorMessage } from "@/utils/error";
 
 function SantriGridSkeleton() {
   return (
@@ -43,11 +44,12 @@ function StatCard({ icon: Icon, label, value }: { icon: React.ElementType; label
 }
 
 const PublicDisplay = () => {
-  const { token, setToken, santriList, isLoading, error } = useDisplay();
+  const { token, setToken, santriList, isLoading, error, refreshSantri } = useDisplay();
   const [search, setSearch] = useState("");
   const [inputToken, setInputToken] = useState("");
 
-  const isAuthError = !token || (error as any)?.response?.status === 401 || (error as any)?.response?.status === 403;
+  const errStatus = (error as { response?: { status?: number } } | undefined)?.response?.status;
+  const isAuthError = !token || errStatus === 401 || errStatus === 403;
 
   const filteredSantri = useMemo(() => {
     return (santriList || []).filter((s) =>
@@ -147,6 +149,21 @@ const PublicDisplay = () => {
               {/* Content */}
               {isLoading ? (
                 <SantriGridSkeleton />
+              ) : error ? (
+                <Card className="max-w-md mx-auto border border-destructive/30">
+                  <CardContent className="pt-6 text-center space-y-3">
+                    <AlertCircle className="h-8 w-8 text-destructive mx-auto" />
+                    <div>
+                      <p className="font-semibold text-sm">Gagal Memuat Daftar Santri</p>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {getErrorMessage(error, "Terjadi kesalahan saat mengambil data layar kelas.")}
+                      </p>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => void refreshSantri()}>
+                      Coba Lagi
+                    </Button>
+                  </CardContent>
+                </Card>
               ) : filteredSantri.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 animate-in fade-in slide-in-from-bottom-3 duration-500">
                   {filteredSantri.map((santri) => (

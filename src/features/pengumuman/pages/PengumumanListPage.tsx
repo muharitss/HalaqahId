@@ -1,6 +1,8 @@
 import { useState, useMemo } from "react";
-import { Search, X } from "lucide-react";
+import { Search, X, AlertCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { getErrorMessage } from "@/utils/error";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -18,17 +20,20 @@ import type { PengumumanItem } from "../types";
 export function PengumumanListPage() {
   const [tab, setTab] = useState<"all" | "unread">("all");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
   const [selectedItem, setSelectedItem] = useState<PengumumanItem | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
 
   const queryFilters = useMemo(() => {
     return {
       active_only: true,
+      page,
+      limit: 20,
       search: search.trim() ? search.trim() : undefined,
     };
-  }, [search]);
+  }, [page, search]);
 
-  const { data: pengumumanResult, isLoading } = usePengumumanList(queryFilters);
+  const { data: pengumumanResult, isLoading, isError, error } = usePengumumanList(queryFilters);
   const { data: unreadCount = 0 } = usePengumumanUnreadCount();
   const { markAsReadMutation } = usePengumumanMutations();
 
@@ -36,6 +41,7 @@ export function PengumumanListPage() {
     () => pengumumanResult?.data || [],
     [pengumumanResult?.data]
   );
+  const pagination = pengumumanResult?.pagination;
 
   const displayedItems = useMemo(() => {
     if (tab === "unread") {
@@ -86,7 +92,7 @@ export function PengumumanListPage() {
         >
           <TabsList className="grid grid-cols-2 w-full sm:w-64">
             <TabsTrigger value="all">
-              Semua ({allItems.length})
+              Semua ({pagination?.total ?? allItems.length})
             </TabsTrigger>
             <TabsTrigger value="unread">
               Belum Dibaca ({unreadCount})
@@ -99,7 +105,10 @@ export function PengumumanListPage() {
           <Input
             placeholder="Cari judul atau isi..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             className="pl-9 pr-8 h-9"
           />
           {search && (
@@ -115,6 +124,14 @@ export function PengumumanListPage() {
       </div>
 
       {/* List */}
+      {isError && (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="text-xs">
+            {getErrorMessage(error, "Gagal memuat daftar pengumuman.")}
+          </AlertDescription>
+        </Alert>
+      )}
       {isLoading ? (
         <div className="space-y-4">
           {[1, 2, 3].map((i) => (
@@ -169,6 +186,31 @@ export function PengumumanListPage() {
               onViewDetail={handleViewDetail}
             />
           ))}
+          {pagination && pagination.totalPages > 1 && (
+            <div className="flex items-center justify-between pt-2">
+              <p className="text-xs text-muted-foreground tabular-nums">
+                Halaman {pagination.page} dari {pagination.totalPages}
+              </p>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Sebelumnya
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={page >= pagination.totalPages}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Berikutnya
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

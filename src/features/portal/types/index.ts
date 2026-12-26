@@ -4,6 +4,23 @@ export interface VerifyPortalPayload {
   no_telepon: string;
 }
 
+export interface RequestPortalOtpPayload {
+  slug_sekolah: string;
+  nis: string;
+  no_telepon: string;
+}
+
+export interface RequestPortalOtpResponse {
+  expires_in: number;
+  channel: string;
+}
+
+export interface VerifyPortalOtpPayload {
+  slug_sekolah: string;
+  nis: string;
+  otp: string;
+}
+
 export interface PortalSessionSantri {
   id_santri: number;
   nama_santri: string;
@@ -37,7 +54,8 @@ export interface PortalSantriProfile {
   jenis_kelamin?: string | null;
   halaqah?: {
     id_halaqah: number;
-    nama_halaqah: string;
+    name_halaqah?: string;
+    nama_halaqah?: string;
   } | null;
   sekolah?: {
     id_sekolah: number;
@@ -202,4 +220,42 @@ export interface PortalUjianRecord {
       nama_kriteria?: string;
     } | null;
   }>;
+}
+
+export interface PortalRaporRecord {
+  id_rapor: number;
+  judul: string;
+  periode_awal: string;
+  periode_akhir: string;
+  published_at?: string | null;
+  catatan_muhafiz?: string | null;
+  catatan_wali?: string | null;
+  semester?: { id_semester: number; nama: string } | null;
+  tahun_ajaran?: { id_tahun_ajaran: number; nama: string } | null;
+  pembuat?: { id_user: number; name: string } | null;
+}
+
+export interface PortalIjazahRecord {
+  id_ijazah: number;
+  nomor_ijazah: string;
+  total_juz: number;
+  predikat: string;
+  tanggal_diterbitkan: string;
+  penandatangan?: { id_user: number; name: string } | null;
+  hasil_ujian?: {
+    id_hasil: number;
+    nilai_akhir?: number | null;
+    predikat?: string | null;
+    jadwal?: { judul_jadwal?: string | null } | null;
+  } | null;
+}
+
+export interface PortalPengumumanRecord {
+  id_pengumuman: number;
+  judul: string;
+  isi: string;
+  prioritas: "NORMAL" | "PENTING" | "URGENT" | string;
+  is_pinned: boolean;
+  created_at: string;
+  creator?: { id_user: number; name: string } | null;
 }

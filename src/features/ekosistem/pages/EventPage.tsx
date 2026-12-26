@@ -2,20 +2,39 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { CalendarHeart, Plus, Users, Trash2, Pencil, UserPlus, Loader2 } from "lucide-react";
+import { CalendarHeart, Plus, Users, Trash2, Pencil, UserPlus, Loader2, AlertCircle } from "lucide-react";
 import { komunikasiService, type EventItem } from "../api/komunikasiService";
 import { santriService } from "@/features/santri/api/services/santriService";
+import { getErrorMessage } from "@/utils/error";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/features/auth/components/auth-provider";
 import { isKepalaRole } from "@/types/domain/enums";
+
+function safeFormatDate(raw?: string | null): string {
+  if (!raw) return "-";
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw;
+  return format(d, "dd MMM yyyy");
+}
 
 export default function EventPage() {
   const queryClient = useQueryClient();
@@ -25,6 +44,12 @@ export default function EventPage() {
   const [selectedEventId, setSelectedEventId] = useState<number | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<EventItem | null>(null);
+  const [deleteEventTarget, setDeleteEventTarget] = useState<EventItem | null>(null);
+  const [removeParticipantTarget, setRemoveParticipantTarget] = useState<{
+    eventId: number;
+    santriId: number;
+    nama: string;
+  } | null>(null);
   const [form, setForm] = useState({
     judul_event: "",
     jenis_event: "WISUDA_TAHFIDZ",
@@ -37,7 +62,7 @@ export default function EventPage() {
   const [addSantriId, setAddSantriId] = useState("");
   const [kategoriLomba, setKategoriLomba] = useState("5_JUZ");
 
-  const { data: events = [], isLoading } = useQuery({
+  const { data: events = [], isLoading, isError, error } = useQuery({
     queryKey: ["events-list"],
     queryFn: komunikasiService.getEvents,
   });
@@ -45,6 +70,7 @@ export default function EventPage() {
   const { data: santriList = [] } = useQuery({
     queryKey: ["santri-list-all"],
     queryFn: () => santriService.getAll(),
+    enabled: canManage,
   });
 
   const activeEvent = events.find((e) => e.id_event === selectedEventId) || events[0] || null;
@@ -57,12 +83,15 @@ export default function EventPage() {
         jenis_event: form.jenis_event,
         tanggal_mulai: form.tanggal_mulai,
         lokasi: form.lokasi.trim() || undefined,
-        kuota: form.kuota ? Number(form.kuota) : undefined,
+        kuota: form.kuota.trim() ? Number(form.kuota) : editing ? null : undefined,
         deskripsi: form.deskripsi.trim() || undefined,
       };
       return editing
         ? komunikasiService.updateEvent(editing.id_event, payload)
-        : komunikasiService.createEvent(payload);
+        : komunikasiService.createEvent({
+            ...payload,
+            kuota: form.kuota.trim() ? Number(form.kuota) : undefined,
+          });
     },
     onSuccess: (saved) => {
       toast.success(editing ? "Event diperbarui" : "Event dibuat");
@@ -71,10 +100,7 @@ export default function EventPage() {
       void queryClient.invalidateQueries({ queryKey: ["events-list"] });
     },
     onError: (err: unknown) => {
-      toast.error(
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          "Gagal menyimpan event"
-      );
+      toast.error(getErrorMessage(err, "Gagal menyimpan event"));
     },
   });
 
@@ -82,8 +108,12 @@ export default function EventPage() {
     mutationFn: komunikasiService.deleteEvent,
     onSuccess: () => {
       toast.success("Event dihapus");
+      setDeleteEventTarget(null);
       setSelectedEventId(null);
       void queryClient.invalidateQueries({ queryKey: ["events-list"] });
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Gagal menghapus event"));
     },
   });
 
@@ -99,10 +129,26 @@ export default function EventPage() {
       void queryClient.invalidateQueries({ queryKey: ["events-list"] });
     },
     onError: (err: unknown) => {
-      toast.error(
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          "Gagal mendaftarkan peserta"
-      );
+      toast.error(getErrorMessage(err, "Gagal mendaftarkan peserta"));
+    },
+  });
+
+  const updateParticipantMutation = useMutation({
+    mutationFn: ({
+      eventId,
+      santriId,
+      status_hadir,
+    }: {
+      eventId: number;
+      santriId: number;
+      status_hadir: string;
+    }) => komunikasiService.updateParticipant(eventId, santriId, { status_hadir }),
+    onSuccess: () => {
+      toast.success("Status peserta diperbarui");
+      void queryClient.invalidateQueries({ queryKey: ["events-list"] });
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Gagal memperbarui status peserta"));
     },
   });
 
@@ -111,7 +157,11 @@ export default function EventPage() {
       komunikasiService.removeParticipant(eventId, santriId),
     onSuccess: () => {
       toast.success("Peserta dihapus");
+      setRemoveParticipantTarget(null);
       void queryClient.invalidateQueries({ queryKey: ["events-list"] });
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Gagal menghapus peserta"));
     },
   });
 
@@ -148,6 +198,15 @@ export default function EventPage() {
         )}
       </div>
 
+      {isError && (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="text-xs">
+            {getErrorMessage(error, "Gagal memuat daftar event.")}
+          </AlertDescription>
+        </Alert>
+      )}
+
       {isLoading ? (
         <div className="py-12 flex justify-center text-muted-foreground gap-2">
           <Loader2 className="h-5 w-5 animate-spin text-primary" /> Memuat event...
@@ -177,7 +236,7 @@ export default function EventPage() {
                     <div>
                       <div className="font-semibold text-sm">{ev.judul_event}</div>
                       <div className="text-xs text-muted-foreground mt-0.5">
-                        {format(new Date(ev.tanggal_mulai), "dd MMM yyyy")}
+                        {safeFormatDate(ev.tanggal_mulai)}
                         {ev.lokasi ? ` · ${ev.lokasi}` : ""}
                       </div>
                       <div className="flex gap-1.5 mt-2">
@@ -197,7 +256,7 @@ export default function EventPage() {
                           variant="ghost"
                           size="icon"
                           className="h-7 w-7 text-destructive"
-                          onClick={() => deleteMutation.mutate(ev.id_event)}
+                          onClick={() => setDeleteEventTarget(ev)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
@@ -216,7 +275,7 @@ export default function EventPage() {
                 Peserta Event {activeEvent ? `— ${activeEvent.judul_event}` : ""}
               </CardTitle>
               <CardDescription className="text-xs">
-                {activeEvent?.deskripsi || "Daftarkan santri ke event terpilih."}
+                {activeEvent?.deskripsi || "Daftar santri peserta pada event terpilih."}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -224,31 +283,33 @@ export default function EventPage() {
                 <div className="py-10 text-center text-sm text-muted-foreground">Pilih event terlebih dahulu.</div>
               ) : (
                 <>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <Select value={addSantriId} onValueChange={setAddSantriId}>
-                      <SelectTrigger className="flex-1"><SelectValue placeholder="Pilih santri peserta..." /></SelectTrigger>
-                      <SelectContent>
-                        {santriList.map((s) => (
-                          <SelectItem key={s.id_santri} value={String(s.id_santri)}>
-                            {s.nama_santri}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Input
-                      value={kategoriLomba}
-                      onChange={(e) => setKategoriLomba(e.target.value)}
-                      placeholder="Kategori (cth: 30_JUZ)"
-                      className="sm:w-40"
-                    />
-                    <Button
-                      size="sm"
-                      disabled={!addSantriId || addParticipantMutation.isPending}
-                      onClick={() => addParticipantMutation.mutate()}
-                    >
-                      <UserPlus className="h-4 w-4 mr-1.5" /> Daftar
-                    </Button>
-                  </div>
+                  {canManage && (
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <Select value={addSantriId} onValueChange={setAddSantriId}>
+                        <SelectTrigger className="flex-1"><SelectValue placeholder="Pilih santri peserta..." /></SelectTrigger>
+                        <SelectContent>
+                          {santriList.map((s) => (
+                            <SelectItem key={s.id_santri} value={String(s.id_santri)}>
+                              {s.nama_santri}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <Input
+                        value={kategoriLomba}
+                        onChange={(e) => setKategoriLomba(e.target.value)}
+                        placeholder="Kategori (cth: 30_JUZ)"
+                        className="sm:w-40"
+                      />
+                      <Button
+                        size="sm"
+                        disabled={!addSantriId || addParticipantMutation.isPending}
+                        onClick={() => addParticipantMutation.mutate()}
+                      >
+                        <UserPlus className="h-4 w-4 mr-1.5" /> Daftar
+                      </Button>
+                    </div>
+                  )}
 
                   {(activeEvent.participants || []).length === 0 ? (
                     <div className="py-8 text-center text-xs text-muted-foreground border rounded-md border-dashed">
@@ -262,36 +323,63 @@ export default function EventPage() {
                             <TableHead>Nama Santri</TableHead>
                             <TableHead>Kategori</TableHead>
                             <TableHead>Status</TableHead>
-                            <TableHead className="w-16 text-right">Hapus</TableHead>
+                            {canManage && <TableHead className="w-16 text-right">Hapus</TableHead>}
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {(activeEvent.participants || []).map((p) => (
-                            <TableRow key={p.id_participant}>
-                              <TableCell className="text-sm font-medium">
-                                {santriNameMap.get(p.id_santri) || `Santri #${p.id_santri}`}
-                              </TableCell>
-                              <TableCell className="text-xs">{p.kategori_lomba || "-"}</TableCell>
-                              <TableCell>
-                                <Badge variant="outline" className="text-[10px]">{p.status_hadir}</Badge>
-                              </TableCell>
-                              <TableCell className="text-right">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 text-destructive"
-                                  onClick={() =>
-                                    removeParticipantMutation.mutate({
-                                      eventId: activeEvent.id_event,
-                                      santriId: p.id_santri,
-                                    })
-                                  }
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              </TableCell>
-                            </TableRow>
-                          ))}
+                          {(activeEvent.participants || []).map((p) => {
+                            const namaSantri = santriNameMap.get(p.id_santri) || `Santri #${p.id_santri}`;
+                            return (
+                              <TableRow key={p.id_participant}>
+                                <TableCell className="text-sm font-medium">{namaSantri}</TableCell>
+                                <TableCell className="text-xs">{p.kategori_lomba || "-"}</TableCell>
+                                <TableCell>
+                                  {canManage ? (
+                                    <Select
+                                      value={p.status_hadir}
+                                      onValueChange={(val) =>
+                                        updateParticipantMutation.mutate({
+                                          eventId: activeEvent.id_event,
+                                          santriId: p.id_santri,
+                                          status_hadir: val,
+                                        })
+                                      }
+                                    >
+                                      <SelectTrigger className="h-7 w-32 text-[11px]">
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value="REGISTERED">REGISTERED</SelectItem>
+                                        <SelectItem value="HADIR">HADIR</SelectItem>
+                                        <SelectItem value="TIDAK_HADIR">TIDAK_HADIR</SelectItem>
+                                        <SelectItem value="IZIN">IZIN</SelectItem>
+                                      </SelectContent>
+                                    </Select>
+                                  ) : (
+                                    <Badge variant="outline" className="text-[10px]">{p.status_hadir}</Badge>
+                                  )}
+                                </TableCell>
+                                {canManage && (
+                                  <TableCell className="text-right">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7 text-destructive"
+                                      onClick={() =>
+                                        setRemoveParticipantTarget({
+                                          eventId: activeEvent.id_event,
+                                          santriId: p.id_santri,
+                                          nama: namaSantri,
+                                        })
+                                      }
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </TableCell>
+                                )}
+                              </TableRow>
+                            );
+                          })}
                         </TableBody>
                       </Table>
                     </div>
@@ -379,6 +467,57 @@ export default function EventPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={Boolean(deleteEventTarget)} onOpenChange={(open) => !open && setDeleteEventTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Event?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Event <span className="font-semibold text-foreground">{deleteEventTarget?.judul_event}</span> akan dihapus dari daftar agenda.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={deleteMutation.isPending}
+              onClick={() => deleteEventTarget && deleteMutation.mutate(deleteEventTarget.id_event)}
+            >
+              {deleteMutation.isPending ? "Menghapus..." : "Hapus"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={Boolean(removeParticipantTarget)}
+        onOpenChange={(open) => !open && setRemoveParticipantTarget(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Peserta Event?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Keluarkan <span className="font-semibold text-foreground">{removeParticipantTarget?.nama}</span> dari daftar peserta event ini?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={removeParticipantMutation.isPending}
+              onClick={() =>
+                removeParticipantTarget &&
+                removeParticipantMutation.mutate({
+                  eventId: removeParticipantTarget.eventId,
+                  santriId: removeParticipantTarget.santriId,
+                })
+              }
+            >
+              {removeParticipantMutation.isPending ? "Menghapus..." : "Hapus"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -237,6 +237,9 @@ export function PengumumanDialog({
                   )}
                 </SelectContent>
               </Select>
+              {errors.target_id && (
+                <p className="text-xs text-destructive">{errors.target_id.message}</p>
+              )}
             </div>
           )}
 
@@ -321,6 +324,9 @@ export function PengumumanDialog({
                   {...register("tanggal_selesai")}
                   className="h-8 text-xs bg-background"
                 />
+                {errors.tanggal_selesai && (
+                  <p className="text-[11px] text-destructive">{errors.tanggal_selesai.message}</p>
+                )}
               </div>
             </div>
           </div>

@@ -4,6 +4,7 @@ import {
   portalService,
   PORTAL_TOKEN_KEY,
   PORTAL_SESSION_KEY,
+  PORTAL_SESSION_EXPIRED_EVENT,
 } from "../api/services/portalService";
 
 interface PortalContextType {
@@ -54,6 +55,15 @@ export function PortalProvider({ children }: { children: React.ReactNode }) {
       setSession(null);
     }
     setIsLoadingSession(false);
+
+    const handleSessionExpired = () => {
+      setToken(null);
+      setSession(null);
+    };
+    window.addEventListener(PORTAL_SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () => {
+      window.removeEventListener(PORTAL_SESSION_EXPIRED_EVENT, handleSessionExpired);
+    };
   }, []);
 
   const login = useCallback((data: PortalSessionData) => {

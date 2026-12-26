@@ -1,18 +1,31 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useSearchParams, useNavigate, Link } from "react-router-dom";
 import { format } from "date-fns";
 import { ShieldCheck, Search, Award, AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
 import { evaluasiService, type IjazahVerificationResult } from "../api/evaluasiService";
+import { getErrorMessage } from "@/utils/error";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 export default function VerifyIjazahPage() {
   const { nomor } = useParams<{ nomor?: string }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
-  const [queryNomor, setQueryNomor] = useState(nomor ? decodeURIComponent(nomor) : "");
+  const rawNomor = nomor ?? searchParams.get("nomor") ?? "";
+  const activeNomor = rawNomor ? safeDecode(rawNomor).trim() : "";
+
+  const [queryNomor, setQueryNomor] = useState(activeNomor);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<IjazahVerificationResult | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -27,28 +40,28 @@ export default function VerifyIjazahPage() {
       setResult(data);
     } catch (err: unknown) {
       setResult(null);
-      const msg =
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-        "Nomor ijazah tidak ditemukan atau tidak valid.";
-      setErrorMsg(msg);
+      setErrorMsg(getErrorMessage(err, "Nomor ijazah tidak ditemukan atau tidak valid."));
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (nomor) {
-      const decoded = decodeURIComponent(nomor);
-      setQueryNomor(decoded);
-      void runVerification(decoded);
+    if (activeNomor) {
+      setQueryNomor(activeNomor);
+      void runVerification(activeNomor);
     }
-  }, [nomor]);
+  }, [activeNomor]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const clean = queryNomor.trim();
     if (!clean) return;
-    navigate(`/ijazah/verify/${encodeURIComponent(clean)}`);
+    if (clean === activeNomor && !nomor) {
+      void runVerification(clean);
+      return;
+    }
+    navigate(`/ijazah/verify?nomor=${encodeURIComponent(clean)}`);
   };
 
   return (

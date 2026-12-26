@@ -25,6 +25,11 @@ export function useSantriDetail(
         throw err;
       }
     },
-    enabled: !!slug && id !== undefined,
+    enabled: !!slug && id !== undefined && !!token,
+    retry: (failureCount, err) => {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 401 || status === 403 || status === 404) return false;
+      return failureCount < 1;
+    },
   });
 }

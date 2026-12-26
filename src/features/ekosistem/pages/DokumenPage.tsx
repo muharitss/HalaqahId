@@ -2,25 +2,43 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { FolderArchive, Plus, Trash2, Loader2 } from "lucide-react";
-import { komunikasiService } from "../api/komunikasiService";
+import { FolderArchive, Plus, Trash2, Loader2, Download, AlertCircle } from "lucide-react";
+import { komunikasiService, type DokumenItem } from "../api/komunikasiService";
+import { getErrorMessage } from "@/utils/error";
+import { useAuth } from "@/features/auth/components/auth-provider";
+import { isKepalaRole } from "@/types/domain/enums";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export default function DokumenPage() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const canManage = user?.role ? isKepalaRole(user.role) : false;
+
   const [modalOpen, setModalOpen] = useState(false);
   const [judul, setJudul] = useState("");
   const [kategori, setKategori] = useState("ARSIP");
   const [file, setFile] = useState<File | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DokumenItem | null>(null);
 
-  const { data: docs = [], isLoading } = useQuery({
+  const { data: docs = [], isLoading, isError, error } = useQuery({
     queryKey: ["dokumen-list"],
     queryFn: komunikasiService.getDokumen,
   });
@@ -52,10 +70,7 @@ export default function DokumenPage() {
       void queryClient.invalidateQueries({ queryKey: ["dokumen-list"] });
     },
     onError: (err: unknown) => {
-      toast.error(
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          "Gagal mengarsipkan dokumen"
-      );
+      toast.error(getErrorMessage(err, "Gagal mengarsipkan dokumen"));
     },
   });
 
@@ -63,9 +78,22 @@ export default function DokumenPage() {
     mutationFn: komunikasiService.deleteDokumen,
     onSuccess: () => {
       toast.success("Dokumen dihapus");
+      setDeleteTarget(null);
       void queryClient.invalidateQueries({ queryKey: ["dokumen-list"] });
     },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Gagal menghapus dokumen"));
+    },
   });
+
+  const handleDownload = async (doc: DokumenItem) => {
+    try {
+      const res = await komunikasiService.getDokumenDownloadUrl(doc.id_dokumen);
+      window.open(res.url, "_blank", "noopener,noreferrer");
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, "Gagal membuat tautan unduhan"));
+    }
+  };
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -80,10 +108,21 @@ export default function DokumenPage() {
           </p>
         </div>
 
-        <Button size="sm" onClick={() => setModalOpen(true)}>
-          <Plus className="h-4 w-4 mr-1.5" /> Tambah Dokumen
-        </Button>
+        {canManage && (
+          <Button size="sm" onClick={() => setModalOpen(true)}>
+            <Plus className="h-4 w-4 mr-1.5" /> Tambah Dokumen
+          </Button>
+        )}
       </div>
+
+      {isError && (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="text-xs">
+            {getErrorMessage(error, "Gagal memuat arsip dokumen.")}
+          </AlertDescription>
+        </Alert>
+      )}
 
       <Card>
         <CardHeader>
@@ -108,7 +147,7 @@ export default function DokumenPage() {
                     <TableHead>Kategori</TableHead>
                     <TableHead>Storage Key</TableHead>
                     <TableHead>Tanggal</TableHead>
-                    <TableHead className="w-16 text-right">Hapus</TableHead>
+                    <TableHead className="w-24 text-right">Aksi</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -122,17 +161,32 @@ export default function DokumenPage() {
                         {doc.storage_key}
                       </TableCell>
                       <TableCell className="text-xs text-muted-foreground">
-                        {format(new Date(doc.created_at), "dd/MM/yyyy")}
+                        {Number.isNaN(new Date(doc.created_at).getTime())
+                          ? "-"
+                          : format(new Date(doc.created_at), "dd/MM/yyyy")}
                       </TableCell>
                       <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-destructive"
-                          onClick={() => deleteMutation.mutate(doc.id_dokumen)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        <div className="inline-flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            title="Unduh Dokumen"
+                            onClick={() => void handleDownload(doc)}
+                          >
+                            <Download className="h-3.5 w-3.5" />
+                          </Button>
+                          {canManage && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-destructive"
+                              onClick={() => setDeleteTarget(doc)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -182,6 +236,27 @@ export default function DokumenPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Dokumen Arsip?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Dokumen <span className="font-semibold text-foreground">{deleteTarget?.judul_dokumen}</span> akan dihapus dari daftar arsip aktif.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={deleteMutation.isPending}
+              onClick={() => deleteTarget && deleteMutation.mutate(deleteTarget.id_dokumen)}
+            >
+              {deleteMutation.isPending ? "Menghapus..." : "Hapus"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

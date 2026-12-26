@@ -78,30 +78,6 @@ export interface SetoranRecord {
   keterangan?: string;
 }
 
-export interface SetoranFeedItem {
-  tanggal_setoran: string;
-  juz: number;
-  surat: string;
-  ayat: string;
-  kategori: string;
-  taqwim: number;
-}
-
-export interface PublicSantriData {
-  setoran: SetoranFeedItem[];
-  stats: {
-    HAFALAN: number;
-    MURAJAAH: number;
-    ZIYADAH: number;
-    INTENS: number;
-    BACAAN: number;
-  };
-}
-
-export interface PublicSantriFeedProps {
-  santriData: PublicSantriData;
-}
-
 export interface DisplayContextType {
   slug?: string;
   token: string;

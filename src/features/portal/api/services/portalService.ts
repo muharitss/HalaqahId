@@ -3,6 +3,9 @@ import { getErrorMessage } from "@/utils/error";
 import type { GlobalResponse } from "@/types/api/global-response";
 import type {
   VerifyPortalPayload,
+  RequestPortalOtpPayload,
+  RequestPortalOtpResponse,
+  VerifyPortalOtpPayload,
   PortalSessionData,
   PortalSantriProfile,
   PortalProgressResponse,
@@ -13,13 +16,18 @@ import type {
   PortalAbsensiRecord,
   PortalAbsensiSummary,
   PortalPagination,
+  PortalRaporRecord,
+  PortalIjazahRecord,
+  PortalPengumumanRecord,
 } from "../../types";
 
 export const PORTAL_TOKEN_KEY = "portal_token";
 export const PORTAL_SESSION_KEY = "portal_session";
+export const PORTAL_SESSION_EXPIRED_EVENT = "halaqah:portal-session-expired";
 
 export const portalClient = axios.create({
   baseURL: import.meta.env?.VITE_API_URL || "/api",
+  withCredentials: true,
   headers: {
     "Content-Type": "application/json",
   },
@@ -33,8 +41,60 @@ portalClient.interceptors.request.use((config) => {
   return config;
 });
 
+portalClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const url = String(error?.config?.url || "");
+    const isAuthEndpoint =
+      url.includes("/portal/otp/") ||
+      url.includes("/portal/request-otp") ||
+      url.includes("/portal/verify-otp") ||
+      url.includes("/portal/verify");
+
+    if (status === 401 && !isAuthEndpoint && typeof window !== "undefined") {
+      localStorage.removeItem(PORTAL_TOKEN_KEY);
+      localStorage.removeItem(PORTAL_SESSION_KEY);
+      window.dispatchEvent(new CustomEvent(PORTAL_SESSION_EXPIRED_EVENT));
+    }
+    return Promise.reject(error);
+  }
+);
+
 export const portalService = {
-  // 1. Verifikasi Akses Portal
+  // 1a. Minta Kode OTP WhatsApp
+  async requestOtp(payload: RequestPortalOtpPayload): Promise<RequestPortalOtpResponse> {
+    try {
+      const response = await portalClient.post<GlobalResponse<RequestPortalOtpResponse>>(
+        "/portal/otp/request",
+        payload
+      );
+      if (!response.data.data) {
+        throw new Error(response.data.message || "Gagal mengirim kode OTP");
+      }
+      return response.data.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal mengirim kode OTP ke WhatsApp wali"));
+    }
+  },
+
+  // 1b. Verifikasi Kode OTP
+  async verifyOtp(payload: VerifyPortalOtpPayload): Promise<PortalSessionData> {
+    try {
+      const response = await portalClient.post<GlobalResponse<PortalSessionData>>(
+        "/portal/otp/verify",
+        payload
+      );
+      if (!response.data.data) {
+        throw new Error(response.data.message || "Gagal verifikasi kode OTP");
+      }
+      return response.data.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Kode OTP salah atau telah kedaluwarsa"));
+    }
+  },
+
+  // 1c. Verifikasi Akses Portal (legacy/dev direct fallback)
   async verify(payload: VerifyPortalPayload): Promise<PortalSessionData> {
     try {
       const response = await portalClient.post<GlobalResponse<PortalSessionData>>(
@@ -152,6 +212,42 @@ export const portalService = {
       return response.data.data || [];
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error, "Gagal memuat hasil ujian santri"));
+    }
+  },
+
+  // 8. Rapor Santri Terpublikasi
+  async getRapor(): Promise<PortalRaporRecord[]> {
+    try {
+      const response = await portalClient.get<GlobalResponse<PortalRaporRecord[]>>(
+        "/portal/rapor"
+      );
+      return response.data.data || [];
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal memuat rapor santri"));
+    }
+  },
+
+  // 9. Ijazah Santri
+  async getIjazah(): Promise<PortalIjazahRecord[]> {
+    try {
+      const response = await portalClient.get<GlobalResponse<PortalIjazahRecord[]>>(
+        "/portal/ijazah"
+      );
+      return response.data.data || [];
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal memuat daftar ijazah santri"));
+    }
+  },
+
+  // 10. Pengumuman Sekolah / Santri
+  async getPengumuman(): Promise<PortalPengumumanRecord[]> {
+    try {
+      const response = await portalClient.get<GlobalResponse<PortalPengumumanRecord[]>>(
+        "/portal/pengumuman"
+      );
+      return response.data.data || [];
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal memuat pengumuman santri"));
     }
   },
 };

@@ -19,6 +19,22 @@ interface SubscriptionEventDetail {
   required_feature?: string;
   current_plan?: string;
   status?: string;
+  data?: {
+    required_feature?: string;
+    current_plan?: string;
+    status?: string;
+  };
+}
+
+export function extractModalSubscriptionDetail(raw?: SubscriptionEventDetail | null) {
+  const payload = raw || {};
+  return {
+    message:
+      payload.message ||
+      "Fitur ini belum tersedia pada paket langganan sekolah saat ini.",
+    requiredFeature: payload.data?.required_feature ?? payload.required_feature,
+    currentPlan: payload.data?.current_plan ?? payload.current_plan,
+  };
 }
 
 export function SubscriptionRequiredModal() {
@@ -39,6 +55,8 @@ export function SubscriptionRequiredModal() {
     return () => window.removeEventListener("halaqah:subscription-required", handler);
   }, []);
 
+  const info = extractModalSubscriptionDetail(detail);
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent>
@@ -48,18 +66,18 @@ export function SubscriptionRequiredModal() {
             <DialogTitle>Upgrade Paket Langganan Diperlukan</DialogTitle>
           </div>
           <DialogDescription className="pt-1">
-            {detail.message || "Fitur ini belum tersedia pada paket langganan sekolah saat ini."}
+            {info.message}
           </DialogDescription>
         </DialogHeader>
 
         <div className="flex flex-wrap gap-2 py-1">
-          {detail.required_feature && (
+          {info.requiredFeature && (
             <Badge variant="outline" className="uppercase">
-              Fitur: {detail.required_feature}
+              Fitur: {info.requiredFeature}
             </Badge>
           )}
-          {detail.current_plan && (
-            <Badge variant="secondary">Paket Saat Ini: {detail.current_plan}</Badge>
+          {info.currentPlan && (
+            <Badge variant="secondary">Paket Saat Ini: {info.currentPlan}</Badge>
           )}
         </div>
 

@@ -253,11 +253,19 @@ export const komunikasiService = {
     file_name: string;
     content_type?: string;
     kategori?: string;
-  }): Promise<{ storageKey: string; uploadUrl: string }> => {
-    const res = await axiosClient.post<ApiResponse<{ storageKey: string; uploadUrl: string }>>(
-      "/dokumen/presign",
-      payload
-    );
+  }): Promise<{ storageKey: string; url: string; uploadUrl?: string }> => {
+    const res = await axiosClient.post<
+      ApiResponse<{ storageKey: string; url: string; uploadUrl?: string }>
+    >("/dokumen/presign", payload);
+    return res.data.data;
+  },
+
+  getDokumenDownloadUrl: async (
+    id: number
+  ): Promise<{ url: string; storageKey: string; expiresInSeconds: number }> => {
+    const res = await axiosClient.get<
+      ApiResponse<{ url: string; storageKey: string; expiresInSeconds: number }>
+    >(`/dokumen/${id}/download`);
     return res.data.data;
   },
 

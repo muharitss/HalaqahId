@@ -20,5 +20,10 @@ export function useSantriList(slug: string | undefined, token?: string | null) {
       }
     },
     enabled: !!slug && !!token,
+    retry: (failureCount, err) => {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 401 || status === 403 || status === 404) return false;
+      return failureCount < 1;
+    },
   });
 }
