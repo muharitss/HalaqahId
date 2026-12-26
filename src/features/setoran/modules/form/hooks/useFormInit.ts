@@ -2,22 +2,41 @@ import { useEffect, useMemo } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type SetoranFormFields } from "../../../types";
-import { FORM_DEFAULTS, TEMP_STORAGE_KEY } from "../constants/form.constants";
-import { useDynamicSchema } from "./useDynamicSchema";
+import { getFormDefaults, TEMP_STORAGE_KEY, DRAFT_EXPIRY_MS } from "../constants/form.constants";
 
-export function useFormInit(customFields: any[]) {
-  const { schema } = useDynamicSchema();
+export interface DraftScope {
+  userId?: number | null;
+  sekolahId?: number | null;
+}
 
+export function useFormInit(
+  customFields: any[],
+  schema: any,
+  scope?: DraftScope
+) {
   const tempDefaults = useMemo(() => {
     try {
       const stored = localStorage.getItem(TEMP_STORAGE_KEY);
       if (stored) {
-        const data = JSON.parse(stored);
-        if (data && Date.now() - data.timestamp < 10 * 60 * 1000) {
+        const parsed = JSON.parse(stored);
+        const meta = parsed?._meta;
+        if (meta) {
+          const isExpired = !meta.savedAt || Date.now() - meta.savedAt >= DRAFT_EXPIRY_MS;
+          const wrongUser = scope?.userId != null && meta.userId != null && meta.userId !== scope.userId;
+          const wrongSchool = scope?.sekolahId != null && meta.sekolahId != null && meta.sekolahId !== scope.sekolahId;
+          if (isExpired || wrongUser || wrongSchool) return {};
           return {
-            id_santri: data.id_santri || undefined,
-            id_sesi: data.id_sesi || undefined,
-            id_kategori: data.id_kategori || undefined,
+            id_santri: parsed.id_santri || undefined,
+            id_sesi: parsed.id_sesi || undefined,
+            id_kategori: parsed.id_kategori || undefined,
+          };
+        }
+        // Legacy unscoped format: expire quickly
+        if (parsed && parsed.timestamp && Date.now() - parsed.timestamp < DRAFT_EXPIRY_MS && scope?.userId == null) {
+          return {
+            id_santri: parsed.id_santri || undefined,
+            id_sesi: parsed.id_sesi || undefined,
+            id_kategori: parsed.id_kategori || undefined,
           };
         }
       }
@@ -25,15 +44,17 @@ export function useFormInit(customFields: any[]) {
       // ignore
     }
     return {};
-  }, []);
+  }, [scope?.userId, scope?.sekolahId]);
+
+  const initialDefaults = useMemo(() => getFormDefaults(), []);
 
   const form = useForm<SetoranFormFields>({
     resolver: zodResolver(schema) as Resolver<SetoranFormFields>,
     defaultValues: {
-      ...FORM_DEFAULTS,
-      id_santri: tempDefaults.id_santri ?? FORM_DEFAULTS.id_santri,
-      id_sesi: tempDefaults.id_sesi ?? FORM_DEFAULTS.id_sesi,
-      id_kategori: tempDefaults.id_kategori ?? FORM_DEFAULTS.id_kategori,
+      ...initialDefaults,
+      id_santri: tempDefaults.id_santri ?? initialDefaults.id_santri,
+      id_sesi: tempDefaults.id_sesi ?? initialDefaults.id_sesi,
+      id_kategori: tempDefaults.id_kategori ?? initialDefaults.id_kategori,
     },
   });
 

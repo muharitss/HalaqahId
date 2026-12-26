@@ -16,7 +16,9 @@ export function useSantriSesi(halaqahId?: number) {
           setoranService.getSantriList(),
           sesiService.getSesiHalaqah(),
         ]);
-        const rawSantri = resSantri.data || [];
+        const rawSantri = (resSantri.data || []).filter(
+          (s) => (s.status ?? "AKTIF") === "AKTIF"
+        );
         const rawSesi = resSesi.data || [];
 
         const santriList = halaqahId

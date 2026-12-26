@@ -13,6 +13,7 @@ import { toast } from "sonner";
 
 import { useAbsensi } from "./absensi-provider";
 import { useAbsensiRekapQuery, useAbsensiRekapMutation } from "../api";
+import { absensiService } from "../api/services/absensiService";
 import { useAbsensiPdf } from "../hooks/useAbsensiPdf";
 import { PdfPreviewDialog } from "@/components/custom/pdf-preview-dialog";
 import { type AbsensiStatusType, absensiStatusSchema } from "../validation/absensi.schema";
@@ -51,13 +52,16 @@ export function AbsensiRekapTable() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
-  const handlePreviewPdf = () => {
+  const [isPreparingPdf, setIsPreparingPdf] = useState(false);
+
+  const handlePreviewPdf = async () => {
     if (santriList.length === 0) {
       toast.warning("Tidak ada data untuk di-export");
       return;
     }
+    setIsPreparingPdf(true);
     try {
-      const info = getPdfDocument({
+      const info = await getPdfDocument({
         santriList,
         monthlyData,
         filteredSesiList,
@@ -69,13 +73,15 @@ export function AbsensiRekapTable() {
     } catch (err) {
       console.error("PDF preview preparation error:", err);
       toast.error("Gagal menyiapkan pratinjau PDF");
+    } finally {
+      setIsPreparingPdf(false);
     }
   };
 
   const month = (viewDate.getMonth() + 1).toString();
   const year = viewDate.getFullYear().toString();
 
-  const { data: monthlyData = [], isLoading: isLoadingData } = useAbsensiRekapQuery(month, year, halaqahId);
+  const { data: monthlyData = [], isLoading: isLoadingData, isError: isErrorData } = useAbsensiRekapQuery(month, year, halaqahId);
   const { updateCell, isUpdating, pendingVariables } = useAbsensiRekapMutation();
 
   const [openCell, setOpenCell] = useState<string | null>(null);
@@ -86,36 +92,45 @@ export function AbsensiRekapTable() {
     [viewDate]
   );
 
+  const statusMap = useMemo(() => {
+    const map = new Map<string, AbsensiStatusType>();
+    for (const day of monthlyData) {
+      for (const item of day.data) {
+        const key = `${Number(item.id_santri)}-${Number(item.id_sesi)}-${day.tanggal}`;
+        map.set(key, item.status as AbsensiStatusType);
+        const fallbackKey = `${Number(item.id_santri)}-0-${day.tanggal}`;
+        if (!map.has(fallbackKey)) {
+          map.set(fallbackKey, item.status as AbsensiStatusType);
+        }
+      }
+    }
+    return map;
+  }, [monthlyData]);
+
   const getStatusForCell = useCallback(
-    (santriId: number, sesiId: number, dateStr: string) => {
-      const dayData = monthlyData.find((m) => m.tanggal === dateStr);
-      if (!dayData) return null;
-      const found = dayData.data.find(
-        (item) =>
-          Number(item.id_santri) === Number(santriId) &&
-          (Number(item.id_sesi) === Number(sesiId) || sesiId === 0)
-      );
-      return found?.status as AbsensiStatusType | undefined;
-    },
-    [monthlyData]
+    (santriId: number, sesiId: number, dateStr: string) =>
+      statusMap.get(`${santriId}-${sesiId}-${dateStr}`),
+    [statusMap]
   );
 
-  const calculateTotal = useCallback(
-    (santriId: number, sesiId: number) => {
-      const totals = { HADIR: 0, IZIN: 0, SAKIT: 0, TERLAMBAT: 0, ALFA: 0 };
-      monthlyData.forEach((day) => {
-        const found = day.data.find(
-          (item) =>
-            Number(item.id_santri) === Number(santriId) &&
-            (Number(item.id_sesi) === Number(sesiId) || sesiId === 0)
-        );
-        const status = found?.status as keyof typeof totals | undefined;
-        if (status && status in totals) totals[status]++;
-      });
-      return totals;
-    },
-    [monthlyData]
-  );
+  const totalsBySantriSesi = useMemo(() => {
+    const map = new Map<string, { HADIR: number; IZIN: number; SAKIT: number; TERLAMBAT: number; ALFA: number }>();
+    const add = (key: string, status: string) => {
+      let t = map.get(key);
+      if (!t) {
+        t = { HADIR: 0, IZIN: 0, SAKIT: 0, TERLAMBAT: 0, ALFA: 0 };
+        map.set(key, t);
+      }
+      if (status in t) t[status as keyof typeof t]++;
+    };
+    for (const day of monthlyData) {
+      for (const item of day.data) {
+        add(`${Number(item.id_santri)}-${Number(item.id_sesi)}`, item.status);
+        add(`${Number(item.id_santri)}-0`, item.status);
+      }
+    }
+    return map;
+  }, [monthlyData]);
 
   const handleCellEdit = async (
     santriId: number,
@@ -123,8 +138,13 @@ export function AbsensiRekapTable() {
     dateStr: string,
     status: AbsensiStatusType
   ) => {
+    if (sesiId <= 0) return;
     setOpenCell(null);
-    await updateCell({ id_santri: santriId, id_sesi: sesiId, status, tanggal: dateStr });
+    try {
+      await updateCell({ id_santri: santriId, id_sesi: sesiId, status, tanggal: dateStr });
+    } catch {
+      // Error toast handled by useAbsensiRekapMutation
+    }
   };
 
   const isCellPending = (santriId: number, sesiId: number, dateStr: string) =>
@@ -134,17 +154,16 @@ export function AbsensiRekapTable() {
     pendingVariables?.tanggal === dateStr;
 
   const handleBulkHadirDateSesi = async (dateStr: string, sesiId: number) => {
+    if (sesiId <= 0) return;
     const bulkKey = `${dateStr}-${sesiId}`;
     if (bulkingDate === bulkKey) return;
 
-    // --- Optimistic update ---
     const queryKey = halaqahId
       ? absensiKeys.rekapHalaqah(user?.id_user, halaqahId, month, year)
       : absensiKeys.rekapAll(user?.id_user, month, year);
 
-    // Ambil santri yang relevan untuk sesi ini
+    const sesi = filteredSesiList.find((s) => s.id_sesi === sesiId);
     const relevantSantri = santriList.filter((santri) => {
-      const sesi = filteredSesiList.find((s) => s.id_sesi === sesiId);
       if (!sesi) return true;
       return (
         !sesi.halaqahs ||
@@ -152,70 +171,47 @@ export function AbsensiRekapTable() {
         sesi.halaqahs.some((h) => h.id_halaqah === santri.id_halaqah)
       );
     });
+    if (relevantSantri.length === 0) return;
 
-    // Snapshot data sebelum diubah (untuk rollback jika gagal)
     const previousData = queryClient.getQueryData<MonthlyAbsensiData[]>(queryKey);
 
-    // Update cache langsung (tanpa menunggu server)
     queryClient.setQueryData<MonthlyAbsensiData[]>(queryKey, (old = []) => {
+      const updatingIds = new Set(relevantSantri.map((s) => s.id_santri));
+      const newEntries = relevantSantri.map((santri) => ({
+        id_santri: santri.id_santri,
+        id_sesi: sesiId,
+        status: "HADIR" as AbsensiStatusType,
+      }));
       const updated = old.map((day) => {
         if (day.tanggal !== dateStr) return day;
-        // Buat set id_santri yang akan diupdate
-        const updatingIds = new Set(relevantSantri.map((s) => s.id_santri));
-        // Hapus entri lama untuk santri+sesi yang akan diupdate
         const filtered = day.data.filter(
           (item) => !(updatingIds.has(Number(item.id_santri)) && Number(item.id_sesi) === sesiId)
         );
-        // Tambahkan entri baru HADIR
-        const newEntries = relevantSantri.map((santri) => ({
-          id_santri: santri.id_santri,
-          id_sesi: sesiId,
-          status: "HADIR" as AbsensiStatusType,
-        }));
         return { ...day, data: [...filtered, ...newEntries] };
       });
-
-      // Jika tanggal belum ada di data (belum ada absensi apapun di hari itu)
-      const hasDate = updated.some((d) => d.tanggal === dateStr);
-      if (!hasDate) {
-        updated.push({
-          tanggal: dateStr,
-          data: relevantSantri.map((santri) => ({
-            id_santri: santri.id_santri,
-            id_sesi: sesiId,
-            status: "HADIR" as AbsensiStatusType,
-          })),
-        });
+      if (!updated.some((d) => d.tanggal === dateStr)) {
+        updated.push({ tanggal: dateStr, data: newEntries });
       }
       return updated;
     });
 
     setBulkingDate(bulkKey);
-    const tasks = relevantSantri.map((santri) =>
-      updateCell({
+    try {
+      const payloads = relevantSantri.map((santri) => ({
         id_santri: santri.id_santri,
         id_sesi: sesiId,
-        status: "HADIR",
+        status: "HADIR" as AbsensiStatusType,
         tanggal: dateStr,
-        silent: true,
-      })
-    );
-
-    const results = await Promise.allSettled(tasks);
-    const failures = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
-
-    if (failures.length > 0) {
-      // Rollback ke data sebelumnya jika ada yang gagal
-      queryClient.setQueryData(queryKey, previousData);
-      const firstError = failures[0].reason;
-      toast.error(getErrorMessage(firstError, "Gagal menyimpan absensi, perubahan dibatalkan"));
-    } else {
-      // Semua sukses — sync dengan server di background
+      }));
+      await absensiService.catatAbsensi(payloads);
       queryClient.invalidateQueries({ queryKey });
       toast.success("Semua santri dicatat HADIR");
+    } catch (error) {
+      queryClient.setQueryData(queryKey, previousData);
+      toast.error(getErrorMessage(error, "Gagal menyimpan absensi, perubahan dibatalkan"));
+    } finally {
+      setBulkingDate(null);
     }
-
-    setBulkingDate(null);
   };
 
   const isDataLoading = isLoadingData || loadingSantri;
@@ -234,14 +230,21 @@ export function AbsensiRekapTable() {
             variant="outline"
             size="sm"
             onClick={handlePreviewPdf}
-            disabled={isDataLoading}
+            disabled={isDataLoading || isPreparingPdf}
           >
-            <FileDown className="h-4 w-4 mr-2" />
+            {isPreparingPdf ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <FileDown className="h-4 w-4 mr-2" />
+            )}
             Unduh PDF
           </Button>
           <Select
             value={format(viewDate, "yyyy-MM")}
-            onValueChange={(val) => setViewDate(new Date(val + "-01"))}
+            onValueChange={(val) => {
+              const [y, m] = val.split("-").map(Number);
+              if (y && m) setViewDate(new Date(y, m - 1, 1));
+            }}
           >
             <SelectTrigger className="w-48 shadow-sm" data-tour="absensi-rekap-month-select">
               <SelectValue />
@@ -309,7 +312,7 @@ export function AbsensiRekapTable() {
                         <span className="truncate max-w-full px-1">{sesi.nama_sesi.substring(0, 3)}</span>
                         <button
                           onClick={() => handleBulkHadirDateSesi(dateStr, sesi.id_sesi)}
-                          disabled={isBulkingThis || isUpdating}
+                          disabled={sesi.id_sesi <= 0 || isBulkingThis || isUpdating}
                           title={`Hadir semua santri — ${sesi.nama_sesi} ${format(date, "dd MMM")}`}
                           className={cn(
                             "opacity-0 group-hover/sesi:opacity-100 transition-opacity duration-150",
@@ -364,6 +367,15 @@ export function AbsensiRekapTable() {
                       ))}
                   </TableRow>
                 ))
+            ) : isErrorData ? (
+              <TableRow>
+                <TableCell
+                  colSpan={daysInMonth.length * Math.max(filteredSesiList.length, 1) + 6}
+                  className="text-center py-10 text-destructive"
+                >
+                  Gagal memuat data rekapitulasi absensi.
+                </TableCell>
+              </TableRow>
             ) : santriList.length === 0 ? (
               <TableRow>
                 <TableCell
@@ -376,17 +388,18 @@ export function AbsensiRekapTable() {
             ) : (
               santriList.map((santri) => {
                 const id_santri = santri.id_santri;
-                const availableSesi = filteredSesiList.filter(
-                  (s) =>
-                    !s.halaqahs ||
-                    s.halaqahs.length === 0 ||
-                    s.halaqahs.some((h) => h.id_halaqah === santri.id_halaqah)
-                );
-                const renderSesi = availableSesi.length > 0 ? availableSesi : [{ id_sesi: 0, nama_sesi: "-" }];
+                const headerSesi = filteredSesiList.length > 0 ? filteredSesiList : [{ id_sesi: 0, nama_sesi: "-", halaqahs: [] as { id_halaqah: number }[] }];
+                const isSesiApplicable = (sesi: { id_sesi: number; halaqahs?: { id_halaqah: number }[] }) =>
+                  sesi.id_sesi === 0 ||
+                  !sesi.halaqahs ||
+                  sesi.halaqahs.length === 0 ||
+                  sesi.halaqahs.some((h) => h.id_halaqah === santri.id_halaqah);
 
                 const grandTotals = { HADIR: 0, IZIN: 0, SAKIT: 0, TERLAMBAT: 0, ALFA: 0 };
-                renderSesi.forEach((sesi) => {
-                  const t = calculateTotal(id_santri, sesi.id_sesi);
+                headerSesi.forEach((sesi) => {
+                  if (!isSesiApplicable(sesi)) return;
+                  const t = totalsBySantriSesi.get(`${id_santri}-${sesi.id_sesi}`);
+                  if (!t) return;
                   grandTotals.HADIR += t.HADIR;
                   grandTotals.IZIN += t.IZIN;
                   grandTotals.SAKIT += t.SAKIT;
@@ -404,7 +417,18 @@ export function AbsensiRekapTable() {
 
                     {daysInMonth.map((date) => {
                       const dateStr = format(date, "yyyy-MM-dd");
-                      return renderSesi.map((sesi) => {
+                      return headerSesi.map((sesi) => {
+                        if (!isSesiApplicable(sesi) || sesi.id_sesi <= 0) {
+                          return (
+                            <TableCell
+                              key={`${date.toString()}-${sesi.id_sesi}`}
+                              className="p-0 border-r border-b text-center text-[10px] text-muted-foreground/25 bg-muted/20"
+                              title="Sesi tidak berlaku untuk halaqah santri ini"
+                            >
+                              <div className="flex h-9 w-full items-center justify-center">-</div>
+                            </TableCell>
+                          );
+                        }
                         const status = getStatusForCell(id_santri, sesi.id_sesi, dateStr);
                         const config = getStatusConfig(status);
                         const cellKey = `${id_santri}-${sesi.id_sesi}-${dateStr}`;
@@ -429,7 +453,7 @@ export function AbsensiRekapTable() {
                                 <button
                                   className="flex h-9 w-full items-center justify-center cursor-pointer disabled:cursor-wait focus:outline-none"
                                   disabled={pending}
-                                  title={`${santri.nama_santri} � ${format(date, "dd MMM")} � ${sesi.nama_sesi}: ${status ?? "Belum Ada"}`}
+                                  title={`${santri.nama_santri} · ${format(date, "dd MMM")} · ${sesi.nama_sesi}: ${status ?? "Belum Ada"}`}
                                 >
                                   {pending ? (
                                     <Loader2 className="h-3 w-3 animate-spin" />

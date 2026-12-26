@@ -4,10 +4,14 @@ import { findJuzBySurahAndAyah } from "../utils/findJuz";
 
 export function buildPayload(
   values: SetoranFormFields,
-  mushafSelection: MushafSelection | null
+  mushafSelection: MushafSelection | null,
+  hasRubrik: boolean = true
 ): SetoranPayload {
-  const startSuratId = SURAH_IDS[values.surat_mulai] || 1;
-  const endSuratId = SURAH_IDS[values.surat_selesai] || startSuratId;
+  const startSuratId = SURAH_IDS[values.surat_mulai];
+  const endSuratId = values.surat_selesai ? SURAH_IDS[values.surat_selesai] : startSuratId;
+  if (!startSuratId || !endSuratId) {
+    throw new Error("Nama surah tidak valid");
+  }
   const startGlobal = startSuratId * 10000 + values.ayat_mulai;
   const endGlobal = endSuratId * 10000 + values.ayat_selesai;
 
@@ -74,12 +78,14 @@ export function buildPayload(
     start_ayat: finalStartAyat,
     end_surat_id: finalEndSuratId,
     end_ayat: finalEndAyat,
-    ...(values.nilai_kriteria && Object.keys(values.nilai_kriteria).length > 0 && {
-      nilai_kriteria: Object.entries(values.nilai_kriteria).map(([id_kriteria, nilai]) => ({
-        id_kriteria: Number(id_kriteria),
-        nilai: Number(nilai),
-      })),
-    }),
+    ...(hasRubrik &&
+      values.nilai_kriteria &&
+      Object.keys(values.nilai_kriteria).length > 0 && {
+        nilai_kriteria: Object.entries(values.nilai_kriteria).map(([id_kriteria, nilai]) => ({
+          id_kriteria: Number(id_kriteria),
+          nilai: Number(nilai),
+        })),
+      }),
     ...(mushafSelection && {
       start_page: startPage,
       start_line: startLine,

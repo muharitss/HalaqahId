@@ -43,13 +43,11 @@ export function useSetoran() {
     santriList: santriSesiData?.santriList || [],
     sesiList: santriSesiData?.sesiList || [],
     history,
-    allSetoran: [],
     // Actions
     addSetoran,
     updateSetoran,
     deleteSetoran,
     fetchSantri,
-    fetchAllSetoran: async () => {},
     fetchSetoranBySantri,
     // State
     loading,

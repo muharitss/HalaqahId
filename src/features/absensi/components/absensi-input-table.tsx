@@ -15,9 +15,10 @@ export function AbsensiInputTable() {
   const labelHalaqah = useTerminology("HALAQAH");
 
   const {
-    santriList,
+    sesiSantriList: santriList,
     loadingSantri,
     isLoadingSync,
+    isErrorSync,
     attendanceMap,
     submittedAttendance,
     handleStatusChange,
@@ -38,6 +39,20 @@ export function AbsensiInputTable() {
         <Skeleton className="h-10 w-full" />
         <Skeleton className="h-10 w-full" />
         <Skeleton className="h-10 w-full" />
+      </div>
+    );
+  }
+
+  if (isErrorSync) {
+    return (
+      <div className="bg-card rounded-xl border border-destructive/30 shadow-sm p-12 text-center">
+        <AlertCircle className="mx-auto h-10 w-10 text-destructive mb-4" />
+        <p className="text-destructive font-medium">
+          Gagal memuat data absensi untuk sesi ini.
+        </p>
+        <p className="text-xs text-muted-foreground mt-1">
+          Silakan muat ulang halaman atau coba beberapa saat lagi.
+        </p>
       </div>
     );
   }

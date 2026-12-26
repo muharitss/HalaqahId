@@ -47,11 +47,20 @@ describe("izinValidation", () => {
     expect(invalidDateRange.success).toBe(false);
   });
 
-  it("should validate approval schema with optional catatan", () => {
+  it("should validate approval schema with optional catatan_approval", () => {
     const approval = approvalIzinSchema.safeParse({
-      status: "APPROVED",
-      catatan_persetujuan: "Semoga lekas sembuh",
+      catatan_approval: "Semoga lekas sembuh",
     });
     expect(approval.success).toBe(true);
+
+    const emptyApproval = approvalIzinSchema.safeParse({});
+    expect(emptyApproval.success).toBe(true);
+  });
+
+  it("should reject catatan_approval longer than 500 characters", () => {
+    const tooLong = approvalIzinSchema.safeParse({
+      catatan_approval: "a".repeat(501),
+    });
+    expect(tooLong.success).toBe(false);
   });
 });

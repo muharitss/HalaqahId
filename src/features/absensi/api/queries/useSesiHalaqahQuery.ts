@@ -11,5 +11,6 @@ export const useSesiHalaqahQuery = () => {
       const res = await sesiService.getSesiHalaqah();
       return res.data || [];
     },
+    enabled: !!user?.id_user,
   });
 };

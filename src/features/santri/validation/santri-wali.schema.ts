@@ -28,8 +28,11 @@ export const santriWaliSchema = z.object({
     .refine(
       (val) => {
         if (!val || val.length === 0) return true;
-        const cleaned = val.replace(/\D/g, "");
-        return cleaned.length >= 9 && cleaned.length <= 15;
+        let cleaned = val.replace(/\D/g, "");
+        if (cleaned.startsWith("62")) {
+          cleaned = "0" + cleaned.slice(2);
+        }
+        return cleaned.startsWith("0") && cleaned.length >= 9 && cleaned.length <= 15;
       },
       {
         message: "Format nomor telepon tidak valid (minimal 9-15 digit)",

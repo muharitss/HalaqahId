@@ -12,10 +12,9 @@ export { useSantriWali } from "./hooks/useSantriWali";
 export * from "./modules";
 
 // API
-export { santriService, progresService, santriWaliService, santriWaliApi } from "./api";
+export { santriService, progresService, santriWaliService } from "./api";
 
 // Types
 export * from "./types";
-export * from "./validation/santri.schema";
 export * from "./validation/santri-wali.schema";
 export * from "./validation/pindah-halaqah.schema";

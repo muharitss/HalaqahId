@@ -71,28 +71,6 @@ export const santriService = {
     }
   },
 
-  // 5.5 Restore Santri
-  async restore(id: number): Promise<void> {
-    try {
-      await axiosClient.patch(`/santri/${id}/restore`);
-    } catch (error: unknown) {
-      throw new Error(getErrorMessage(error, "Gagal mengembalikan santri"));
-    }
-  },
-
-  // 6. Search Santri
-  async search(query: string): Promise<Santri[]> {
-    try {
-      const santriList = await this.getAll();
-      return santriList.filter(s => 
-        s.nama_santri.toLowerCase().includes(query.toLowerCase()) ||
-        (s.nomor_telepon && s.nomor_telepon.includes(query))
-      );
-    } catch (error: unknown) {
-      throw new Error(getErrorMessage(error, "Gagal mencari santri"));
-    }
-  },
-
   async getByHalaqahId(idHalaqah: number): Promise<Santri[]> {
     try {
       const response = await axiosClient.get(`/halaqah/${idHalaqah}`);

@@ -4,6 +4,8 @@ import { Layers, BookOpen } from "lucide-react";
 import { type MushafSelection } from "../../../types";
 import { surahNameToNumber, SURAH_PAGE_START } from "@/utils/mushafUtils";
 import { DRAFT_STORAGE_KEY, MUSHAF_SELECTION_KEY } from "../constants/form.constants";
+import { wrapScopedDraft } from "../hooks/useDraftManager";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 
 interface MushafToolbarProps {
   form: any;
@@ -18,12 +20,18 @@ export function MushafToolbar({
 }: MushafToolbarProps) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user } = useAuth();
 
   const handleOpenMushaf = () => {
     const currentValues = form.getValues();
     sessionStorage.setItem(
       DRAFT_STORAGE_KEY,
-      JSON.stringify(currentValues)
+      JSON.stringify(
+        wrapScopedDraft(currentValues, {
+          userId: user?.id_user,
+          sekolahId: user?.id_sekolah,
+        })
+      )
     );
     const currentSurat = form.getValues("surat_mulai");
     const surahNum = currentSurat

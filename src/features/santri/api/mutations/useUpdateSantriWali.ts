@@ -16,6 +16,7 @@ export function useUpdateSantriWali(santriId: number, onSuccess?: (data: SantriW
     }) => santriWaliService.updateWali(santriId, waliId, data),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: santriWaliKeys.list(santriId) });
+      queryClient.invalidateQueries({ queryKey: ["santri"] });
       onSuccess?.(data);
     },
   });

@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CheckCircle2, XCircle, Info } from "lucide-react";
 import type { IzinSantri } from "../types";
+import { approvalIzinSchema } from "../validation/izin.schema";
 
 interface ApprovalConfirmDialogProps {
   open: boolean;
@@ -31,16 +32,30 @@ export function ApprovalConfirmDialog({
   isLoading = false,
 }: ApprovalConfirmDialogProps) {
   const [catatan, setCatatan] = useState("");
+  const [catatanError, setCatatanError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setCatatan("");
+      setCatatanError(null);
     }
   }, [open]);
 
   if (!item) return null;
 
   const isApprove = type === "approve";
+
+  const handleConfirm = () => {
+    const parsed = approvalIzinSchema.safeParse({
+      catatan_approval: catatan.trim() || undefined,
+    });
+    if (!parsed.success) {
+      setCatatanError(parsed.error.issues[0]?.message || "Catatan tidak valid");
+      return;
+    }
+    setCatatanError(null);
+    onConfirm(parsed.data.catatan_approval);
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -90,9 +105,15 @@ export function ApprovalConfirmDialog({
                 : "Contoh: Jadwal ujian tidak dapat ditinggalkan."
             }
             rows={3}
+            maxLength={500}
             value={catatan}
-            onChange={(e) => setCatatan(e.target.value)}
+            onChange={(e) => {
+              setCatatan(e.target.value);
+              if (catatanError) setCatatanError(null);
+            }}
           />
+          {catatanError && <p className="text-xs text-destructive">{catatanError}</p>}
+          <p className="text-[11px] text-muted-foreground text-right">{catatan.length}/500</p>
         </div>
 
         <DialogFooter>
@@ -107,7 +128,7 @@ export function ApprovalConfirmDialog({
           <Button
             type="button"
             variant={isApprove ? "default" : "destructive"}
-            onClick={() => onConfirm(catatan.trim() || undefined)}
+            onClick={handleConfirm}
             disabled={isLoading}
             className={isApprove ? "bg-emerald-600 hover:bg-emerald-700 text-white" : ""}
           >

@@ -1,3 +1,4 @@
+import { format } from "date-fns";
 import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -50,8 +51,6 @@ export function AjukanIzinDialog({
   onSubmit,
   isLoading = false,
 }: AjukanIzinDialogProps) {
-  const todayStr = new Date().toISOString().slice(0, 10);
-
   const {
     register,
     handleSubmit,
@@ -65,8 +64,8 @@ export function AjukanIzinDialog({
       id_santri: 0,
       jenis: JenisIzin.IZIN,
       alasan: "",
-      tanggal_mulai: todayStr,
-      tanggal_selesai: todayStr,
+      tanggal_mulai: format(new Date(), "yyyy-MM-dd"),
+      tanggal_selesai: format(new Date(), "yyyy-MM-dd"),
     },
   });
 
@@ -75,15 +74,16 @@ export function AjukanIzinDialog({
 
   useEffect(() => {
     if (open) {
+      const localToday = format(new Date(), "yyyy-MM-dd");
       reset({
         id_santri: 0,
         jenis: JenisIzin.IZIN,
         alasan: "",
-        tanggal_mulai: todayStr,
-        tanggal_selesai: todayStr,
+        tanggal_mulai: localToday,
+        tanggal_selesai: localToday,
       });
     }
-  }, [open, reset, todayStr]);
+  }, [open, reset]);
 
   const onValidSubmit = (values: AjukanIzinFormValues) => {
     onSubmit(values);

@@ -36,6 +36,7 @@ export function RiwayatAkademikSection({
         day: "numeric",
         month: "long",
         year: "numeric",
+        timeZone: "UTC",
       }).format(date);
     } catch {
       return dateString;

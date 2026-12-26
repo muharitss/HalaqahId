@@ -56,7 +56,7 @@ export function RiwayatHalaqahSection({
         </div>
 
         {onPindahHalaqahClick && (
-          <PermissionGate permission="santri.update">
+          <PermissionGate permission="santri:edit-all">
             <Button
               type="button"
               size="sm"
@@ -92,7 +92,7 @@ export function RiwayatHalaqahSection({
             {santriName || "Santri ini"} belum pernah dipindahkan dari <Term code="HALAQAH" /> awalnya.
           </p>
           {onPindahHalaqahClick && (
-            <PermissionGate permission="santri.update">
+            <PermissionGate permission="santri:edit-all">
               <Button
                 type="button"
                 variant="outline"

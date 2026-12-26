@@ -9,6 +9,7 @@ export function useDeleteSantriWali(santriId: number, onSuccess?: () => void) {
     mutationFn: (waliId: number) => santriWaliService.deleteWali(santriId, waliId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: santriWaliKeys.list(santriId) });
+      queryClient.invalidateQueries({ queryKey: ["santri"] });
       onSuccess?.();
     },
   });

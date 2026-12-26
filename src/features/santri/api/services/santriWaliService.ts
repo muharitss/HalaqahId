@@ -64,11 +64,6 @@ export const santriWaliService = {
       throw new Error(getErrorMessage(error, "Gagal menghapus wali santri"));
     }
   },
-
-  // 5. Set Primary Contact
-  async setPrimaryContact(santriId: number, waliId: number): Promise<SantriWali> {
-    return this.updateWali(santriId, waliId, { is_primary_contact: true });
-  },
 };
 
 export default santriWaliService;

@@ -19,7 +19,7 @@ export function useAbsensiProvider() {
 
   // Queries & Mutations
   const { data: sesiList = [] } = useSesiHalaqahQuery();
-  const { data: sesiAbsensiRecords = [], isLoading: isLoadingSync } = useAbsensiSesiQuery(
+  const { data: sesiAbsensiRecords = [], isLoading: isLoadingSync, isError: isErrorSync } = useAbsensiSesiQuery(
     urlState.selectedSesi,
     urlState.selectedDate
   );
@@ -40,6 +40,17 @@ export function useAbsensiProvider() {
   const currentSesiObj = useMemo(() => {
     return filteredSesiList.find((s) => s.id_sesi === urlState.selectedSesi);
   }, [filteredSesiList, urlState.selectedSesi]);
+
+  const sesiSantriList = useMemo(() => {
+    const base = halaqahId
+      ? santriList.filter((s) => s.id_halaqah === halaqahId)
+      : santriList;
+    if (!currentSesiObj?.halaqahs || currentSesiObj.halaqahs.length === 0) {
+      return base;
+    }
+    const allowedIds = new Set(currentSesiObj.halaqahs.map((h) => h.id_halaqah));
+    return base.filter((s) => allowedIds.has(s.id_halaqah));
+  }, [santriList, halaqahId, currentSesiObj]);
 
   const isDateValidForSesi = useMemo(() => {
     if (!currentSesiObj || !currentSesiObj.hari || currentSesiObj.hari.length === 0) return true;
@@ -107,11 +118,7 @@ export function useAbsensiProvider() {
 
   const handleBulkHadir = () => {
     const bulk: Record<number, AbsensiStatusType> = {};
-    // Hanya mark santri yang relevan dengan halaqah yang sedang aktif
-    const targetSantri = halaqahId
-      ? santriList.filter((s) => s.id_halaqah === halaqahId)
-      : santriList;
-    targetSantri.forEach((s) => {
+    sesiSantriList.forEach((s) => {
       bulk[s.id_santri] = "HADIR";
     });
     setAttendanceMap(bulk);
@@ -121,13 +128,14 @@ export function useAbsensiProvider() {
 
   const isBulkAllHadir = useMemo(
     () =>
-      santriList.length > 0 &&
-      santriList.every(
+      Object.keys(attendanceMap).length > 0 &&
+      sesiSantriList.length > 0 &&
+      sesiSantriList.every(
         (s) =>
           attendanceMap[s.id_santri] === "HADIR" ||
           submittedAttendance[s.id_santri] === "HADIR"
       ),
-    [santriList, attendanceMap, submittedAttendance]
+    [sesiSantriList, attendanceMap, submittedAttendance]
   );
 
   const handleSave = async () => {
@@ -165,6 +173,7 @@ export function useAbsensiProvider() {
     halaqahId,
     ...urlState,
     santriList,
+    sesiSantriList,
     loadingSantri,
     filteredSesiList,
     currentSesiObj,
@@ -172,6 +181,7 @@ export function useAbsensiProvider() {
     attendanceMap,
     submittedAttendance,
     isLoadingSync,
+    isErrorSync,
     handleStatusChange,
     handleBulkHadir,
     handleBulkReset,

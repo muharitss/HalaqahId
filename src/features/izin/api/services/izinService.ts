@@ -12,34 +12,16 @@ import type {
 export const izinService = {
   getIzinList: async (
     params?: IzinFilterParams
-  ): Promise<GlobalResponseWithPagination<IzinSantri[]>> => {
-    try {
-      const res = await axiosClient.get<GlobalResponseWithPagination<IzinSantri[]>>("/izin", {
-        params,
-      });
-      return res.data;
-    } catch (error: unknown) {
-      throw new Error(getErrorMessage(error, "Gagal memuat daftar izin santri"));
+  ): Promise<
+    GlobalResponseWithPagination<IzinSantri[]> & {
+      pagination?: GlobalResponseWithPagination<IzinSantri[]>["pagination"] & {
+        counts?: { all: number; pending: number; disetujui: number; ditolak: number };
+      };
     }
-  },
-
-  getAllIzin: async (
-    params?: Omit<IzinFilterParams, "page" | "limit">
-  ): Promise<IzinSantri[]> => {
+  > => {
     try {
-      let page = 1;
-      let allData: IzinSantri[] = [];
-      let totalPages = 1;
-      do {
-        const res = await axiosClient.get<GlobalResponseWithPagination<IzinSantri[]>>("/izin", {
-          params: { ...params, page, limit: 100 },
-        });
-        const items = res.data?.data || [];
-        allData = allData.concat(items);
-        totalPages = res.data?.pagination?.totalPages || 1;
-        page++;
-      } while (page <= totalPages && page <= 100);
-      return allData;
+      const res = await axiosClient.get("/izin", { params });
+      return res.data;
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error, "Gagal memuat daftar izin santri"));
     }

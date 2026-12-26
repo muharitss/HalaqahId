@@ -5,7 +5,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useQuery } from "@tanstack/react-query";
-import { getSurahTotalAyat, getSurahNumberByName, pemetaanJuz, SURAH_IDS } from "@/utils/daftarSurah";
+import { getSurahTotalAyat, getSurahNumberByName, SURAH_IDS } from "@/utils/daftarSurah";
+import { findJuzBySurahAndAyah } from "../utils/findJuz";
 import { type SetoranRecord, type SetoranPayload } from "../../../types";
 import { sekolahService } from "@/features/sekolah";
 
@@ -24,20 +25,6 @@ const parseSurahRange = (surahStr: string) => {
   const start = parts[0] || "";
   const end = parts[1] || start;
   return { start, end };
-};
-
-const findJuzBySurahAndAyah = (surahName: string, ayahNum: number): number => {
-  for (const [juzNumStr, surahs] of Object.entries(pemetaanJuz)) {
-    const juzNum = Number(juzNumStr);
-    const match = surahs.find(
-      (s) =>
-        s.nama.toLowerCase() === surahName.toLowerCase() &&
-        ayahNum >= s.ayatMulai &&
-        ayahNum <= s.ayatSelesai
-    );
-    if (match) return juzNum;
-  }
-  return 1;
 };
 
 const numericRequired = (msg: string) =>
@@ -145,7 +132,7 @@ export function useEditSetoranForm({
 
   // Fetch Kategori Data
   const { data: kategoriList = [] } = useQuery({
-    queryKey: ["kategori-setoran-edit"],
+    queryKey: ["kategori-setoran"],
     queryFn: async () => {
       const res = await sekolahService.getKategori();
       return res.data || [];
@@ -225,11 +212,17 @@ export function useEditSetoranForm({
       const parsedSurah = parseSurahRange(setoran.surat);
       const parsedAyat = parseAyatRange(setoran.ayat);
       
-      const rawDate = setoran.tanggal_setoran ? new Date(setoran.tanggal_setoran) : new Date();
-      const year = rawDate.getFullYear();
-      const month = String(rawDate.getMonth() + 1).padStart(2, "0");
-      const day = String(rawDate.getDate()).padStart(2, "0");
-      const dateString = `${year}-${month}-${day}`;
+      const rawStr = setoran.tanggal_setoran || "";
+      let dateString = "";
+      if (/^\d{4}-\d{2}-\d{2}/.test(rawStr)) {
+        dateString = rawStr.slice(0, 10);
+      } else {
+        const rawDate = rawStr ? new Date(rawStr) : new Date();
+        const year = rawDate.getFullYear();
+        const month = String(rawDate.getMonth() + 1).padStart(2, "0");
+        const day = String(rawDate.getDate()).padStart(2, "0");
+        dateString = `${year}-${month}-${day}`;
+      }
 
       const initialCustomValues: Record<string, any> = {};
       customFields.forEach((field) => {

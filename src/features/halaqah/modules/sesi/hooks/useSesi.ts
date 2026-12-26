@@ -5,10 +5,17 @@ import type {
   CreateSesiHalaqahRequest, 
   UpdateSesiHalaqahRequest 
 } from "@/types/domain/sesi-halaqah";
-import axios from "axios";
 
 export function useSesi() {
   const queryClient = useQueryClient();
+
+  const invalidateRelated = () => {
+    queryClient.invalidateQueries({ queryKey: ["sesi-halaqah"] });
+    queryClient.invalidateQueries({ queryKey: ["sesi"] });
+    queryClient.invalidateQueries({ queryKey: ["santri-sesi"] });
+    queryClient.invalidateQueries({ queryKey: ["muhafiz-init"] });
+    queryClient.invalidateQueries({ queryKey: ["halaqah-management"] });
+  };
 
   const { data: sesiList = [], isLoading: isLoadingSesi, refetch: fetchSesi } = useQuery({
     queryKey: ["sesi-halaqah"],
@@ -17,12 +24,7 @@ export function useSesi() {
         const response = await sesiService.getSesiHalaqah();
         return response.data || [];
       } catch (error) {
-        let errorMessage = "Gagal mengambil sesi halaqah";
-        if (axios.isAxiosError(error)) {
-          errorMessage = error.response?.data?.message || error.message;
-        } else if (error instanceof Error) {
-          errorMessage = error.message;
-        }
+        const errorMessage = error instanceof Error ? error.message : "Gagal mengambil sesi halaqah";
         toast.error(errorMessage);
         throw error;
       }
@@ -33,19 +35,18 @@ export function useSesi() {
     mutationFn: (payload: CreateSesiHalaqahRequest) => sesiService.createSesi(payload),
     onSuccess: () => {
       toast.success("Sesi halaqah berhasil ditambahkan");
-      queryClient.invalidateQueries({ queryKey: ["sesi-halaqah"] });
+      invalidateRelated();
     },
     onError: (error) => {
       toast.error(error.message || "Gagal membuat sesi halaqah");
     }
   });
 
-
   const updateMutation = useMutation({
     mutationFn: ({ id, payload }: { id: number, payload: UpdateSesiHalaqahRequest }) => sesiService.updateSesi(id, payload),
     onSuccess: () => {
       toast.success("Sesi halaqah berhasil diperbarui");
-      queryClient.invalidateQueries({ queryKey: ["sesi-halaqah"] });
+      invalidateRelated();
     },
     onError: (error) => {
       toast.error(error.message || "Gagal memperbarui sesi halaqah");
@@ -56,7 +57,7 @@ export function useSesi() {
     mutationFn: (id: number) => sesiService.deleteSesi(id),
     onSuccess: () => {
       toast.success("Sesi halaqah berhasil dihapus");
-      queryClient.invalidateQueries({ queryKey: ["sesi-halaqah"] });
+      invalidateRelated();
     },
     onError: (error) => {
       toast.error(error.message || "Gagal menghapus sesi halaqah");
@@ -67,7 +68,6 @@ export function useSesi() {
     try { await createMutation.mutateAsync(payload); return true; } catch { return false; }
   };
 
-
   const updateSesi = async (id: number, payload: UpdateSesiHalaqahRequest) => {
     try { await updateMutation.mutateAsync({ id, payload }); return true; } catch { return false; }
   };
@@ -76,11 +76,9 @@ export function useSesi() {
     try { await deleteMutation.mutateAsync(id); return true; } catch { return false; }
   };
 
-  const isLoading = isLoadingSesi || createMutation.isPending || updateMutation.isPending || deleteMutation.isPending;
-
   return {
     sesiList,
-    isLoading,
+    isLoading: isLoadingSesi,
     fetchSesi,
     createSesi,
     updateSesi,

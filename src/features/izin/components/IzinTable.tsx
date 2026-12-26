@@ -1,4 +1,4 @@
-import { format, differenceInCalendarDays } from "date-fns";
+import { format, differenceInCalendarDays, parseISO } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import {
   Table,
@@ -29,9 +29,11 @@ export function IzinTable({
   onApprove,
   onReject,
 }: IzinTableProps) {
+  const parseDateOnly = (dateStr: string) => parseISO(dateStr.slice(0, 10));
+
   const formatDateSafe = (dateStr: string) => {
     try {
-      return format(new Date(dateStr), "dd MMM yyyy", { locale: idLocale });
+      return format(parseDateOnly(dateStr), "dd MMM yyyy", { locale: idLocale });
     } catch {
       return dateStr;
     }
@@ -39,7 +41,7 @@ export function IzinTable({
 
   const getDurationDays = (startDate: string, endDate: string) => {
     try {
-      const days = differenceInCalendarDays(new Date(endDate), new Date(startDate)) + 1;
+      const days = differenceInCalendarDays(parseDateOnly(endDate), parseDateOnly(startDate)) + 1;
       return days > 0 ? days : 1;
     } catch {
       return 1;

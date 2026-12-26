@@ -48,6 +48,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { useSantriWali } from "../hooks/useSantriWali";
+import { usePermission } from "@/lib/hooks/usePermission";
 import {
   HubunganWali,
   HUBUNGAN_WALI_LABELS,
@@ -66,6 +67,12 @@ export function SantriWaliSection({
   santriName,
   readOnly = false,
 }: SantriWaliSectionProps) {
+  const hasUpdatePerm = usePermission("santri.update");
+  const hasDeletePerm = usePermission("santri.delete");
+  const canEdit = !readOnly && hasUpdatePerm;
+  const canDelete = !readOnly && hasDeletePerm;
+  const showActions = canEdit || canDelete;
+
   const {
     waliList,
     isLoading,
@@ -141,7 +148,7 @@ export function SantriWaliSection({
             Kelola data orang tua atau wali santri dan kontak utama
           </p>
         </div>
-        {!readOnly && (
+        {canEdit && (
           <Button
             size="sm"
             onClick={openCreateDialog}
@@ -166,7 +173,7 @@ export function SantriWaliSection({
           <p className="text-xs text-muted-foreground mt-0.5">
             Klik tombol "Tambah Wali" untuk menambahkan data orang tua / wali santri.
           </p>
-          {!readOnly && (
+          {canEdit && (
             <Button
               variant="outline"
               size="sm"
@@ -187,7 +194,7 @@ export function SantriWaliSection({
                 <TableHead className="font-semibold text-xs">Hubungan</TableHead>
                 <TableHead className="font-semibold text-xs">Kontak</TableHead>
                 <TableHead className="font-semibold text-xs">Status</TableHead>
-                {!readOnly && (
+                {showActions && (
                   <TableHead className="text-right font-semibold text-xs">Aksi</TableHead>
                 )}
               </TableRow>
@@ -248,10 +255,10 @@ export function SantriWaliSection({
                         <span className="text-xs text-muted-foreground">-</span>
                       )}
                     </TableCell>
-                    {!readOnly && (
+                    {showActions && (
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
-                          {!wali.is_primary_contact && (
+                          {canEdit && !wali.is_primary_contact && (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -263,24 +270,28 @@ export function SantriWaliSection({
                               <span className="hidden sm:inline">Set Utama</span>
                             </Button>
                           )}
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                            onClick={() => openEditDialog(wali)}
-                            title="Edit data wali"
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-destructive hover:bg-destructive/10"
-                            onClick={() => openDeleteDialog(wali)}
-                            title="Hapus wali"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
+                          {canEdit && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                              onClick={() => openEditDialog(wali)}
+                              title="Edit data wali"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
+                          {canDelete && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-destructive hover:bg-destructive/10"
+                              onClick={() => openDeleteDialog(wali)}
+                              title="Hapus wali"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     )}

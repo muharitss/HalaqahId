@@ -12,10 +12,11 @@ import { sekolahService, type KategoriSetoranResponse } from "@/features/sekolah
 import { useSmartSetoranMode } from "../../../hooks/useSmartSetoranMode";
 import { useFormInit } from "../hooks/useFormInit";
 import { useDynamicSchema } from "../hooks/useDynamicSchema";
-import { useDraftManager } from "../hooks/useDraftManager";
+import { useDraftManager, wrapScopedDraft } from "../hooks/useDraftManager";
 import { buildPayload } from "../hooks/usePayloadBuilder";
 import { findJuzBySurahAndAyah } from "../utils/findJuz";
 import { TEMP_STORAGE_KEY, DRAFT_STORAGE_KEY, MUSHAF_SELECTION_KEY } from "../constants/form.constants";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 
 import { getErrorMessage } from "@/utils/error";
 
@@ -37,7 +38,8 @@ import { useFeature } from "@/lib/hooks/useFeature";
 interface SetoranFormProps {
   santriList: Santri[];
   sesiList: SesiHalaqah[];
-  onSubmit: (data: SetoranPayload) => Promise<{ success: boolean }>;
+  onSubmit: (data: SetoranPayload) => Promise<{ success: boolean; offlineQueued?: boolean }>;
+  onUpdate?: (id: number, data: Partial<SetoranPayload>) => Promise<{ success: boolean }>;
   onValidationChange?: (isValid: boolean) => void;
   onModeChange?: (
     mode: import("../../../hooks/useSmartSetoranMode").FormMode
@@ -49,16 +51,22 @@ export function SetoranForm({
   santriList,
   sesiList,
   onSubmit,
+  onUpdate,
   onValidationChange,
   onModeChange,
   onCheckingChange,
 }: SetoranFormProps) {
+  const { user } = useAuth();
+  const draftScope = useMemo(
+    () => ({ userId: user?.id_user, sekolahId: user?.id_sekolah }),
+    [user?.id_user, user?.id_sekolah]
+  );
   const [mushafSelection, setMushafSelection] =
     useState<MushafSelection | null>(null);
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const smartMode = useSmartSetoranMode();
-  const { customFields } = useDynamicSchema();
-  const { form } = useFormInit(customFields);
+  const { customFields, schema } = useDynamicSchema();
+  const { form } = useFormInit(customFields, schema, draftScope);
 
   const [rubrikScores, setRubrikScores] = useState<Record<number, number>>({});
 
@@ -81,7 +89,7 @@ export function SetoranForm({
 
   const prevMode = useRef<import("../../../hooks/useSmartSetoranMode").FormMode>("idle");
 
-  useDraftManager(form, setMushafSelection);
+  useDraftManager(form, setMushafSelection, draftScope, setRubrikScores);
 
   // Auto juz
   const watchSuratMulai = form.watch("surat_mulai");
@@ -142,8 +150,34 @@ export function SetoranForm({
   useEffect(() => onCheckingChange?.(smartMode.isChecking), [smartMode.isChecking, onCheckingChange]);
   useEffect(() => setBannerDismissed(false), [smartMode.mode]);
 
+  const selectedSantriObj = useMemo(
+    () => santriList.find((s) => s.id_santri === selectedSantriId),
+    [santriList, selectedSantriId]
+  );
+
+  const filteredSesiList = useMemo(() => {
+    if (!selectedSantriObj?.id_halaqah) return sesiList;
+    return sesiList.filter(
+      (s) =>
+        !s.halaqahs ||
+        s.halaqahs.length === 0 ||
+        s.halaqahs.some((h) => h.id_halaqah === selectedSantriObj.id_halaqah)
+    );
+  }, [sesiList, selectedSantriObj?.id_halaqah]);
+
+  useEffect(() => {
+    if (
+      selectedSesiId &&
+      selectedSantriObj?.id_halaqah &&
+      filteredSesiList.length > 0 &&
+      !filteredSesiList.some((s) => s.id_sesi === selectedSesiId)
+    ) {
+      form.setValue("id_sesi", undefined as any);
+    }
+  }, [selectedSesiId, selectedSantriObj?.id_halaqah, filteredSesiList, form]);
+
   // Validasi sesi
-  const selectedSesiObj = sesiList.find((s) => s.id_sesi === selectedSesiId);
+  const selectedSesiObj = filteredSesiList.find((s) => s.id_sesi === selectedSesiId);
   const isTodayValidForSesi = useMemo(() => {
     if (
       !selectedSesiObj ||
@@ -186,7 +220,7 @@ export function SetoranForm({
       form.setValue("surat_selesai", suratSelesai);
       form.setValue("ayat_mulai", data.start_ayat || parseInt(ayatParts[0]) || 1);
       form.setValue("ayat_selesai", data.end_ayat || parseInt(ayatParts[1]) || 1);
-      form.setValue("taqwim", data.taqwim || undefined);
+      form.setValue("taqwim", data.taqwim ?? undefined);
       form.setValue("keterangan", data.keterangan || "");
       if (data.custom_values) form.setValue("custom_values", data.custom_values as any);
       if (data.nilai_kriteria && Array.isArray(data.nilai_kriteria)) {
@@ -216,20 +250,37 @@ export function SetoranForm({
     }
   }, [smartMode.mode, smartMode.existingData]);
 
-  // Simpan temp ke localStorage
+  // Simpan temp ke localStorage (user/school-scoped)
   useEffect(() => {
     if (selectedSantriId || selectedSesiId || selectedKategoriId) {
       localStorage.setItem(
         TEMP_STORAGE_KEY,
-        JSON.stringify({
-          id_santri: selectedSantriId,
-          id_sesi: selectedSesiId,
-          id_kategori: selectedKategoriId,
-          timestamp: Date.now(),
-        })
+        JSON.stringify(
+          wrapScopedDraft(
+            {
+              id_santri: selectedSantriId,
+              id_sesi: selectedSesiId,
+              id_kategori: selectedKategoriId,
+            },
+            draftScope
+          )
+        )
       );
     }
-  }, [selectedSantriId, selectedSesiId, selectedKategoriId]);
+  }, [selectedSantriId, selectedSesiId, selectedKategoriId, draftScope]);
+
+  const buildDefaultCustomValues = () => {
+    const next: Record<string, any> = {};
+    customFields.forEach((field) => {
+      next[field.id] =
+        field.defaultValue !== undefined
+          ? field.defaultValue
+          : field.type === "boolean"
+            ? false
+            : "";
+    });
+    return next;
+  };
 
   // Submit handler
   const onFormSubmit = async (values: any) => {
@@ -240,9 +291,24 @@ export function SetoranForm({
       return;
     }
 
-    const payload = buildPayload(values, mushafSelection);
+    let payload: SetoranPayload;
+    try {
+      payload = buildPayload(values, mushafSelection, hasRubrik);
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Data setoran tidak valid"));
+      return;
+    }
 
     if (smartMode.mode === "edit" && smartMode.recordId) {
+      if (onUpdate) {
+        const res = await onUpdate(smartMode.recordId, payload);
+        if (res.success) {
+          sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+          sessionStorage.removeItem(MUSHAF_SELECTION_KEY);
+          smartMode.retryCheck();
+        }
+        return;
+      }
       try {
         await setoranService.updateSetoran(smartMode.recordId, payload);
         toast.success("Setoran berhasil diperbarui ✓");
@@ -267,21 +333,19 @@ export function SetoranForm({
         ayat_selesai: undefined as any,
         taqwim: undefined,
         keterangan: "",
-        custom_values: {},
+        custom_values: buildDefaultCustomValues(),
       });
       setRubrikScores({});
       form.setValue("nilai_kriteria", undefined);
       setMushafSelection(null);
-      smartMode.retryCheck();
+      if (!result.offlineQueued) {
+        smartMode.retryCheck();
+      }
     }
   };
 
-  const selectedSantriName = santriList.find(
-    (s) => s.id_santri === selectedSantriId
-  )?.nama_santri;
-  const selectedSesiName = sesiList.find(
-    (s) => s.id_sesi === selectedSesiId
-  )?.nama_sesi;
+  const selectedSantriName = selectedSantriObj?.nama_santri;
+  const selectedSesiName = selectedSesiObj?.nama_sesi;
 
   return (
     <Form {...form}>
@@ -294,7 +358,7 @@ export function SetoranForm({
         {/* Row 1: Santri, Sesi, Kategori, Tanggal */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <SantriSelector form={form} santriList={santriList} />
-          <SesiSelector form={form} sesiList={sesiList} />
+          <SesiSelector form={form} sesiList={filteredSesiList} />
           <KategoriSelector form={form} />
           <TanggalInput form={form} />
         </div>

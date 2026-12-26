@@ -4,14 +4,12 @@ import { santriService } from "@/features/santri/api/services/santriService";
 import { useAuthStore } from "@/store/useAuthStore";
 import { usePermission } from "@/lib/hooks/usePermission";
 import { isKepalaRole, Role } from "@/types/domain/enums";
-import { izinService } from "../api/services/izinService";
 import { useIzinList } from "../api/queries/useIzinQueries";
 import { useIzinMutations } from "../api/mutations/useIzinMutations";
 import {
   type IzinFilterState,
   type IzinStatusTab,
   type IzinSantri,
-  StatusIzin,
 } from "../types";
 import type { AjukanIzinFormValues } from "../validation/izin.schema";
 
@@ -46,37 +44,28 @@ export function useIzinManagement() {
   }, [filterState]);
 
   // Fetch Izin list
-  const { data: izinResponse, isLoading: isLoadingIzin, refetch: refetchIzin } = useIzinList(queryParams);
+  const {
+    data: izinResponse,
+    isLoading: isLoadingIzin,
+    isError: isErrorIzin,
+    refetch: refetchIzin,
+  } = useIzinList(queryParams);
 
-  // Fetch unfiltered count list across pages to display accurate badge counts on tabs
-  const { data: allIzinList = [] } = useQuery({
-    queryKey: ["izin", "all-counts", filterState.idSantri, filterState.tanggal],
-    queryFn: () =>
-      izinService.getAllIzin({
-        santri: filterState.idSantri,
-        tanggal: filterState.tanggal,
-      }),
-  });
-
-  // Compute counts for tabs
   const counts = useMemo(() => {
-    let pending = 0;
-    let disetujui = 0;
-    let ditolak = 0;
-
-    for (const item of allIzinList) {
-      if (item.status === StatusIzin.PENDING) pending++;
-      else if (item.status === StatusIzin.DISETUJUI) disetujui++;
-      else if (item.status === StatusIzin.DITOLAK) ditolak++;
-    }
-
-    return {
-      all: allIzinList.length,
-      pending,
-      disetujui,
-      ditolak,
-    };
-  }, [allIzinList]);
+    const serverCounts = (
+      izinResponse?.pagination as
+        | { counts?: { all: number; pending: number; disetujui: number; ditolak: number } }
+        | undefined
+    )?.counts;
+    return (
+      serverCounts ?? {
+        all: izinResponse?.pagination?.total ?? 0,
+        pending: 0,
+        disetujui: 0,
+        ditolak: 0,
+      }
+    );
+  }, [izinResponse?.pagination]);
 
   // Fetch Santri options for select & filter
   const { data: santriList = [] } = useQuery({
@@ -126,6 +115,10 @@ export function useIzinManagement() {
       tanggal: undefined,
       page: 1,
     }));
+  };
+
+  const setPage = (page: number) => {
+    setFilterState((prev) => ({ ...prev, page: Math.max(1, page) }));
   };
 
   const openApproveDialog = (item: IzinSantri) => {
@@ -196,6 +189,7 @@ export function useIzinManagement() {
     izinList: izinResponse?.data || [],
     pagination: izinResponse?.pagination,
     isLoading: isLoadingIzin,
+    isError: isErrorIzin,
     counts,
     santriList,
     filterState,
@@ -211,6 +205,7 @@ export function useIzinManagement() {
     setSantriFilter,
     setTanggalFilter,
     resetFilters,
+    setPage,
     openApproveDialog,
     openRejectDialog,
     closeApprovalDialog,

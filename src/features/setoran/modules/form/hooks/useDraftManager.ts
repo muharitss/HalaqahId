@@ -1,31 +1,79 @@
 import { useEffect } from "react";
 import { type MushafSelection } from "../../../types";
-import { DRAFT_STORAGE_KEY, MUSHAF_SELECTION_KEY } from "../constants/form.constants";
+import { DRAFT_STORAGE_KEY, MUSHAF_SELECTION_KEY, DRAFT_EXPIRY_MS } from "../constants/form.constants";
 import { findJuzBySurahAndAyah } from "../utils/findJuz";
 import { surahNumberToName } from "@/utils/mushafUtils";
+import type { DraftScope } from "./useFormInit";
+
+export type ScopedDraftEnvelope<T extends Record<string, any> = Record<string, any>> = T & {
+  _meta: {
+    userId?: number | null;
+    sekolahId?: number | null;
+    savedAt: number;
+  };
+};
+
+export function wrapScopedDraft<T extends Record<string, any>>(
+  values: T,
+  scope?: DraftScope,
+  now = Date.now()
+): ScopedDraftEnvelope<T> {
+  return {
+    ...values,
+    _meta: {
+      userId: scope?.userId ?? null,
+      sekolahId: scope?.sekolahId ?? null,
+      savedAt: now,
+    },
+  };
+}
+
+export function parseScopedDraft(
+  rawJson: string | null,
+  scope?: DraftScope,
+  now = Date.now()
+): Record<string, any> | null {
+  if (!rawJson) return null;
+  try {
+    const parsed = JSON.parse(rawJson);
+    if (!parsed || typeof parsed !== "object") return null;
+    if (parsed._meta && typeof parsed._meta === "object") {
+      const { userId, sekolahId, savedAt } = parsed._meta;
+      if (!savedAt || now - savedAt >= DRAFT_EXPIRY_MS) return null;
+      if (scope?.userId != null && userId != null && userId !== scope.userId) return null;
+      if (scope?.sekolahId != null && sekolahId != null && sekolahId !== scope.sekolahId) return null;
+      const { _meta, ...values } = parsed;
+      return values;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 export function useDraftManager(
   form: any,
-  setMushafSelection: (s: MushafSelection | null) => void
+  setMushafSelection: (s: MushafSelection | null) => void,
+  scope?: DraftScope,
+  setRubrikScores?: (scores: Record<number, number>) => void
 ) {
-
   // Restore draft dari sessionStorage
   useEffect(() => {
-    const storedDraft = sessionStorage.getItem(DRAFT_STORAGE_KEY);
-    if (storedDraft) {
-      try {
-        const draft = JSON.parse(storedDraft);
-        if (draft) {
-          Object.entries(draft).forEach(([key, val]) => {
-            if (val !== undefined && val !== null) {
-              form.setValue(key as any, val as any);
-            }
-          });
-          form.trigger();
+    const draft = parseScopedDraft(sessionStorage.getItem(DRAFT_STORAGE_KEY), scope);
+    if (draft) {
+      Object.entries(draft).forEach(([key, val]) => {
+        if (val !== undefined && val !== null) {
+          form.setValue(key as any, val as any);
         }
-      } catch (err) {
-        console.error("Gagal memulihkan draf form:", err);
+      });
+      if (
+        setRubrikScores &&
+        draft.nilai_kriteria &&
+        typeof draft.nilai_kriteria === "object"
+      ) {
+        setRubrikScores(draft.nilai_kriteria as Record<number, number>);
       }
+      form.trigger();
     }
 
     // Restore mushaf selection
@@ -81,8 +129,8 @@ export function useDraftManager(
         form.trigger(["juz", "surat_mulai", "surat_selesai", "ayat_mulai", "ayat_selesai"]);
       }
     }
+
     return () => {
-      // Clear draft ONLY if we are navigating to a page that is NOT the mushaf page
       const nextPath = window.location.pathname;
       const isGoingToMushaf = nextPath.endsWith("/setoran/mushaf");
       if (!isGoingToMushaf) {
@@ -93,4 +141,28 @@ export function useDraftManager(
     // Restore draft hanya sekali saat komponen mount (bukan setiap perubahan URL)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Debounced auto-save draft saat form berubah
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const subscription = form.watch((values: Record<string, any>) => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        try {
+          if (values.id_santri || values.surat_mulai || values.keterangan) {
+            sessionStorage.setItem(
+              DRAFT_STORAGE_KEY,
+              JSON.stringify(wrapScopedDraft(values, scope))
+            );
+          }
+        } catch {
+          // ignore storage quota errors
+        }
+      }, 300);
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      subscription?.unsubscribe?.();
+    };
+  }, [form, scope?.userId, scope?.sekolahId]);
 }

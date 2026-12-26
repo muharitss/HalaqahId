@@ -40,9 +40,7 @@ export function SesiTable({ sesiList, isLoading, onEdit, onDelete }: SesiTablePr
           </TableRow>
         </TableHeader>
         <TableBody>
-          {sesiList.map((sesi) => {
-            console.log(sesi)
-            return (
+          {sesiList.map((sesi) => (
             <TableRow key={sesi.id_sesi}>
               <TableCell className="font-medium">{sesi.nama_sesi}</TableCell>
               <TableCell>{sesi.jam_mulai}</TableCell>
@@ -61,7 +59,7 @@ export function SesiTable({ sesiList, isLoading, onEdit, onDelete }: SesiTablePr
                 </Button>
               </TableCell>
             </TableRow>
-          )})} 
+          ))} 
         </TableBody>
       </Table>
     </div>

@@ -11,19 +11,22 @@ export const useSantri = () => {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
-  const queryKey = ["santri", halaqahId, user?.id_user];
-
   const { data, isLoading: isLoadingSantri, error, refetch: loadSantri } = useSantriList(
     halaqahId,
     user?.id_user
   );
-  
+
   const santriList = (data || []) as Santri[];
 
-  const createMutation = useCreateSantri(() => queryClient.invalidateQueries({ queryKey }));
-  const updateMutation = useUpdateSantri(() => queryClient.invalidateQueries({ queryKey }));
-  const deleteMutation = useDeleteSantri(() => queryClient.invalidateQueries({ queryKey }));
-  const pindahMutation = usePindahHalaqah(() => queryClient.invalidateQueries({ queryKey }));
+  const invalidateSantri = () => {
+    queryClient.invalidateQueries({ queryKey: ["santri"] });
+    queryClient.invalidateQueries({ queryKey: ["halaqah"] });
+  };
+
+  const createMutation = useCreateSantri(invalidateSantri);
+  const updateMutation = useUpdateSantri(invalidateSantri);
+  const deleteMutation = useDeleteSantri(invalidateSantri);
+  const pindahMutation = usePindahHalaqah(invalidateSantri);
 
   const createSantri = async (data: CreateSantriData) => {
     try {

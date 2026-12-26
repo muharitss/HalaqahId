@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { usePDF } from "@react-pdf/renderer";
 import {
   Dialog,
@@ -20,9 +20,14 @@ interface PdfPreviewInnerProps {
 
 function PdfPreviewInner({ document: docElement, filename, onClose }: PdfPreviewInnerProps) {
   const [instance, updateInstance] = usePDF({ document: docElement as any });
+  const isFirstMount = useRef(true);
 
-  // Update instance if document changes
+  // Update instance if document changes after initial mount
   useEffect(() => {
+    if (isFirstMount.current) {
+      isFirstMount.current = false;
+      return;
+    }
     updateInstance(docElement as any);
   }, [docElement, updateInstance]);
 
@@ -38,7 +43,7 @@ function PdfPreviewInner({ document: docElement, filename, onClose }: PdfPreview
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast.success("Laporan PDF berhasil diunduh!");
   };
 

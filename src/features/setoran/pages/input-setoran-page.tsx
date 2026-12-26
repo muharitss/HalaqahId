@@ -33,6 +33,7 @@ export function InputSetoranPage({
     loading,
     fetchSantri,
     addSetoran,
+    updateSetoran,
   } = useSetoran();
 
   const [isFormValid, setIsFormValid] = useState(true);
@@ -174,6 +175,7 @@ export function InputSetoranPage({
                   santriList={santriList}
                   sesiList={sesiList}
                   onSubmit={addSetoran}
+                  onUpdate={updateSetoran}
                   onValidationChange={setIsFormValid}
                   onModeChange={setFormMode}
                   onCheckingChange={setIsFormChecking}

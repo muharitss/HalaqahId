@@ -12,6 +12,7 @@ interface AbsensiContextType {
   
   // Data
   santriList: Santri[];
+  sesiSantriList: Santri[];
   loadingSantri: boolean;
   
   // Input State
@@ -27,6 +28,7 @@ interface AbsensiContextType {
   attendanceMap: Record<number, AbsensiStatusType>;
   submittedAttendance: Record<number, AbsensiStatusType>;
   isLoadingSync: boolean;
+  isErrorSync: boolean;
   
   // Rekap State
   viewDate: Date;

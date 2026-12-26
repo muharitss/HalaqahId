@@ -248,13 +248,15 @@ export function SantriTable({
                             <span>Detail & Riwayat</span>
                           </DropdownMenuItem>
                         )}
-                        <PermissionGate permission="santri.update">
-                          {onPindahHalaqah && (
+                        <PermissionGate permission="santri:edit-all">
+                          {onPindahHalaqah && (!santri.status || santri.status === "AKTIF") && (
                             <DropdownMenuItem onClick={() => onPindahHalaqah(santri)}>
                               <ArrowRightLeft className="mr-2 h-3.5 w-3.5 text-blue-600" />
                               <span>Pindah Halaqah</span>
                             </DropdownMenuItem>
                           )}
+                        </PermissionGate>
+                        <PermissionGate permission="santri.update">
                           {onManageWali && (
                             <DropdownMenuItem onClick={() => onManageWali(santri)}>
                               <Users className="mr-2 h-3.5 w-3.5" />

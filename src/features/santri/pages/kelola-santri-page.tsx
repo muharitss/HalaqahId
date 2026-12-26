@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { getErrorMessage } from "@/utils/error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -80,8 +81,6 @@ export function KelolaSantriPage() {
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
   const [showAll, setShowAll] = useState(false);
-
-  const queryClient = useQueryClient();
 
   const steps: DriveStep[] = [
     {
@@ -208,8 +207,14 @@ export function KelolaSantriPage() {
 
   const handleDelete = useCallback(
     async (santri: Santri) => {
-      if (confirm(`Yakin ingin menghapus ${labelSantri.toLowerCase()} ${santri.nama_santri}?`)) {
+      if (!confirm(`Yakin ingin menghapus ${labelSantri.toLowerCase()} ${santri.nama_santri}?`)) {
+        return;
+      }
+      try {
         await deleteSantri(santri.id_santri);
+        toast.success(`${labelSantri} ${santri.nama_santri} berhasil dihapus`);
+      } catch (err: unknown) {
+        toast.error(getErrorMessage(err, `Gagal menghapus ${labelSantri.toLowerCase()}`));
       }
     },
     [deleteSantri, labelSantri]
@@ -231,13 +236,19 @@ export function KelolaSantriPage() {
       id_target: data.id_target,
       id_halaqah: data.id_halaqah || 0,
     };
-    if (selectedSantri) {
-      await updateSantri(selectedSantri.id_santri, payload as UpdateSantriData);
-    } else {
-      await createSantri(payload);
+    try {
+      if (selectedSantri) {
+        await updateSantri(selectedSantri.id_santri, payload as UpdateSantriData);
+        toast.success(`Data ${labelSantri.toLowerCase()} berhasil diperbarui`);
+      } else {
+        await createSantri(payload);
+        toast.success(`${labelSantri} baru berhasil ditambahkan`);
+      }
+      setIsModalOpen(false);
+      setSelectedSantri(null);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, `Gagal menyimpan data ${labelSantri.toLowerCase()}`));
     }
-    setIsModalOpen(false);
-    setSelectedSantri(null);
   };
 
   const handleCloseModal = () => {
@@ -268,7 +279,7 @@ export function KelolaSantriPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <PermissionGate permission={["santri.update", "santri:edit-all"]}>
+          <PermissionGate permission="santri:edit-all">
             <Button
               variant="outline"
               onClick={() => setIsBatchNaikTahunOpen(true)}
@@ -343,7 +354,7 @@ export function KelolaSantriPage() {
               <span>{labelSantri} dipilih</span>
             </div>
             <div className="flex items-center gap-2">
-              <PermissionGate permission={["santri.update", "santri:edit-all"]}>
+              <PermissionGate permission="santri:edit-all">
                 <Button
                   size="sm"
                   variant="default"
@@ -449,7 +460,10 @@ export function KelolaSantriPage() {
         isAdmin={isAdmin}
         halaqahList={halaqahList}
         isSubmitting={isLoading}
-        onPindahHalaqahClick={handlePindahHalaqah}
+        onPindahHalaqahClick={(santri) => {
+          handleCloseModal();
+          handlePindahHalaqah(santri);
+        }}
       />
 
       {/* Modal Detail & Riwayat Santri */}
@@ -516,9 +530,6 @@ export function KelolaSantriPage() {
         selectedSantri={selectedSantriObjects}
         halaqahList={halaqahList}
         onSuccess={() => {
-          queryClient.invalidateQueries({ queryKey: ["santri"] });
-          queryClient.invalidateQueries({ queryKey: ["halaqah"] });
-          queryClient.invalidateQueries({ queryKey: ["riwayat-akademik"] });
           setSelectedSantriIds([]);
         }}
       />

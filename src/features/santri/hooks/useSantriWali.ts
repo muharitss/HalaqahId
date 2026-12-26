@@ -32,7 +32,6 @@ export function useSantriWali(santriId?: number) {
   });
 
   const updateMutation = useUpdateSantriWali(santriId ?? 0, () => {
-    toast.success("Data wali santri berhasil diperbarui");
     closeFormDialog();
   });
 
@@ -94,6 +93,7 @@ export function useSantriWali(santriId?: number) {
           waliId: editingWali.id_wali,
           data: parseResult.data,
         });
+        toast.success("Data wali santri berhasil diperbarui");
       } else {
         await createMutation.mutateAsync(parseResult.data);
       }

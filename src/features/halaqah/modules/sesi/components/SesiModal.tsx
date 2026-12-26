@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,11 +18,16 @@ interface SesiModalProps {
 }
 
 export function SesiModal({ isOpen, onClose, sesi, halaqahList, onSave, isSubmitting }: SesiModalProps) {
+  const activeHalaqahIds = new Set(halaqahList.map((h) => h.id_halaqah.toString()));
   const [namaSesi, setNamaSesi] = useState(sesi?.nama_sesi || "");
   const [jamMulai, setJamMulai] = useState(sesi?.jam_mulai || "");
   const [jamSelesai, setJamSelesai] = useState(sesi?.jam_selesai || "");
   const [idHalaqahs, setIdHalaqahs] = useState<string[]>(
-    sesi?.halaqahs ? sesi.halaqahs.map(h => h.id_halaqah.toString()) : []
+    sesi?.halaqahs
+      ? sesi.halaqahs
+          .map((h) => h.id_halaqah.toString())
+          .filter((id) => activeHalaqahIds.size === 0 || activeHalaqahIds.has(id))
+      : []
   );
   const [hari, setHari] = useState<number[]>(sesi?.hari || []);
 
@@ -40,16 +46,27 @@ export function SesiModal({ isOpen, onClose, sesi, halaqahList, onSave, isSubmit
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    const trimmedName = namaSesi.trim();
+    if (!trimmedName) {
+      toast.error("Nama sesi wajib diisi");
+      return;
+    }
+
+    if (!jamMulai || !jamSelesai || jamMulai >= jamSelesai) {
+      toast.error("Jam mulai harus lebih kecil dari jam selesai");
+      return;
+    }
+
     if (idHalaqahs.length === 0) {
-      alert("Pilih minimal satu halaqah");
+      toast.error("Pilih minimal satu halaqah");
       return;
     }
 
     const payload = {
-      nama_sesi: namaSesi,
+      nama_sesi: trimmedName,
       jam_mulai: jamMulai,
       jam_selesai: jamSelesai,
-      hari: hari.length > 0 ? hari : undefined,
+      hari,
       id_halaqahs: idHalaqahs.map(Number),
     } as CreateSesiHalaqahRequest | UpdateSesiHalaqahRequest;
 

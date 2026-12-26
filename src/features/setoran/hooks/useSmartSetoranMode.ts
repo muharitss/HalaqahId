@@ -74,7 +74,9 @@ export function useSmartSetoranMode(): SmartSetoranModeState &
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
-      abortControllerRef.current = new AbortController();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+      const { signal } = controller;
 
       setIsChecking(true);
       setCheckError(null);
@@ -87,8 +89,10 @@ export function useSmartSetoranMode(): SmartSetoranModeState &
             id_sesi: sesiId,
             ...(kategoriId ? { id_kategori: kategoriId } : {}),
           },
-          abortControllerRef.current.signal,
+          signal,
         );
+
+        if (signal.aborted) return;
 
         if (res.data && res.data.exists && res.data.setoran) {
           setMode("edit");
@@ -101,6 +105,7 @@ export function useSmartSetoranMode(): SmartSetoranModeState &
         }
       } catch (err: unknown) {
         // AbortError = intentional cancellation, abaikan
+        if (signal.aborted) return;
         if (axios.isCancel(err)) return;
         if (err instanceof Error && err.name === "AbortError") return;
         if (err instanceof Error && err.name === "CanceledError") return;
@@ -111,7 +116,9 @@ export function useSmartSetoranMode(): SmartSetoranModeState &
         setRecordId(null);
         setExistingData(null);
       } finally {
-        setIsChecking(false);
+        if (!signal.aborted) {
+          setIsChecking(false);
+        }
       }
     },
     [],

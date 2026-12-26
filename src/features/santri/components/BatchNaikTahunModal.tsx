@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import { type Santri, type BatchNaikTahunRequest } from "../types";
 import { useBatchNaikTahun } from "../api/mutations/useBatchNaikTahun";
+import { batchNaikTahunSchema } from "../validation/batch-naik-tahun.schema";
 import { useTahunAjaranList } from "@/features/akademik";
 
 export interface BatchNaikTahunModalProps {
@@ -130,9 +131,22 @@ export function BatchNaikTahunModal({
     { NAIK: 0, TETAP: 0, LULUS: 0, KELUAR: 0 } as Record<ActionType, number>
   );
 
+  const hasOverLimit = selectedSantri.length > 100;
+  const nonAktifSantri = selectedSantri.filter((s) => s.status && s.status !== "AKTIF");
+
   const handleSubmit = () => {
     if (!selectedTahunId) {
       toast.error("Pilih tahun ajaran tujuan terlebih dahulu");
+      return;
+    }
+    if (hasOverLimit) {
+      toast.error("Maksimal 100 santri per batch request. Kurangi jumlah pilihan terlebih dahulu.");
+      return;
+    }
+    if (nonAktifSantri.length > 0) {
+      toast.error(
+        `Hanya santri berstatus AKTIF yang dapat diproses (${nonAktifSantri.length} santri non-aktif terpilih).`
+      );
       return;
     }
 
@@ -147,6 +161,12 @@ export function BatchNaikTahunModal({
         };
       }),
     };
+
+    const parsed = batchNaikTahunSchema.safeParse(payload);
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message || "Data batch tidak valid");
+      return;
+    }
 
     executeBatch(payload);
   };
@@ -174,6 +194,19 @@ export function BatchNaikTahunModal({
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {!isConfirming ? (
             <>
+              {(hasOverLimit || nonAktifSantri.length > 0) && (
+                <Alert variant="destructive">
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertTitle className="text-xs font-semibold">Perhatian Sebelum Memproses</AlertTitle>
+                  <AlertDescription className="text-xs">
+                    {hasOverLimit && <p>Maksimal 100 santri per batch (saat ini {selectedSantri.length} dipilih).</p>}
+                    {nonAktifSantri.length > 0 && (
+                      <p>Terdapat {nonAktifSantri.length} santri non-aktif (LULUS/KELUAR/CUTI) dalam pilihan. Batalkan pilihan tersebut terlebih dahulu.</p>
+                    )}
+                  </AlertDescription>
+                </Alert>
+              )}
+
               {/* Step 1: Target School Year */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl border bg-muted/20">
                 <div className="space-y-1.5">
@@ -396,7 +429,7 @@ export function BatchNaikTahunModal({
               <Button
                 type="button"
                 size="sm"
-                disabled={!selectedTahunId || selectedSantri.length === 0}
+                disabled={!selectedTahunId || selectedSantri.length === 0 || hasOverLimit || nonAktifSantri.length > 0}
                 onClick={() => setIsConfirming(true)}
                 className="gap-2"
               >

@@ -20,7 +20,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, Sparkles, User, Users, History } from "lucide-react";
+import { Loader2, User, Users, History } from "lucide-react";
+import { toast } from "sonner";
 import { type Santri, type StatusSantri, STATUS_SANTRI_LABELS } from "@/features/santri/types";
 import { type Halaqah } from "@/features/halaqah/api/halaqahService";
 import { useTargetList } from "@/features/settings";
@@ -84,20 +85,24 @@ export function SantriModal({
     }
   }, [isOpen, selectedSantri]);
 
-  const handleGenerateNIS = () => {
-    const year = new Date().getFullYear();
-    const randomNum = Math.floor(1000 + Math.random() * 9000);
-    setNomorIndukSantri(`NIS-${year}-${randomNum}`);
-  };
-
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const parsedTargetId = targetId === "__none__" ? null : parseInt(targetId, 10);
     const parsedHalaqahId = halaqahId ? parseInt(halaqahId, 10) : undefined;
 
+    if (!namaSantri.trim()) {
+      toast.error(`Nama ${labelSantri.toLowerCase()} wajib diisi`);
+      return;
+    }
+
+    if (isAdmin && !isAutoHalaqah && (!parsedHalaqahId || parsedHalaqahId <= 0)) {
+      toast.error("Pilih halaqah terlebih dahulu");
+      return;
+    }
+
     onSave({
-      nama_santri: namaSantri,
+      nama_santri: namaSantri.trim(),
       nomor_induk_santri: nomorIndukSantri.trim() || null,
       status,
       nomor_telepon: nomorTelepon,
@@ -132,31 +137,21 @@ export function SantriModal({
         {/* Nomor Induk Santri (NIS) & Status */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="grid gap-2">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="nomor_induk_santri">
-                Nomor Induk Santri (NIS)
-                <span className="ml-1 text-xs text-muted-foreground font-normal">(opsional)</span>
-              </Label>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleGenerateNIS}
-                className="h-6 px-1.5 text-xs text-primary hover:text-primary gap-1"
-                title="Generate NIS otomatis"
-              >
-                <Sparkles className="h-3 w-3" />
-                Auto
-              </Button>
-            </div>
+            <Label htmlFor="nomor_induk_santri">
+              Nomor Induk Santri (NIS)
+              <span className="ml-1 text-xs text-muted-foreground font-normal">(opsional)</span>
+            </Label>
             <Input
               id="nomor_induk_santri"
               name="nomor_induk_santri"
               value={nomorIndukSantri}
               onChange={(e) => setNomorIndukSantri(e.target.value)}
-              placeholder="Contoh: NIS-2026-001"
+              placeholder="Kosongkan untuk auto-generate"
               className="font-mono"
             />
+            <p className="text-[11px] text-muted-foreground">
+              Jika dikosongkan, sistem membuat NIS berurutan secara otomatis.
+            </p>
           </div>
 
           <div className="grid gap-2">

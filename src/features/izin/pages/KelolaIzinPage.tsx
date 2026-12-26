@@ -22,7 +22,9 @@ import { StatusIzin, type IzinStatusTab } from "../types";
 export function KelolaIzinPage() {
   const {
     izinList,
+    pagination,
     isLoading,
+    isError,
     counts,
     santriList,
     filterState,
@@ -37,6 +39,7 @@ export function KelolaIzinPage() {
     setSantriFilter,
     setTanggalFilter,
     resetFilters,
+    setPage,
     openApproveDialog,
     openRejectDialog,
     closeApprovalDialog,
@@ -186,13 +189,50 @@ export function KelolaIzinPage() {
         />
 
         {/* Table of Izin */}
-        <IzinTable
-          data={izinList}
-          isLoading={isLoading}
-          canApprove={canApprove}
-          onApprove={openApproveDialog}
-          onReject={openRejectDialog}
-        />
+        {isError ? (
+          <div className="rounded-md border border-destructive/30 bg-card p-10 text-center space-y-3">
+            <p className="text-sm font-medium text-destructive">
+              Gagal memuat daftar izin santri.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => refetchIzin()}>
+              Coba Lagi
+            </Button>
+          </div>
+        ) : (
+          <IzinTable
+            data={izinList}
+            isLoading={isLoading}
+            canApprove={canApprove}
+            onApprove={openApproveDialog}
+            onReject={openRejectDialog}
+          />
+        )}
+
+        {pagination && pagination.totalPages > 1 && (
+          <div className="flex items-center justify-between pt-2">
+            <p className="text-xs text-muted-foreground">
+              Halaman {pagination.page} dari {pagination.totalPages} ({pagination.total} data)
+            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage(pagination.page - 1)}
+                disabled={pagination.page <= 1 || isLoading}
+              >
+                Sebelumnya
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage(pagination.page + 1)}
+                disabled={pagination.page >= pagination.totalPages || isLoading}
+              >
+                Berikutnya
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Dialogs */}

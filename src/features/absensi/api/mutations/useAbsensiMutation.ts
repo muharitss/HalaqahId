@@ -14,18 +14,48 @@ function isOfflineOrNetworkError(error: unknown): boolean {
   return msg.includes("network") || msg.includes("failed to fetch") || msg.includes("timeout");
 }
 
+async function enqueueAbsensiOffline(payloads: AbsensiPayload[]): Promise<void> {
+  for (const item of payloads) {
+    await enqueueOfflineMutation({
+      client_mutation_id: crypto.randomUUID(),
+      type: "ABSENSI_UPSERT",
+      client_recorded_at: new Date().toISOString(),
+      payload: item as unknown as Record<string, unknown>,
+    });
+  }
+  notifyOfflineQueueChanged();
+}
+
 export const useAbsensiMutation = () => {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
   const mutation = useMutation({
-    mutationFn: async (payloads: AbsensiPayload[]) => {
+    mutationFn: async (payloads: AbsensiPayload[]): Promise<{ offlineQueued: boolean }> => {
       if (typeof navigator !== "undefined" && !navigator.onLine) {
-        throw new Error("OFFLINE_MODE");
+        await enqueueAbsensiOffline(payloads);
+        return { offlineQueued: true };
       }
-      await absensiService.catatAbsensi(payloads);
+      try {
+        await absensiService.catatAbsensi(payloads);
+        return { offlineQueued: false };
+      } catch (err) {
+        if (isOfflineOrNetworkError(err)) {
+          try {
+            await enqueueAbsensiOffline(payloads);
+            return { offlineQueued: true };
+          } catch {
+            // Fall through and surface original error
+          }
+        }
+        throw err;
+      }
     },
-    onSuccess: (_, variables) => {
+    onSuccess: (result, variables) => {
+      if (result.offlineQueued) {
+        toast.info("Mode offline: absensi tersimpan lokal & siap disinkronkan saat terhubung kembali.");
+        return;
+      }
       toast.success("Berhasil menyimpan absensi");
       if (variables.length > 0) {
         const firstPayload = variables[0];
@@ -37,24 +67,7 @@ export const useAbsensiMutation = () => {
         });
       }
     },
-    onError: async (err, variables) => {
-      if (isOfflineOrNetworkError(err)) {
-        try {
-          for (const item of variables) {
-            await enqueueOfflineMutation({
-              client_mutation_id: crypto.randomUUID(),
-              type: "ABSENSI_UPSERT",
-              client_recorded_at: new Date().toISOString(),
-              payload: item as unknown as Record<string, unknown>,
-            });
-          }
-          notifyOfflineQueueChanged();
-          toast.info("Mode offline: absensi tersimpan lokal & siap disinkronkan saat terhubung kembali.");
-          return;
-        } catch {
-          // Fall through
-        }
-      }
+    onError: (err) => {
       toast.error(getErrorMessage(err, "Gagal menyimpan absensi"));
     },
   });

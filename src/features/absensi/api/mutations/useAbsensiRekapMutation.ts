@@ -25,7 +25,6 @@ export const useAbsensiRekapMutation = () => {
         id_sesi: payload.id_sesi,
         status: payload.status,
         tanggal: payload.tanggal,
-        keterangan: "-",
       });
       return await absensiService.catatAbsensi(validated);
     },

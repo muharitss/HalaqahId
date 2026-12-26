@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { PermissionGate } from "@/components/ui/PermissionGate";
 import {
   Dialog,
   DialogContent,
@@ -53,6 +54,12 @@ export function SantriDetailModal({
   onPindahHalaqahClick,
 }: SantriDetailModalProps) {
   const [activeTab, setActiveTab] = useState<string>(initialTab);
+
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, santri?.id_santri, initialTab]);
 
   if (!santri) return null;
 
@@ -111,27 +118,31 @@ export function SantriDetailModal({
             </div>
 
             <div className="flex items-center gap-2">
-              {onPindahHalaqahClick && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => onPindahHalaqahClick(santri)}
-                  className="gap-1.5 h-8 text-xs"
-                >
-                  <ArrowRightLeft className="h-3.5 w-3.5" />
-                  Pindah <Term code="HALAQAH" />
-                </Button>
+              {onPindahHalaqahClick && (!santri.status || santri.status === "AKTIF") && (
+                <PermissionGate permission="santri:edit-all">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onPindahHalaqahClick(santri)}
+                    className="gap-1.5 h-8 text-xs"
+                  >
+                    <ArrowRightLeft className="h-3.5 w-3.5" />
+                    Pindah <Term code="HALAQAH" />
+                  </Button>
+                </PermissionGate>
               )}
               {onEditClick && (
-                <Button
-                  size="sm"
-                  variant="default"
-                  onClick={() => onEditClick(santri)}
-                  className="gap-1.5 h-8 text-xs"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  Edit Profil
-                </Button>
+                <PermissionGate permission="santri.update">
+                  <Button
+                    size="sm"
+                    variant="default"
+                    onClick={() => onEditClick(santri)}
+                    className="gap-1.5 h-8 text-xs"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Edit Profil
+                  </Button>
+                </PermissionGate>
               )}
             </div>
           </div>
