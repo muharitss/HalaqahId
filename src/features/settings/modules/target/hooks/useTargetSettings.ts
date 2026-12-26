@@ -16,7 +16,7 @@ import type { TargetSekolah } from "@/types/domain/target";
 
 export function useTargetSettings() {
   const navigate = useNavigate();
-  const { data: targets = [], isLoading } = useTargetList();
+  const { data: targets = [], isLoading, error } = useTargetList();
   const createMutation = useCreateTarget();
   const updateMutation = useUpdateTarget();
   const deleteMutation = useDeleteTarget();
@@ -105,18 +105,26 @@ export function useTargetSettings() {
       arah: values.arah || "BEBAS",
     };
 
-    if (editingTarget) {
-      await updateMutation.mutateAsync({ id: editingTarget.id_target, data: payload });
-    } else {
-      await createMutation.mutateAsync(payload);
+    try {
+      if (editingTarget) {
+        await updateMutation.mutateAsync({ id: editingTarget.id_target, data: payload });
+      } else {
+        await createMutation.mutateAsync(payload);
+      }
+      setIsFormOpen(false);
+    } catch {
+      // Error toast is already handled by mutation onError
     }
-    setIsFormOpen(false);
   };
 
   const handleDelete = async () => {
     if (!deletingTarget) return;
-    await deleteMutation.mutateAsync(deletingTarget.id_target);
-    setDeletingTarget(null);
+    try {
+      await deleteMutation.mutateAsync(deletingTarget.id_target);
+      setDeletingTarget(null);
+    } catch {
+      // Error toast is already handled by mutation onError
+    }
   };
 
   const isPending = createMutation.isPending || updateMutation.isPending;
@@ -125,6 +133,7 @@ export function useTargetSettings() {
     navigate,
     targets,
     isLoading,
+    error,
     isFormOpen,
     setIsFormOpen,
     editingTarget,

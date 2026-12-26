@@ -45,7 +45,17 @@ export function ExamReportView({ schedules }: ExamReportViewProps) {
     };
   }, [selectedJadwalId, filterLulus]);
 
-  const { data: reportData, isLoading } = useQuery({
+  const { data: allSchedules = [] } = useQuery<ExamSchedule[]>({
+    queryKey: ["exam-schedules-all"],
+    queryFn: async () => {
+      const res = await ujianService.getExamSchedules();
+      return (res.data || []) as ExamSchedule[];
+    },
+  });
+
+  const scheduleOptions = allSchedules.length > 0 ? allSchedules : schedules;
+
+  const { data: reportData, isLoading, isError, error } = useQuery({
     queryKey: ["exam-report", queryParams],
     queryFn: async () => {
       const res = await ujianService.getExamReport(queryParams);
@@ -88,7 +98,7 @@ export function ExamReportView({ schedules }: ExamReportViewProps) {
       });
     });
 
-    const entries = Object.values(kriteriaMap).map((item) => {
+    const entries = Object.entries(kriteriaMap).map(([key, item]) => {
       const total = item.scores.reduce((a, b) => a + b, 0);
       const avg = item.scores.length > 0 ? total / item.scores.length : 0;
       const pct = item.skalaMax > 0 ? (avg / item.skalaMax) * 100 : 0;
@@ -96,6 +106,7 @@ export function ExamReportView({ schedules }: ExamReportViewProps) {
       const max = item.scores.length > 0 ? Math.max(...item.scores) : 0;
 
       return {
+        key,
         nama: item.nama,
         bobot: item.bobot,
         skalaMax: item.skalaMax,
@@ -135,7 +146,7 @@ export function ExamReportView({ schedules }: ExamReportViewProps) {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="ALL">Semua Sesi Ujian</SelectItem>
-              {schedules.map((s) => (
+              {scheduleOptions.map((s) => (
                 <SelectItem key={s.id_jadwal} value={s.id_jadwal.toString()}>
                   {s.judul_jadwal}
                 </SelectItem>
@@ -253,7 +264,7 @@ export function ExamReportView({ schedules }: ExamReportViewProps) {
           <CardContent className="p-4 space-y-4">
             <div className="space-y-3">
               {rubrikComparison.map((item) => (
-                <div key={item.nama} className="space-y-1.5">
+                <div key={item.key} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-foreground">{item.nama}</span>
@@ -315,6 +326,10 @@ export function ExamReportView({ schedules }: ExamReportViewProps) {
               {[...Array(4)].map((_, i) => (
                 <Skeleton key={i} className="h-9 w-full" />
               ))}
+            </div>
+          ) : isError ? (
+            <div className="py-12 px-6 text-center text-xs text-destructive font-medium">
+              Gagal memuat laporan ujian: {error instanceof Error ? error.message : "Terjadi kesalahan"}
             </div>
           ) : results.length === 0 ? (
             <div className="py-12 text-center text-xs text-muted-foreground">

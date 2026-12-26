@@ -7,11 +7,15 @@ import type { CustomField } from "../types/form-setoran.types";
 
 export type { CustomField };
 
+const FIELD_ID_REGEX = /^[a-z][a-z0-9_]{0,63}$/;
+const RESERVED_FIELD_KEYS = new Set(["__proto__", "constructor", "prototype", "toString", "valueOf"]);
+
 export function useFormSetoranSettings() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [fields, setFields] = useState<CustomField[]>([]);
+  const [isDirty, setIsDirty] = useState(false);
   const [isAddOpen, setIsAddOpen] = useState(false);
 
   // Form states for new field
@@ -21,23 +25,25 @@ export function useFormSetoranSettings() {
   const [newFieldRequired, setNewFieldRequired] = useState(false);
   const [newFieldOptionsString, setNewFieldOptionsString] = useState("");
 
-  const { data: profileData, isLoading } = useQuery({
+  const { data: profileData, isLoading, isError, error } = useQuery({
     queryKey: ["schoolProfile"],
     queryFn: () => sekolahService.getProfile(),
   });
 
   useEffect(() => {
-    if (profileData?.data?.form_setoran_config) {
+    if (isDirty || isError || !profileData) return;
+    if (Array.isArray(profileData?.data?.form_setoran_config)) {
       setFields(profileData.data.form_setoran_config as CustomField[]);
     } else {
       setFields([]);
     }
-  }, [profileData]);
+  }, [profileData, isDirty, isError]);
 
   const saveMutation = useMutation({
     mutationFn: (newConfig: CustomField[]) =>
       sekolahService.updateProfile({ form_setoran_config: newConfig }),
     onSuccess: () => {
+      setIsDirty(false);
       toast.success("Pengaturan form setoran berhasil disimpan!");
       queryClient.invalidateQueries({ queryKey: ["schoolProfile"] });
       queryClient.invalidateQueries({ queryKey: ["profil-sekolah"] });
@@ -49,9 +55,20 @@ export function useFormSetoranSettings() {
 
   const handleAddField = () => {
     // Validasi ID
-    const formattedId = newFieldId.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+    const formattedId = newFieldId
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, "_")
+      .replace(/_+/g, "_")
+      .replace(/^_+|_+$/g, "");
     if (!formattedId) {
       toast.error("ID Field tidak boleh kosong");
+      return;
+    }
+    if (!FIELD_ID_REGEX.test(formattedId) || RESERVED_FIELD_KEYS.has(formattedId)) {
+      toast.error(
+        "ID Field harus diawali huruf kecil, hanya berisi huruf kecil/angka/underscore (maks 64 karakter), dan bukan kata tercadang"
+      );
       return;
     }
     if (fields.some((f) => f.id === formattedId)) {
@@ -82,7 +99,8 @@ export function useFormSetoranSettings() {
       fieldToAdd.options = options;
     }
 
-    setFields([...fields, fieldToAdd]);
+    setFields((prev) => [...prev, fieldToAdd]);
+    setIsDirty(true);
     setIsAddOpen(false);
 
     // Reset Form
@@ -96,17 +114,23 @@ export function useFormSetoranSettings() {
   };
 
   const handleRemoveField = (id: string) => {
-    setFields(fields.filter((f) => f.id !== id));
+    setFields((prev) => prev.filter((f) => f.id !== id));
+    setIsDirty(true);
     toast.success("Field dihapus dari daftar sementara");
   };
 
   const handleSaveConfig = () => {
+    if (isError) {
+      toast.error("Profil sekolah gagal dimuat. Muat ulang halaman sebelum menyimpan.");
+      return;
+    }
     saveMutation.mutate(fields);
   };
 
   return {
     navigate,
     fields,
+    isDirty,
     isAddOpen,
     setIsAddOpen,
     newFieldId,
@@ -120,6 +144,8 @@ export function useFormSetoranSettings() {
     newFieldOptionsString,
     setNewFieldOptionsString,
     isLoading,
+    isError,
+    error,
     isSaving: saveMutation.isPending,
     handleAddField,
     handleRemoveField,

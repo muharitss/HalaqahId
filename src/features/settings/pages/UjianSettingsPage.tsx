@@ -52,6 +52,7 @@ export default function UjianSettingsPage() {
     setIsJadwalModalOpen,
     isEditJadwalOpen,
     setIsEditJadwalOpen,
+    selectedSchedule,
     jadwalTitle,
     setJadwalTitle,
     jadwalTemplateId,
@@ -261,6 +262,7 @@ export default function UjianSettingsPage() {
         setIsJadwalModalOpen={setIsJadwalModalOpen}
         isEditJadwalOpen={isEditJadwalOpen}
         setIsEditJadwalOpen={setIsEditJadwalOpen}
+        selectedSchedule={selectedSchedule}
         jadwalTitle={jadwalTitle}
         setJadwalTitle={setJadwalTitle}
         jadwalTemplateId={jadwalTemplateId}

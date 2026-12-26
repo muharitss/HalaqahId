@@ -464,7 +464,7 @@ export function ExamTemplateForm({
                     {examMode === "SINGLE_PASS" ? (
                       <div className="space-y-1">
                         <span className="text-[8px] font-extrabold text-primary font-mono uppercase block">
-                          Â» Variabel Input:
+                          » Variabel Input:
                         </span>
                         <div className="flex flex-wrap gap-1">
                           {schemaFields
@@ -487,7 +487,7 @@ export function ExamTemplateForm({
                         .map((field) => (
                           <div key={field.key} className="space-y-1">
                             <span className="text-[8px] font-extrabold text-primary font-mono uppercase block">
-                              Â» {field.label}:
+                              » {field.label}:
                             </span>
                             <div className="flex flex-wrap gap-1">
                               {["total", "avg", "max", "min"].map((op) => {
@@ -692,7 +692,7 @@ export function ExamTemplateForm({
                         Simulasi Nilai
                       </span>
                       <span className="text-base font-black text-primary mt-0.5">
-                        {simulationResult.success ? simulationResult.result : "â€”"}
+                        {simulationResult.success ? simulationResult.result : "—"}
                       </span>
                     </div>
                   </div>

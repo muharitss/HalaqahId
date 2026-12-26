@@ -310,7 +310,12 @@ export function TargetDialog({
                           value={field.value ?? ""}
                           onChange={(e) => {
                             const val = e.target.value;
-                            field.onChange(val === "" ? null : parseInt(val, 10));
+                            if (val === "") {
+                              field.onChange(null);
+                              return;
+                            }
+                            const parsed = parseInt(val, 10);
+                            field.onChange(Number.isNaN(parsed) ? null : parsed);
                           }}
                         />
                       </FormControl>
@@ -334,7 +339,12 @@ export function TargetDialog({
                           value={field.value ?? ""}
                           onChange={(e) => {
                             const val = e.target.value;
-                            field.onChange(val === "" ? null : parseInt(val, 10));
+                            if (val === "") {
+                              field.onChange(null);
+                              return;
+                            }
+                            const parsed = parseInt(val, 10);
+                            field.onChange(Number.isNaN(parsed) ? null : parsed);
                           }}
                         />
                       </FormControl>

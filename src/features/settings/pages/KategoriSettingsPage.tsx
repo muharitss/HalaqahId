@@ -61,10 +61,16 @@ export default function KategoriSettingsPage() {
           <Button 
             size="sm" 
             onClick={() => { resetForm(); setIsCreateOpen(true); }}
+            disabled={kategoriList.length >= 2}
+            title={
+              kategoriList.length >= 2
+                ? "Maksimal 2 kategori aktif diperbolehkan per sekolah"
+                : undefined
+            }
             className="font-semibold text-xs h-9 gap-1.5 shadow-sm"
           >
             <Plus className="h-4 w-4" />
-            Tambah Kategori
+            {kategoriList.length >= 2 ? "Batas 2 Kategori Tercapai" : "Tambah Kategori"}
           </Button>
         </div>
       </div>

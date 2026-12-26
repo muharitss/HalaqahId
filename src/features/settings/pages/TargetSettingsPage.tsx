@@ -17,6 +17,7 @@ export default function TargetSettingsPage() {
     navigate,
     targets,
     isLoading,
+    error,
     isFormOpen,
     setIsFormOpen,
     editingTarget,
@@ -68,6 +69,7 @@ export default function TargetSettingsPage() {
       <TargetList
         targets={targets}
         isLoading={isLoading}
+        error={error}
         openCreate={openCreate}
         openEdit={openEdit}
         setDeletingTarget={setDeletingTarget}
@@ -93,7 +95,12 @@ export default function TargetSettingsPage() {
       </div>
 
       {/* Delete Confirmation */}
-      <AlertDialog open={!!deletingTarget} onOpenChange={() => setDeletingTarget(null)}>
+      <AlertDialog
+        open={!!deletingTarget}
+        onOpenChange={(open) => {
+          if (!open && !isDeleting) setDeletingTarget(null);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Hapus Target?</AlertDialogTitle>
@@ -105,9 +112,13 @@ export default function TargetSettingsPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel disabled={isDeleting}>Batal</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDelete}
+              disabled={isDeleting}
+              onClick={(e) => {
+                e.preventDefault();
+                void handleDelete();
+              }}
               className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
             >
               {isDeleting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}

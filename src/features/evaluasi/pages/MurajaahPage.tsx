@@ -18,42 +18,99 @@ export default function MurajaahPage() {
     taqwim: "85",
     mistakes: "1",
   });
+  const [submittedSrsParams, setSubmittedSrsParams] = useState({
+    interval: 3,
+    ease: 2.5,
+    taqwim: 85,
+    mistakes: 1,
+  });
   const [mutasyabihatQuery, setMutasyabihatQuery] = useState("");
   const [searchSubmitted, setSearchSubmitted] = useState("");
   const [audioFileName, setAudioFileName] = useState("rekaman-murajaah.webm");
+  const [audioContentType, setAudioContentType] = useState("audio/webm");
 
-  const { data: srsResult, isLoading: loadingSrs, refetch: recalcSrs } = useQuery({
-    queryKey: ["murajaah-srs", srsInput],
-    queryFn: () =>
-      evaluasiService.simulateSrsQueue({
-        interval: Number(srsInput.interval) || 1,
-        ease: Number(srsInput.ease) || 2.5,
-        taqwim: Number(srsInput.taqwim) || 0,
-        mistakes: Number(srsInput.mistakes) || 0,
-      }),
+  const {
+    data: srsResult,
+    isLoading: loadingSrs,
+    isFetching: fetchingSrs,
+    isError: isSrsError,
+    error: srsError,
+  } = useQuery({
+    queryKey: ["murajaah-srs", submittedSrsParams],
+    queryFn: () => evaluasiService.simulateSrsQueue(submittedSrsParams),
   });
 
-  const { data: mutasyabihatResults = [], isFetching: searchingMutasyabihat } = useQuery({
+  const handleRecalcSrs = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const interval = Number(srsInput.interval);
+    const ease = Number(srsInput.ease);
+    const taqwim = Number(srsInput.taqwim);
+    const mistakes = Number(srsInput.mistakes);
+
+    if (!Number.isFinite(interval) || interval < 1 || interval > 365) {
+      toast.error("Interval harus antara 1 dan 365 hari");
+      return;
+    }
+    if (!Number.isFinite(ease) || ease < 1.3 || ease > 3.0) {
+      toast.error("Ease Factor harus antara 1.3 dan 3.0");
+      return;
+    }
+    if (!Number.isFinite(taqwim) || taqwim < 0 || taqwim > 100) {
+      toast.error("Skor Taqwim harus antara 0 dan 100");
+      return;
+    }
+    if (!Number.isFinite(mistakes) || mistakes < 0 || mistakes > 1000) {
+      toast.error("Jumlah kesalahan harus >= 0");
+      return;
+    }
+
+    setSubmittedSrsParams({
+      interval: Math.floor(interval),
+      ease,
+      taqwim,
+      mistakes: Math.floor(mistakes),
+    });
+  };
+
+  const {
+    data: mutasyabihatResults = [],
+    isFetching: searchingMutasyabihat,
+    isError: isMutasyabihatError,
+    error: mutasyabihatError,
+  } = useQuery({
     queryKey: ["murajaah-mutasyabihat", searchSubmitted],
     queryFn: () => evaluasiService.searchMutasyabihat(searchSubmitted),
+    enabled: Boolean(searchSubmitted),
   });
 
   const presignMutation = useMutation({
-    mutationFn: () =>
-      evaluasiService.presignAudioSetoran({
-        file_name: audioFileName.trim() || "setoran.webm",
-        content_type: "audio/webm",
-      }),
+    mutationFn: () => {
+      const cleanName = audioFileName.trim();
+      if (!cleanName) {
+        throw new Error("Nama file audio wajib diisi");
+      }
+      return evaluasiService.presignAudioSetoran({
+        file_name: cleanName,
+        content_type: audioContentType,
+      });
+    },
     onSuccess: () => {
       toast.success("URL unggah audio terenkripsi berhasil disiapkan");
     },
     onError: (err: unknown) => {
       toast.error(
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          (err instanceof Error ? err.message : "") ||
           "Gagal membuat pre-signed URL audio"
       );
     },
   });
+
+  const formatDueDate = (raw?: string) => {
+    if (!raw) return "-";
+    const d = new Date(raw);
+    return Number.isNaN(d.getTime()) ? "-" : format(d, "dd MMM yyyy, HH:mm");
+  };
 
   const priorityColor = (priority?: string) => {
     if (priority === "HIGH") return "destructive";
@@ -131,8 +188,9 @@ export default function MurajaahPage() {
                     />
                   </div>
                 </div>
-                <Button onClick={() => recalcSrs()} className="w-full" size="sm">
-                  <Sparkles className="h-4 w-4 mr-2" /> Hitung Ulang Jadwal Murajaah
+                <Button onClick={() => handleRecalcSrs()} disabled={fetchingSrs} className="w-full" size="sm">
+                  {fetchingSrs ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Sparkles className="h-4 w-4 mr-2" />}
+                  Hitung Ulang Jadwal Murajaah
                 </Button>
               </CardContent>
             </Card>
@@ -148,6 +206,12 @@ export default function MurajaahPage() {
                 {loadingSrs ? (
                   <div className="py-10 flex items-center justify-center gap-2 text-muted-foreground text-sm">
                     <Loader2 className="h-4 w-4 animate-spin" /> Menghitung algoritma SM-2...
+                  </div>
+                ) : isSrsError ? (
+                  <div className="py-8 text-center text-sm text-destructive">
+                    Gagal menghitung jadwal SRS:{" "}
+                    {(srsError as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+                      (srsError instanceof Error ? srsError.message : "Terjadi kesalahan")}
                   </div>
                 ) : srsResult ? (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -172,7 +236,7 @@ export default function MurajaahPage() {
                     <div className="rounded-lg border p-4 bg-muted/20">
                       <p className="text-xs text-muted-foreground">Jatuh Tempo Murajaah</p>
                       <p className="text-sm font-semibold mt-1">
-                        {format(new Date(srsResult.nextMurajaahDue), "dd MMM yyyy, HH:mm")}
+                        {formatDueDate(srsResult.nextMurajaahDue)}
                       </p>
                     </div>
                   </div>
@@ -211,6 +275,16 @@ export default function MurajaahPage() {
 
               {searchingMutasyabihat ? (
                 <div className="py-8 text-center text-sm text-muted-foreground">Mencari ayat mutasyabihat...</div>
+              ) : isMutasyabihatError ? (
+                <div className="py-8 text-center text-sm text-destructive border border-destructive/30 bg-destructive/5 rounded-md">
+                  Gagal mencari ayat mutasyabihat:{" "}
+                  {(mutasyabihatError as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+                    (mutasyabihatError instanceof Error ? mutasyabihatError.message : "Terjadi kesalahan")}
+                </div>
+              ) : !searchSubmitted ? (
+                <div className="py-8 text-center text-xs text-muted-foreground border rounded-md border-dashed">
+                  Masukkan potongan ayat Arab atau nama surah (contoh: Al-Baqarah, Al-Kafirun, atau أولئك على هدى) lalu klik Cari.
+                </div>
               ) : mutasyabihatResults.length === 0 ? (
                 <div className="py-8 text-center text-xs text-muted-foreground border rounded-md border-dashed">
                   Belum ada pasangan mutasyabihat yang cocok. Coba kata kunci atau potongan ayat lain.
@@ -270,6 +344,18 @@ export default function MurajaahPage() {
                   onChange={(e) => setAudioFileName(e.target.value)}
                   placeholder="rekaman-murajaah.webm"
                 />
+                <select
+                  aria-label="Format audio"
+                  value={audioContentType}
+                  onChange={(e) => setAudioContentType(e.target.value)}
+                  className="h-9 rounded-md border bg-background px-3 text-xs"
+                >
+                  <option value="audio/webm">audio/webm</option>
+                  <option value="audio/mpeg">audio/mpeg (MP3)</option>
+                  <option value="audio/mp4">audio/mp4 (M4A)</option>
+                  <option value="audio/ogg">audio/ogg</option>
+                  <option value="audio/wav">audio/wav</option>
+                </select>
                 <Button onClick={() => presignMutation.mutate()} disabled={presignMutation.isPending}>
                   {presignMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                   Generate URL Unggah

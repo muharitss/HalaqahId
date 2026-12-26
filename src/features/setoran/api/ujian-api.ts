@@ -112,6 +112,7 @@ export interface ExamSchedule {
   periode_start: string;
   periode_end: string;
   status: "DRAFT" | "AKTIF" | "SELESAI" | "DIBATALKAN";
+  is_snapshot_locked?: boolean;
   catatan?: string;
   template?: {
     nama_template: string;

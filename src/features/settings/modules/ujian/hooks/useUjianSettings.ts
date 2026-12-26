@@ -8,8 +8,8 @@ import {
   ujianService,
 } from "@/features/setoran/api/ujian-api";
 import { toast } from "sonner";
-import { format, parseISO, startOfMonth, endOfMonth, startOfWeek, endOfWeek } from "date-fns";
-import { evaluateFormula, type SchemaField } from "../utils/evaluateFormula";
+import { addDays, format, parseISO, startOfMonth, endOfMonth, startOfWeek, endOfWeek } from "date-fns";
+import { evaluateFormula, validateFormulaSyntax, type SchemaField } from "../utils/evaluateFormula";
 
 export type { SchemaField };
 
@@ -239,6 +239,11 @@ export function useUjianSettings() {
   const lockSnapshotMutation = useMutation({
     mutationFn: (id: number) => ujianService.lockSnapshot(id),
     onSuccess: (res: any) => {
+      queryClient.invalidateQueries({ queryKey: ["exam-schedules"] });
+      queryClient.invalidateQueries({ queryKey: ["exam-schedules-all"] });
+      setSelectedSchedule((prev) =>
+        prev ? { ...prev, is_snapshot_locked: true } : prev
+      );
       toast.success(
         `Snapshot berhasil dikunci untuk ${res.data?.santri_count || 0} santri!`,
       );
@@ -493,8 +498,10 @@ export function useUjianSettings() {
   }, [simQuestions, examMode]);
 
   const simulationResult = useMemo(() => {
-    if (!formulaExpression.trim())
-      return { success: false, result: 0, error: "Rumus kosong" };
+    const syntax = validateFormulaSyntax(formulaExpression);
+    if (!syntax.valid) {
+      return { success: false, result: 0, error: syntax.error || "Rumus tidak valid" };
+    }
     try {
       const value = evaluateFormula(formulaExpression, simContext);
       const normalizedValue = Math.max(
@@ -502,7 +509,7 @@ export function useUjianSettings() {
         Math.min(100, Math.round(value * 100) / 100),
       );
       return { success: true, result: normalizedValue, error: null };
-    } catch (err: any) {
+    } catch {
       return { success: false, result: 0, error: "Rumus tidak valid" };
     }
   }, [formulaExpression, simContext]);
@@ -551,6 +558,12 @@ export function useUjianSettings() {
       return;
     }
 
+    const keys = schemaFields.map((f) => f.key.trim());
+    if (new Set(keys).size !== keys.length) {
+      toast.warning("Setiap key variabel kriteria harus unik (tidak boleh duplikat)");
+      return;
+    }
+
     const payload = {
       nama_template: namaUjian,
       jenis_ujian: examMode,
@@ -589,7 +602,7 @@ export function useUjianSettings() {
     let day = start;
     while (day <= end) {
       days.push(day);
-      day = new Date(day.getTime() + 24 * 60 * 60 * 1000);
+      day = addDays(day, 1);
     }
     return days;
   }, [currentMonth]);
@@ -612,13 +625,28 @@ export function useUjianSettings() {
       toast.warning("Silakan pilih templat ujian");
       return;
     }
+    if (!jadwalDate || !periodeStart || !periodeEnd) {
+      toast.warning("Tanggal ujian dan periode wajib diisi");
+      return;
+    }
+    const dUjian = new Date(jadwalDate);
+    const dStart = new Date(periodeStart);
+    const dEnd = new Date(periodeEnd);
+    if (Number.isNaN(dUjian.getTime()) || Number.isNaN(dStart.getTime()) || Number.isNaN(dEnd.getTime())) {
+      toast.warning("Format tanggal ujian atau periode tidak valid");
+      return;
+    }
+    if (dStart > dEnd) {
+      toast.warning("Periode awal tidak boleh melebihi periode akhir");
+      return;
+    }
 
     const payload = {
       id_template: Number(jadwalTemplateId),
       judul_jadwal: jadwalTitle,
-      tanggal_ujian: new Date(jadwalDate).toISOString(),
-      periode_start: new Date(periodeStart).toISOString(),
-      periode_end: new Date(periodeEnd).toISOString(),
+      tanggal_ujian: dUjian.toISOString(),
+      periode_start: dStart.toISOString(),
+      periode_end: dEnd.toISOString(),
       status: jadwalStatus,
       catatan: jadwalNotes,
     };
@@ -642,13 +670,32 @@ export function useUjianSettings() {
   const handleUpdateJadwal = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSchedule) return;
+    if (!jadwalTitle.trim()) {
+      toast.warning("Judul jadwal wajib diisi");
+      return;
+    }
+    if (!jadwalDate || !periodeStart || !periodeEnd) {
+      toast.warning("Tanggal ujian dan periode wajib diisi");
+      return;
+    }
+    const dUjian = new Date(jadwalDate);
+    const dStart = new Date(periodeStart);
+    const dEnd = new Date(periodeEnd);
+    if (Number.isNaN(dUjian.getTime()) || Number.isNaN(dStart.getTime()) || Number.isNaN(dEnd.getTime())) {
+      toast.warning("Format tanggal ujian atau periode tidak valid");
+      return;
+    }
+    if (dStart > dEnd) {
+      toast.warning("Periode awal tidak boleh melebihi periode akhir");
+      return;
+    }
 
     const payload = {
       judul_jadwal: jadwalTitle,
       id_template: Number(jadwalTemplateId),
-      tanggal_ujian: new Date(jadwalDate).toISOString(),
-      periode_start: new Date(periodeStart).toISOString(),
-      periode_end: new Date(periodeEnd).toISOString(),
+      tanggal_ujian: dUjian.toISOString(),
+      periode_start: dStart.toISOString(),
+      periode_end: dEnd.toISOString(),
       status: jadwalStatus,
       catatan: jadwalNotes,
     };

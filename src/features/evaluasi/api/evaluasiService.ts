@@ -20,6 +20,7 @@ export interface MutasyabihatItem {
 
 export interface AudioPresignResult {
   uploadUrl: string;
+  url?: string;
   storageKey: string;
   encryptedAtRest?: boolean;
   expiresInSeconds?: number;
@@ -159,7 +160,11 @@ export const evaluasiService = {
     content_type?: string;
   }): Promise<AudioPresignResult> => {
     const res = await axiosClient.post<ApiResponse<AudioPresignResult>>("/murajaah/audio-presign", payload);
-    return res.data.data;
+    const data = res.data.data;
+    return {
+      ...data,
+      uploadUrl: data.uploadUrl || data.url || "",
+    };
   },
 
   // ── Rapor ────────────────────────────────────────────────────────────────
@@ -195,11 +200,26 @@ export const evaluasiService = {
     judul?: string;
     periode_awal?: string;
     periode_akhir?: string;
-  }): Promise<{ total_generated: number; generated?: number }> => {
-    const res = await axiosClient.post<ApiResponse<{ total_generated: number; generated?: number }>>(
-      "/rapor/batch-generate",
-      payload
-    );
+  }): Promise<{
+    total_santri?: number;
+    success_count?: number;
+    failed_count?: number;
+    total_generated?: number;
+    generated?: number;
+    results?: unknown[];
+    errors?: Array<{ id_santri: number; nama_santri: string; error: string }>;
+  }> => {
+    const res = await axiosClient.post<
+      ApiResponse<{
+        total_santri?: number;
+        success_count?: number;
+        failed_count?: number;
+        total_generated?: number;
+        generated?: number;
+        results?: unknown[];
+        errors?: Array<{ id_santri: number; nama_santri: string; error: string }>;
+      }>
+    >("/rapor/batch-generate", payload);
     return res.data.data;
   },
 
@@ -232,7 +252,8 @@ export const evaluasiService = {
 
   verifyIjazahPublic: async (nomor: string): Promise<IjazahVerificationResult> => {
     const res = await axiosClient.get<ApiResponse<IjazahVerificationResult>>(
-      `/ijazah/${encodeURIComponent(nomor)}/verify`
+      "/ijazah/verify",
+      { params: { nomor } }
     );
     return res.data.data;
   },

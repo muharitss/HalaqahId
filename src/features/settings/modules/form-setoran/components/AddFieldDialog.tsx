@@ -1,3 +1,4 @@
+import { useState, useEffect } from "react";
 import { HelpCircle, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,6 +52,14 @@ export function AddFieldDialog({
   setNewFieldRequired,
   handleAddField,
 }: AddFieldDialogProps) {
+  const [isIdManuallyEdited, setIsIdManuallyEdited] = useState(false);
+
+  useEffect(() => {
+    if (!isAddOpen) {
+      setIsIdManuallyEdited(false);
+    }
+  }, [isAddOpen]);
+
   return (
     <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
       <DialogTrigger asChild>
@@ -75,11 +84,15 @@ export function AddFieldDialog({
               placeholder="Contoh: Status Lancar, Jumlah Salah"
               value={newFieldLabel}
               onChange={(e) => {
-                setNewFieldLabel(e.target.value);
-                // Auto generate ID if not manually changed
-                if (!newFieldId) {
+                const value = e.target.value;
+                setNewFieldLabel(value);
+                if (!isIdManuallyEdited) {
                   setNewFieldId(
-                    e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "_"),
+                    value
+                      .toLowerCase()
+                      .replace(/[^a-z0-9_]/g, "_")
+                      .replace(/_+/g, "_")
+                      .replace(/^_+|_+$/g, ""),
                   );
                 }
               }}
@@ -94,7 +107,10 @@ export function AddFieldDialog({
               id="field-id"
               placeholder="Contoh: status_lancar, jumlah_salah"
               value={newFieldId}
-              onChange={(e) => setNewFieldId(e.target.value)}
+              onChange={(e) => {
+                setIsIdManuallyEdited(true);
+                setNewFieldId(e.target.value);
+              }}
             />
             <p className="text-[10px] text-muted-foreground flex items-center gap-1">
               <HelpCircle size={10} />

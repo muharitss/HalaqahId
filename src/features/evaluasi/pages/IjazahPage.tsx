@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -44,6 +44,19 @@ export default function IjazahPage() {
     ? Number(selectedSantriId)
     : santriList[0]?.id_santri;
 
+  const resetIssueForm = () => {
+    setIssueForm({
+      id_hasil_ujian: "",
+      total_juz: "30",
+      predikat: "Mumtaz",
+      file_sertifikat_url: "",
+    });
+  };
+
+  useEffect(() => {
+    resetIssueForm();
+  }, [activeSantriId]);
+
   const {
     data: ijazahList = [],
     isLoading,
@@ -62,18 +75,44 @@ export default function IjazahPage() {
   });
 
   const paywallInfo = extractSubscriptionError(ijazahError);
+  const issuedHasilIds = useMemo(
+    () => new Set(ijazahList.map((ij) => ij.id_hasil_ujian)),
+    [ijazahList]
+  );
+  const passedUjianHistory = useMemo(
+    () => ujianHistory.filter((u) => u.is_lulus),
+    [ujianHistory]
+  );
 
   const issueMutation = useMutation({
-    mutationFn: () =>
-      evaluasiService.createIjazah({
+    mutationFn: () => {
+      const parsedJuz = issueForm.total_juz ? Number(issueForm.total_juz) : 30;
+      if (!Number.isInteger(parsedJuz) || parsedJuz < 1 || parsedJuz > 30) {
+        throw new Error("Total Juz harus berupa bilangan bulat 1–30");
+      }
+      const trimmedUrl = issueForm.file_sertifikat_url.trim();
+      if (trimmedUrl) {
+        let validHttps = false;
+        try {
+          validHttps = new URL(trimmedUrl).protocol === "https:";
+        } catch {
+          validHttps = false;
+        }
+        if (!validHttps) {
+          throw new Error("URL sertifikat harus berupa URL valid dengan protokol https://");
+        }
+      }
+      return evaluasiService.createIjazah({
         id_hasil_ujian: Number(issueForm.id_hasil_ujian),
-        total_juz: issueForm.total_juz ? Number(issueForm.total_juz) : undefined,
+        total_juz: parsedJuz,
         predikat: issueForm.predikat.trim() || undefined,
-        file_sertifikat_url: issueForm.file_sertifikat_url.trim() || undefined,
-      }),
+        file_sertifikat_url: trimmedUrl || undefined,
+      });
+    },
     onSuccess: () => {
       toast.success("Ijazah / Syahadah berhasil diterbitkan");
       setIssueOpen(false);
+      resetIssueForm();
       void queryClient.invalidateQueries({ queryKey: ["santri-ijazah", activeSantriId] });
     },
     onError: (err: unknown) => {
@@ -81,6 +120,7 @@ export default function IjazahPage() {
       toast.error(
         sub?.message ||
           (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          (err instanceof Error ? err.message : "") ||
           "Gagal menerbitkan ijazah"
       );
     },
@@ -140,6 +180,12 @@ export default function IjazahPage() {
               <div className="py-10 flex items-center justify-center gap-2 text-muted-foreground text-sm">
                 <Loader2 className="h-4 w-4 animate-spin" /> Memuat daftar ijazah...
               </div>
+            ) : ijazahError ? (
+              <div className="py-10 text-center text-sm text-destructive border border-destructive/30 bg-destructive/5 rounded-md">
+                Gagal memuat daftar ijazah:{" "}
+                {(ijazahError as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+                  (ijazahError instanceof Error ? ijazahError.message : "Terjadi kesalahan")}
+              </div>
             ) : ijazahList.length === 0 ? (
               <div className="py-10 text-center text-xs text-muted-foreground border rounded-md border-dashed">
                 Belum ada ijazah yang diterbitkan untuk santri ini.
@@ -172,7 +218,7 @@ export default function IjazahPage() {
                         <TableCell className="text-right">
                           <Button asChild variant="outline" size="sm" className="h-7 text-xs">
                             <a
-                              href={`/ijazah/verify/${encodeURIComponent(ij.nomor_ijazah)}`}
+                              href={`/ijazah/verify?nomor=${encodeURIComponent(ij.nomor_ijazah)}`}
                               target="_blank"
                               rel="noreferrer"
                             >
@@ -205,13 +251,25 @@ export default function IjazahPage() {
               >
                 <SelectTrigger><SelectValue placeholder="Pilih hasil ujian yang lulus..." /></SelectTrigger>
                 <SelectContent>
-                  {ujianHistory
-                    .filter((u) => u.is_lulus)
-                    .map((u) => (
-                      <SelectItem key={u.id_hasil} value={String(u.id_hasil)}>
-                        {u.jadwal?.judul_jadwal || `Ujian #${u.id_hasil}`} — Nilai {u.nilai_akhir} ({u.predikat})
-                      </SelectItem>
-                    ))}
+                  {passedUjianHistory.length === 0 ? (
+                    <div className="p-2 text-xs text-muted-foreground text-center">
+                      Belum ada hasil ujian lulus untuk santri ini.
+                    </div>
+                  ) : (
+                    passedUjianHistory.map((u) => {
+                      const alreadyIssued = issuedHasilIds.has(u.id_hasil);
+                      return (
+                        <SelectItem
+                          key={u.id_hasil}
+                          value={String(u.id_hasil)}
+                          disabled={alreadyIssued}
+                        >
+                          {u.jadwal?.judul_jadwal || `Ujian #${u.id_hasil}`} — Nilai {u.nilai_akhir} ({u.predikat})
+                          {alreadyIssued ? " [Sudah Terbit]" : ""}
+                        </SelectItem>
+                      );
+                    })
+                  )}
                 </SelectContent>
               </Select>
             </div>

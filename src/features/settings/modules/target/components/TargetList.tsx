@@ -5,8 +5,8 @@ import type { TargetSekolah } from "@/types/domain/target";
 import {
   TIPE_TARGET_LABELS,
   SATUAN_TARGET_LABELS,
+  HARI_LABELS_SHORT,
   parseHariAktif,
-  formatHariAktif,
 } from "@/types/domain/target";
 
 const STATUS_COLORS: Record<string, string> = {
@@ -20,6 +20,7 @@ const STATUS_COLORS: Record<string, string> = {
 interface TargetListProps {
   targets: TargetSekolah[];
   isLoading: boolean;
+  error?: Error | null | unknown;
   openCreate: () => void;
   openEdit: (target: TargetSekolah) => void;
   setDeletingTarget: (target: TargetSekolah) => void;
@@ -28,6 +29,7 @@ interface TargetListProps {
 export function TargetList({
   targets,
   isLoading,
+  error,
   openCreate,
   openEdit,
   setDeletingTarget,
@@ -37,6 +39,15 @@ export function TargetList({
       <div className="flex items-center justify-center py-16 text-muted-foreground">
         <Loader2 className="h-6 w-6 animate-spin mr-2" />
         Memuat target...
+      </div>
+    );
+  }
+
+  if (error) {
+    const errorMsg = error instanceof Error ? error.message : "Terjadi kesalahan";
+    return (
+      <div className="p-10 text-center border border-destructive/30 bg-destructive/5 rounded-xl text-sm text-destructive font-medium">
+        Gagal memuat target setoran: {errorMsg}
       </div>
     );
   }
@@ -119,7 +130,7 @@ export function TargetList({
                               key={d}
                               className="text-xs px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 font-medium"
                             >
-                              {formatHariAktif([d])}
+                              {HARI_LABELS_SHORT[d] ?? String(d)}
                             </span>
                           ))}
                         </div>

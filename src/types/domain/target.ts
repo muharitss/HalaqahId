@@ -57,7 +57,7 @@ export interface CreateTargetRequest {
   nilai_target: number;
   satuan: SatuanTarget;
   deskripsi?: string | null;
-  /** Array hari aktif (0=Minggu…6=Sabtu), hanya untuk tipe HARIAN */
+  /** Array hari aktif (1=Senin…7=Minggu/Ahad), hanya untuk tipe HARIAN */
   hari_aktif?: number[] | null;
   start_juz?: number | null;
   end_juz?: number | null;
@@ -72,7 +72,7 @@ export interface UpdateTargetRequest {
   nilai_target?: number;
   satuan?: SatuanTarget;
   deskripsi?: string | null;
-  /** Array hari aktif (0=Minggu…6=Sabtu), hanya untuk tipe HARIAN */
+  /** Array hari aktif (1=Senin…7=Minggu/Ahad), hanya untuk tipe HARIAN */
   hari_aktif?: number[] | null;
   start_juz?: number | null;
   end_juz?: number | null;

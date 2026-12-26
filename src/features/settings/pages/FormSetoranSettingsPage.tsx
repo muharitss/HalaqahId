@@ -20,6 +20,8 @@ export default function FormSetoranSettingsPage() {
     newFieldOptionsString,
     setNewFieldOptionsString,
     isLoading,
+    isError,
+    error,
     isSaving,
     handleAddField,
     handleRemoveField,
@@ -51,7 +53,7 @@ export default function FormSetoranSettingsPage() {
         <div className="flex items-center gap-2">
           <Button
             onClick={handleSaveConfig}
-            disabled={isSaving || isLoading}
+            disabled={isSaving || isLoading || isError}
             size="sm"
             className="gap-2 shadow-sm"
           >
@@ -97,6 +99,11 @@ export default function FormSetoranSettingsPage() {
               {isLoading ? (
                 <div className="space-y-4 py-8 text-center text-muted-foreground text-sm">
                   Memuat konfigurasi...
+                </div>
+              ) : isError ? (
+                <div className="p-8 text-center text-sm text-destructive bg-destructive/5 border border-destructive/20 rounded-lg">
+                  Gagal memuat konfigurasi form setoran:{" "}
+                  {error instanceof Error ? error.message : "Terjadi kesalahan"}. Muat ulang halaman sebelum menyimpan perubahan.
                 </div>
               ) : (
                 <CustomFieldsList

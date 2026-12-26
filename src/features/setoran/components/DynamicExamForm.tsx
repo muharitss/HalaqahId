@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   type AutoRangeResult,
   type ExamSchedule,
@@ -110,6 +110,7 @@ const toTemplateFromSchedule = (schedule?: ExamSchedule): ExamTemplate | null =>
 };
 
 export function DynamicExamForm({ santriList, sesiList: _sesiList, onSuccess }: DynamicExamFormProps) {
+  const queryClient = useQueryClient();
   const [selectedHalaqahId, setSelectedHalaqahId] = useState<number | null>(null);
   const [selectedSantriId, setSelectedSantriId] = useState<number | null>(null);
   const [selectedJadwalId, setSelectedJadwalId] = useState<number | null>(null);
@@ -335,6 +336,23 @@ export function DynamicExamForm({ santriList, sesiList: _sesiList, onSuccess }: 
       return;
     }
 
+    if (
+      template &&
+      template.metode_penilaian !== "RUBRIK" &&
+      template.jenis_ujian !== "SINGLE_PASS" &&
+      !template.soal_acak_tanpa_detail
+    ) {
+      const invalidQuestion = multiSoalQuestions.find(
+        (q) => q.start_ayat > q.end_ayat
+      );
+      if (invalidQuestion) {
+        toast.error(
+          `Soal #${invalidQuestion.nomor_soal}: Ayat mulai (${invalidQuestion.start_ayat}) tidak boleh lebih besar dari ayat selesai (${invalidQuestion.end_ayat})`
+        );
+        return;
+      }
+    }
+
     setLoading(true);
     try {
       const payload: SubmitExamPayload = {
@@ -367,6 +385,8 @@ export function DynamicExamForm({ santriList, sesiList: _sesiList, onSuccess }: 
       const res = await ujianService.submitExam(payload);
       if (res.success && res.data) {
         setResult(res.data);
+        void queryClient.invalidateQueries({ queryKey: ["exam-report"] });
+        void queryClient.invalidateQueries({ queryKey: ["santri-ujian-history"] });
         toast.success("Ujian berhasil diselesaikan dan disimpan!");
       } else {
         toast.error(res.message || "Gagal menyimpan hasil ujian");
@@ -709,13 +729,52 @@ export function DynamicExamForm({ santriList, sesiList: _sesiList, onSuccess }: 
                   })}
 
                   {/* Render non-counter fields if any */}
-                  {template.input_schema.filter(f => f.type !== "COUNTER" && f.type !== "TEXTAREA").map((field) => {
-                    const value = singlePassInputs[field.key] || 0;
+                  {template.input_schema.filter(f => f.type !== "COUNTER").map((field) => {
+                    if (field.type === "SLIDER") {
+                      const val = Number(singlePassInputs[field.key] ?? field.min ?? 0);
+                      return (
+                        <div key={field.key} className="w-full max-w-sm space-y-2 bg-muted/10 p-3 rounded-lg border">
+                          <div className="flex justify-between items-center text-xs font-bold text-muted-foreground uppercase">
+                            <Label>{field.label}</Label>
+                            <span className="font-mono font-black text-primary">{val}</span>
+                          </div>
+                          <input
+                            type="range"
+                            min={field.min ?? 0}
+                            max={field.max ?? 100}
+                            value={val}
+                            onChange={(e) => handleSinglePassChange(field.key, Number(e.target.value))}
+                            className="w-full accent-primary h-1.5 bg-muted rounded appearance-none cursor-pointer"
+                          />
+                          <div className="flex justify-between text-[10px] text-muted-foreground">
+                            <span>{field.min ?? 0}</span>
+                            <span>{field.max ?? 100}</span>
+                          </div>
+                        </div>
+                      );
+                    }
+                    if (field.type === "TEXTAREA") {
+                      return (
+                        <div key={field.key} className="w-full max-w-sm space-y-1.5 bg-muted/10 p-3 rounded-lg border">
+                          <Label className="text-xs font-bold text-muted-foreground uppercase">{field.label}</Label>
+                          <Textarea
+                            placeholder={`Masukkan ${field.label.toLowerCase()}...`}
+                            value={String(singlePassInputs[field.key] ?? "")}
+                            onChange={(e) => handleSinglePassChange(field.key, e.target.value)}
+                            rows={2}
+                            className="text-xs resize-none bg-background"
+                          />
+                        </div>
+                      );
+                    }
+                    const value = singlePassInputs[field.key] ?? 0;
                     return (
                       <div key={field.key} className="w-full max-w-sm space-y-1 bg-muted/10 p-3 rounded-lg border">
                         <Label className="text-xs font-bold text-muted-foreground uppercase">{field.label}</Label>
                         <Input
                           type="number"
+                          min={field.min}
+                          max={field.max}
                           value={value}
                           onChange={(e) => handleSinglePassChange(field.key, Number(e.target.value) || 0)}
                           className="h-9 font-bold bg-background text-center mt-1"
@@ -900,6 +959,29 @@ export function DynamicExamForm({ santriList, sesiList: _sesiList, onSuccess }: 
                               <Button variant="outline" size="icon" type="button" className="h-9 w-9 rounded-lg shadow-sm" onClick={() => handleMultiSoalCounter(activeQuestionIndex, field.key, 1, field.min)}>
                                 <Plus className="h-4.5 w-4.5" />
                               </Button>
+                            </div>
+                          </div>
+                        );
+                      }
+                      if (field.type === "SLIDER") {
+                        const sliderVal = Number(value ?? field.min ?? 0);
+                        return (
+                          <div key={field.key} className="space-y-2 bg-muted/20 p-4 rounded-xl border flex flex-col justify-between">
+                            <div className="flex items-center justify-between">
+                              <Label className="font-bold text-xs text-muted-foreground uppercase tracking-wide">{field.label}</Label>
+                              <span className="text-sm font-black font-mono text-primary">{sliderVal}</span>
+                            </div>
+                            <input
+                              type="range"
+                              min={field.min ?? 0}
+                              max={field.max ?? 100}
+                              value={sliderVal}
+                              onChange={(e) => handleMultiSoalInputChange(activeQuestionIndex, field.key, Number(e.target.value))}
+                              className="w-full accent-primary h-1.5 bg-muted rounded appearance-none cursor-pointer"
+                            />
+                            <div className="flex justify-between text-[10px] text-muted-foreground">
+                              <span>{field.min ?? 0}</span>
+                              <span>{field.max ?? 100}</span>
                             </div>
                           </div>
                         );

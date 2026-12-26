@@ -37,6 +37,7 @@ export function useKategoriSettings() {
       sekolahService.createKategori(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["kategori-setoran"] });
+      queryClient.invalidateQueries({ queryKey: ["target-sekolah"] });
       toast.success("Kategori setoran berhasil ditambahkan!");
       resetForm();
       setIsCreateOpen(false);
@@ -52,6 +53,7 @@ export function useKategoriSettings() {
       sekolahService.updateKategori(args.id, args.data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["kategori-setoran"] });
+      queryClient.invalidateQueries({ queryKey: ["target-sekolah"] });
       toast.success("Kategori setoran berhasil diperbarui!");
       resetForm();
       setIsEditOpen(false);
@@ -66,6 +68,7 @@ export function useKategoriSettings() {
     mutationFn: (id: number) => sekolahService.deleteKategori(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["kategori-setoran"] });
+      queryClient.invalidateQueries({ queryKey: ["target-sekolah"] });
       toast.success("Kategori setoran berhasil dihapus!");
       setIsDeleteOpen(false);
       setSelectedKategori(null);
@@ -97,13 +100,14 @@ export function useKategoriSettings() {
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!namaKategori.trim()) {
+    const trimmedName = namaKategori.trim();
+    if (!trimmedName) {
       toast.warning("Nama kategori tidak boleh kosong");
       return;
     }
     createMutation.mutate({
-      nama_kategori: namaKategori,
-      deskripsi: deskripsi || undefined,
+      nama_kategori: trimmedName,
+      deskripsi: deskripsi.trim() || undefined,
       perlu_validasi_urutan: perluValidasiUrutan
     });
   };
@@ -111,15 +115,16 @@ export function useKategoriSettings() {
   const handleUpdate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedKategori) return;
-    if (!namaKategori.trim()) {
+    const trimmedName = namaKategori.trim();
+    if (!trimmedName) {
       toast.warning("Nama kategori tidak boleh kosong");
       return;
     }
     updateMutation.mutate({
       id: selectedKategori.id_kategori,
       data: {
-        nama_kategori: namaKategori,
-        deskripsi: deskripsi || null,
+        nama_kategori: trimmedName,
+        deskripsi: deskripsi.trim() || null,
         perlu_validasi_urutan: perluValidasiUrutan
       }
     });

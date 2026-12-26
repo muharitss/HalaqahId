@@ -1,4 +1,5 @@
-import { Calendar as CalendarIcon, Trash2, Lock } from "lucide-react";
+import { useState } from "react";
+import { Calendar as CalendarIcon, Trash2, Lock, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,13 +20,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import type { ExamTemplate } from "@/features/setoran/api/ujian-api";
+import type { ExamSchedule, ExamTemplate } from "@/features/setoran/api/ujian-api";
 
 interface JadwalDialogsProps {
   isJadwalModalOpen: boolean;
   setIsJadwalModalOpen: (val: boolean) => void;
   isEditJadwalOpen: boolean;
   setIsEditJadwalOpen: (val: boolean) => void;
+  selectedSchedule?: ExamSchedule | null;
 
   jadwalTitle: string;
   setJadwalTitle: (val: string) => void;
@@ -59,6 +61,7 @@ export function JadwalDialogs({
   setIsJadwalModalOpen,
   isEditJadwalOpen,
   setIsEditJadwalOpen,
+  selectedSchedule,
   jadwalTitle,
   setJadwalTitle,
   jadwalTemplateId,
@@ -85,6 +88,8 @@ export function JadwalDialogs({
   getTemplateDisplayName,
   clearJadwalForm,
 }: JadwalDialogsProps) {
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const isSnapshotLocked = Boolean(selectedSchedule?.is_snapshot_locked);
   return (
     <>
       {/* CREATE JADWAL MODAL */}
@@ -363,28 +368,38 @@ export function JadwalDialogs({
                   Snapshot Materi Hafalan
                 </span>
                 <span className="text-[9px] text-muted-foreground block leading-normal">
-                  Kunci rentang ayat & statistik setoran santri untuk periode ini sekarang.
+                  {isSnapshotLocked
+                    ? "Snapshot materi untuk jadwal ini sudah dikunci permanen."
+                    : "Kunci rentang ayat & statistik setoran santri untuk periode ini sekarang."}
                 </span>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleLockSnapshot}
-                disabled={isLockingSnapshot}
-                className="h-7.5 px-3 text-[10px] font-black text-primary gap-1 border-primary/20 hover:border-primary/40 shrink-0"
-              >
-                <Lock className="h-3 w-3" />
-                Kunci
-              </Button>
+              {isSnapshotLocked ? (
+                <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 text-[10px] font-bold gap-1 shrink-0">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Terkunci
+                </Badge>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleLockSnapshot}
+                  disabled={isLockingSnapshot}
+                  className="h-7.5 px-3 text-[10px] font-black text-primary gap-1 border-primary/20 hover:border-primary/40 shrink-0"
+                >
+                  <Lock className="h-3 w-3" />
+                  {isLockingSnapshot ? "Mengunci..." : "Kunci"}
+                </Button>
+              )}
             </div>
 
             <DialogFooter className="pt-2 flex justify-between items-center gap-2 w-full">
               <Button
                 type="button"
                 variant="ghost"
-                onClick={handleDeleteJadwal}
-                disabled={isDeletingSchedule}
+                onClick={() => setConfirmDeleteOpen(true)}
+                disabled={isDeletingSchedule || isSnapshotLocked}
+                title={isSnapshotLocked ? "Jadwal yang snapshot-nya terkunci tidak dapat dihapus" : "Hapus Jadwal"}
                 className="h-9 text-xs font-bold text-destructive hover:bg-destructive/10 mr-auto"
               >
                 <Trash2 className="h-4.5 w-4.5" />
@@ -412,6 +427,42 @@ export function JadwalDialogs({
               </div>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+      {/* CONFIRM DELETE JADWAL MODAL */}
+      <Dialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold text-destructive">
+              Hapus Jadwal Ujian?
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Jadwal <strong>&quot;{jadwalTitle}&quot;</strong> akan dihapus. Tindakan ini tidak dapat dibatalkan.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setConfirmDeleteOpen(false)}
+              disabled={isDeletingSchedule}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={isDeletingSchedule}
+              onClick={() => {
+                setConfirmDeleteOpen(false);
+                handleDeleteJadwal();
+              }}
+            >
+              {isDeletingSchedule ? "Menghapus..." : "Ya, Hapus"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </>

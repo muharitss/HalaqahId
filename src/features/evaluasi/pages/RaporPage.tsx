@@ -84,15 +84,18 @@ export default function RaporPage() {
     queryFn: async () => (await akademikService.getTahunAjaranList()).data || [],
   });
 
-  const { data: semesters = [] } = useQuery({
-    queryKey: ["kurikulum-semesters", genForm.id_tahun_ajaran || batchForm.id_tahun_ajaran],
+  const { data: genSemesters = [] } = useQuery({
+    queryKey: ["kurikulum-semesters", genForm.id_tahun_ajaran],
     queryFn: async () =>
-      (
-        await akademikService.getSemesters(
-          Number(genForm.id_tahun_ajaran || batchForm.id_tahun_ajaran)
-        )
-      ).data || [],
-    enabled: Boolean(genForm.id_tahun_ajaran || batchForm.id_tahun_ajaran),
+      (await akademikService.getSemesters(Number(genForm.id_tahun_ajaran))).data || [],
+    enabled: Boolean(genForm.id_tahun_ajaran),
+  });
+
+  const { data: batchSemesters = [] } = useQuery({
+    queryKey: ["kurikulum-semesters", batchForm.id_tahun_ajaran],
+    queryFn: async () =>
+      (await akademikService.getSemesters(Number(batchForm.id_tahun_ajaran))).data || [],
+    enabled: Boolean(batchForm.id_tahun_ajaran),
   });
 
   const { data: halaqahList = [] } = useQuery({
@@ -117,6 +120,14 @@ export default function RaporPage() {
   const generateMutation = useMutation({
     mutationFn: () => {
       if (!activeSantriId) throw new Error("Santri belum dipilih");
+      const hasSemester = Boolean(genForm.id_semester);
+      const hasRange = Boolean(genForm.periode_awal && genForm.periode_akhir);
+      if (!hasSemester && !hasRange) {
+        throw new Error("Pilih Semester atau isi Periode Awal dan Periode Akhir");
+      }
+      if (!hasSemester && genForm.periode_awal > genForm.periode_akhir) {
+        throw new Error("Periode awal tidak boleh lebih besar dari periode akhir");
+      }
       return evaluasiService.generateRapor(activeSantriId, {
         ...(genForm.id_tahun_ajaran ? { id_tahun_ajaran: Number(genForm.id_tahun_ajaran) } : {}),
         ...(genForm.id_semester ? { id_semester: Number(genForm.id_semester) } : {}),
@@ -139,23 +150,41 @@ export default function RaporPage() {
       }
       toast.error(
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          (err instanceof Error ? err.message : "") ||
           "Gagal generate rapor"
       );
     },
   });
 
   const batchMutation = useMutation({
-    mutationFn: () =>
-      evaluasiService.batchGenerateRapor({
+    mutationFn: () => {
+      const hasSemester = Boolean(batchForm.id_semester);
+      const hasRange = Boolean(batchForm.periode_awal && batchForm.periode_akhir);
+      if (!hasSemester && !hasRange) {
+        throw new Error("Pilih Semester atau isi Periode Awal dan Periode Akhir");
+      }
+      if (!hasSemester && batchForm.periode_awal > batchForm.periode_akhir) {
+        throw new Error("Periode awal tidak boleh lebih besar dari periode akhir");
+      }
+      return evaluasiService.batchGenerateRapor({
         ...(batchForm.id_halaqah ? { id_halaqah: Number(batchForm.id_halaqah) } : {}),
         ...(batchForm.id_tahun_ajaran ? { id_tahun_ajaran: Number(batchForm.id_tahun_ajaran) } : {}),
         ...(batchForm.id_semester ? { id_semester: Number(batchForm.id_semester) } : {}),
         ...(batchForm.judul.trim() ? { judul: batchForm.judul.trim() } : {}),
         ...(batchForm.periode_awal ? { periode_awal: batchForm.periode_awal } : {}),
         ...(batchForm.periode_akhir ? { periode_akhir: batchForm.periode_akhir } : {}),
-      }),
+      });
+    },
     onSuccess: (res) => {
-      toast.success(`Batch generate rapor selesai (${res.total_generated ?? res.generated ?? 0} rapor)`);
+      const successCount = res.success_count ?? res.total_generated ?? res.generated ?? 0;
+      const failedCount = res.failed_count ?? 0;
+      if (failedCount > 0) {
+        toast.warning(
+          `Batch generate rapor selesai: ${successCount} berhasil, ${failedCount} dilewati/gagal`
+        );
+      } else {
+        toast.success(`Batch generate rapor selesai (${successCount} rapor)`);
+      }
       setBatchDialogOpen(false);
       void queryClient.invalidateQueries({ queryKey: ["rapor-santri"] });
     },
@@ -164,6 +193,7 @@ export default function RaporPage() {
       toast.error(
         sub?.message ||
           (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          (err instanceof Error ? err.message : "") ||
           "Gagal batch generate rapor"
       );
     },
@@ -264,6 +294,12 @@ export default function RaporPage() {
               <div className="py-10 flex items-center justify-center gap-2 text-muted-foreground text-sm">
                 <Loader2 className="h-4 w-4 animate-spin" /> Memuat rapor santri...
               </div>
+            ) : raporError ? (
+              <div className="py-10 text-center text-sm text-destructive border border-destructive/30 bg-destructive/5 rounded-md">
+                Gagal memuat daftar rapor:{" "}
+                {(raporError as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+                  (raporError instanceof Error ? raporError.message : "Terjadi kesalahan")}
+              </div>
             ) : raporList.length === 0 ? (
               <div className="py-10 text-center text-xs text-muted-foreground border rounded-md border-dashed">
                 Belum ada rapor untuk santri ini. Klik &ldquo;Generate Rapor Santri&rdquo; untuk membuatnya.
@@ -361,7 +397,7 @@ export default function RaporPage() {
                 >
                   <SelectTrigger><SelectValue placeholder="Pilih..." /></SelectTrigger>
                   <SelectContent>
-                    {semesters.map((s) => (
+                    {genSemesters.map((s) => (
                       <SelectItem key={s.id_semester} value={String(s.id_semester)}>
                         {s.nama}
                       </SelectItem>
@@ -447,13 +483,47 @@ export default function RaporPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs">Judul Default</Label>
+                <Label className="text-xs">Semester</Label>
+                <Select
+                  value={batchForm.id_semester}
+                  onValueChange={(v) => setBatchForm((p) => ({ ...p, id_semester: v }))}
+                >
+                  <SelectTrigger><SelectValue placeholder="Pilih..." /></SelectTrigger>
+                  <SelectContent>
+                    {batchSemesters.map((s) => (
+                      <SelectItem key={s.id_semester} value={String(s.id_semester)}>
+                        {s.nama}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Periode Awal (jika tanpa semester)</Label>
                 <Input
-                  value={batchForm.judul}
-                  onChange={(e) => setBatchForm((p) => ({ ...p, judul: e.target.value }))}
-                  placeholder="Rapor Semester..."
+                  type="date"
+                  value={batchForm.periode_awal}
+                  onChange={(e) => setBatchForm((p) => ({ ...p, periode_awal: e.target.value }))}
                 />
               </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs">Periode Akhir (jika tanpa semester)</Label>
+                <Input
+                  type="date"
+                  value={batchForm.periode_akhir}
+                  onChange={(e) => setBatchForm((p) => ({ ...p, periode_akhir: e.target.value }))}
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Judul Default (opsional)</Label>
+              <Input
+                value={batchForm.judul}
+                onChange={(e) => setBatchForm((p) => ({ ...p, judul: e.target.value }))}
+                placeholder="Rapor Semester..."
+              />
             </div>
           </div>
           <DialogFooter>
