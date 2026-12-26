@@ -120,17 +120,12 @@ export function SetoranForm({
   useEffect(() => {
     if (hasRubrik) {
       setRubrikScores((prev) => {
-        const next = { ...prev };
-        let changed = false;
+        const next: Record<number, number> = {};
         for (const k of rubrikKriteria) {
-          if (next[k.id_kriteria] === undefined) {
-            next[k.id_kriteria] = k.skala_max;
-            changed = true;
-          }
+          next[k.id_kriteria] =
+            prev[k.id_kriteria] !== undefined ? prev[k.id_kriteria] : k.skala_max;
         }
-        if (changed || !form.getValues("nilai_kriteria")) {
-          form.setValue("nilai_kriteria", next);
-        }
+        form.setValue("nilai_kriteria", next);
         return next;
       });
     } else {
@@ -142,6 +137,7 @@ export function SetoranForm({
   useEffect(() => smartMode.setSelectedSantriId(selectedSantriId ?? null), [selectedSantriId, smartMode.setSelectedSantriId]);
   useEffect(() => smartMode.setSelectedSesiId(selectedSesiId ?? null), [selectedSesiId, smartMode.setSelectedSesiId]);
   useEffect(() => smartMode.setSelectedTanggal(selectedTanggal ?? null), [selectedTanggal, smartMode.setSelectedTanggal]);
+  useEffect(() => smartMode.setSelectedKategoriId(selectedKategoriId ?? null), [selectedKategoriId, smartMode.setSelectedKategoriId]);
   useEffect(() => onModeChange?.(smartMode.mode), [smartMode.mode, onModeChange]);
   useEffect(() => onCheckingChange?.(smartMode.isChecking), [smartMode.isChecking, onCheckingChange]);
   useEffect(() => setBannerDismissed(false), [smartMode.mode]);

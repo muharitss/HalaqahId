@@ -7,4 +7,9 @@ describe("normalizeArabic", () => {
     expect(normalizeArabic("رَحْمَةُ اللَّهِ")).toBe("رحمه الله");
     expect(normalizeArabic("أَنْتَ   آدَمُ")).toBe("انت ادم");
   });
+
+  it("normalizes Alif Wasla, strips tatweel, and expands dagger alif", () => {
+    expect(normalizeArabic("ٱلْحَمْدُ لِلَّـهِ")).toBe("الحمد لله");
+    expect(normalizeArabic("ٱهْدِنَا ٱلصِّرَٰطَ")).toBe("اهدنا الصراط");
+  });
 });

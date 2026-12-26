@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/utils/error";
 import { akademikService } from "../services/akademikService";
 import { akademikKeys } from "../queries/useAkademikQueries";
 import type {
@@ -41,8 +42,7 @@ export function useAkademikMutations() {
       toast.success("Tahun ajaran berhasil ditambahkan");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal menambahkan tahun ajaran";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal menambahkan tahun ajaran"));
     },
   });
 
@@ -59,8 +59,7 @@ export function useAkademikMutations() {
       toast.success("Tahun ajaran berhasil diperbarui");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal memperbarui tahun ajaran";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal memperbarui tahun ajaran"));
     },
   });
 
@@ -72,8 +71,7 @@ export function useAkademikMutations() {
       toast.success("Tahun ajaran aktif berhasil diubah");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal mengubah tahun ajaran aktif";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal mengubah tahun ajaran aktif"));
     },
   });
 
@@ -84,8 +82,7 @@ export function useAkademikMutations() {
       toast.success("Tahun ajaran berhasil dihapus");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal menghapus tahun ajaran";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal menghapus tahun ajaran"));
     },
   });
 
@@ -103,8 +100,7 @@ export function useAkademikMutations() {
       toast.success("Semester berhasil ditambahkan");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal menambahkan semester";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal menambahkan semester"));
     },
   });
 
@@ -123,8 +119,7 @@ export function useAkademikMutations() {
       toast.success("Semester berhasil diperbarui");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal memperbarui semester";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal memperbarui semester"));
     },
   });
 
@@ -141,8 +136,7 @@ export function useAkademikMutations() {
       toast.success("Semester berhasil dihapus");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal menghapus semester";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal menghapus semester"));
     },
   });
 
@@ -155,8 +149,7 @@ export function useAkademikMutations() {
       toast.success("Hari libur berhasil ditambahkan");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal menambahkan hari libur";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal menambahkan hari libur"));
     },
   });
 
@@ -173,8 +166,7 @@ export function useAkademikMutations() {
       toast.success("Hari libur berhasil diperbarui");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal memperbarui hari libur";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal memperbarui hari libur"));
     },
   });
 
@@ -185,34 +177,32 @@ export function useAkademikMutations() {
       toast.success("Hari libur berhasil dihapus");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal menghapus hari libur";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal menghapus hari libur"));
     },
   });
 
   const importHariLiburMutation = useMutation({
     mutationFn: async (items: NationalHolidayItem[]) => {
-      let created = 0;
-      for (const item of items) {
-        try {
-          await akademikService.createHariLibur({
-            tanggal: item.tanggal,
-            keterangan: item.keterangan,
-          });
-          created++;
-        } catch (e: unknown) {
-          console.warn(`Gagal import libur ${item.keterangan}:`, e);
-        }
-      }
-      return created;
+      const res = await akademikService.bulkCreateHariLibur(
+        items.map((item) => ({
+          tanggal: item.tanggal,
+          keterangan: item.keterangan,
+        }))
+      );
+      return res.data;
     },
-    onSuccess: (count) => {
+    onSuccess: (result) => {
       invalidateHariLibur();
-      toast.success(`Berhasil mengimpor ${count} hari libur nasional`);
+      const created = result?.created ?? 0;
+      const skipped = result?.skipped ?? 0;
+      if (skipped > 0) {
+        toast.success(`Berhasil mengimpor ${created} hari libur (${skipped} duplikat dilewati)`);
+      } else {
+        toast.success(`Berhasil mengimpor ${created} hari libur nasional`);
+      }
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal mengimpor hari libur";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal mengimpor hari libur nasional"));
     },
   });
 

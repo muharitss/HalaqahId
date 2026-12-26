@@ -150,6 +150,7 @@ export function LeaderboardPage({ role }: LeaderboardPageProps) {
                       <Input
                         type="date"
                         value={startDate}
+                        max={endDate}
                         onChange={(e) => setStartDate(e.target.value)}
                         className="h-9"
                       />
@@ -159,6 +160,7 @@ export function LeaderboardPage({ role }: LeaderboardPageProps) {
                       <Input
                         type="date"
                         value={endDate}
+                        min={startDate}
                         onChange={(e) => setEndDate(e.target.value)}
                         className="h-9"
                       />

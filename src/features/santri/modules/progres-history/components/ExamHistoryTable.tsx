@@ -326,7 +326,7 @@ export function ExamHistoryTable({ santri }: ExamHistoryTableProps) {
                                                {label}
                                              </span>
                                              <span className="font-bold text-foreground">
-                                               {val === "" ? "—" : val.toString()}
+                                               {val == null || val === "" ? "—" : String(val)}
                                              </span>
                                            </div>
                                          );
@@ -387,7 +387,7 @@ export function ExamHistoryTable({ santri }: ExamHistoryTableProps) {
                                                      {label}
                                                    </span>
                                                    <span className="font-bold text-foreground shrink-0">
-                                                     {val === "" ? "—" : val.toString()}
+                                                     {val == null || val === "" ? "—" : String(val)}
                                                    </span>
                                                  </div>
                                                );

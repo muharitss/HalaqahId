@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
@@ -142,11 +142,18 @@ function SantriProgresCollapsibleDetail({ santri, isOpen, filters }: SantriProgr
           if (date > end) return false;
         }
       } else {
-        if (selectedMonth !== null) {
-          if (date.getMonth() !== selectedMonth) return false;
+        const wibParts = new Intl.DateTimeFormat("en-US", {
+          timeZone: "Asia/Jakarta",
+          year: "numeric",
+          month: "numeric",
+        }).formatToParts(date);
+        const itemMonth = Number(wibParts.find((p) => p.type === "month")?.value) - 1;
+        const itemYear = Number(wibParts.find((p) => p.type === "year")?.value);
+        if (selectedMonth !== null && itemMonth !== selectedMonth) {
+          return false;
         }
-        if (selectedYear !== null) {
-          if (date.getFullYear() !== selectedYear) return false;
+        if (selectedYear !== null && itemYear !== selectedYear) {
+          return false;
         }
       }
 
@@ -179,8 +186,18 @@ function SantriProgresCollapsibleDetail({ santri, isOpen, filters }: SantriProgr
             <TableBody>
               {filteredHistory.map((item: any) => {
                 const date = new Date(item.tanggal_setoran);
-                const dateLabel = format(date, "dd/MM/yyyy");
-                const timeLabel = format(date, "HH:mm");
+                const dateLabel = new Intl.DateTimeFormat("id-ID", {
+                  timeZone: "Asia/Jakarta",
+                  day: "2-digit",
+                  month: "2-digit",
+                  year: "numeric",
+                }).format(date);
+                const timeLabel = new Intl.DateTimeFormat("id-ID", {
+                  timeZone: "Asia/Jakarta",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  hour12: false,
+                }).format(date);
                 const catName = getKategoriName(item);
                 const startPage = item.start_page ?? item.startPage;
                 const endPage = item.end_page ?? item.endPage;
@@ -256,7 +273,7 @@ const YEARS = Array.from(
 export function ProgresSantriPage() {
   const [scope, setScope] = useState<string>("target");
   const [openSantriId, setOpenSantriId] = useState<string | undefined>(undefined);
-  const { user } = useAuth();
+  const { user, activeSekolah } = useAuth();
   const { halaqahId } = useParams<{ halaqahId?: string }>();
   const { progresData, loading: loadingProgres, fetchProgres } = useProgres(scope);
   const { getPdfDocument } = useProgresPdf();
@@ -357,6 +374,11 @@ export function ProgresSantriPage() {
   const [selectedStatus, setSelectedStatus] = useState("all");
   const [showFilter, setShowFilter] = useState(false);
   const [santriSearchOpen, setSantriSearchOpen] = useState(false);
+
+  useEffect(() => {
+    setActiveHalaqah("");
+    setOpenSantriId(undefined);
+  }, [activeSekolah?.id_sekolah]);
 
   // Sorting States
   const [sortKey, setSortKey] = useState<SortKey>("nama_santri");
@@ -492,56 +514,35 @@ export function ProgresSantriPage() {
     });
   }, [filteredProgresData, sortKey, sortDir]);
 
-  // Count active stats based on active halaqah
-  const stats = useMemo(() => {
-    const dataForStats = progresData.filter((item) => {
-      if (effectiveActiveHalaqah !== "all" && effectiveActiveHalaqah !== "") {
-        return item.nama_halaqah === effectiveActiveHalaqah;
-      }
-      return true;
-    });
-    const total = dataForStats.length;
-    const tercapai = dataForStats.filter(
-      (s) => s.progres.status === "TERCAPAI",
-    ).length;
-    const dalamProses = dataForStats.filter(
-      (s) => s.progres.status === "DALAM_PROSES",
-    ).length;
-    const belumMulai = dataForStats.filter(
-      (s) => s.progres.status === "BELUM_MULAI",
-    ).length;
-    const bebas = dataForStats.filter(
-      (s) => s.progres.status === "BEBAS",
-    ).length;
-
-    const butuhPerhatian = dataForStats.filter((s) => {
-      const lastDateStr = s.progres.tanggal_setoran_terakhir;
-      if (!lastDateStr) {
-        return s.target ? true : false;
-      }
-      const lastDate = new Date(lastDateStr);
-      const diffDays = Math.floor(
-        (new Date().getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24),
-      );
-      return diffDays >= 3;
-    }).length;
-
-    return { total, tercapai, dalamProses, belumMulai, bebas, butuhPerhatian };
-  }, [progresData, effectiveActiveHalaqah]);
-
   // PDF preview handler
   const handlePreviewPdf = () => {
-    if (filteredProgresData.length === 0) {
+    if (sortedFilteredData.length === 0) {
       toast.warning("Tidak ada data progres untuk di-export");
       return;
     }
 
+    const pdfStats = {
+      total: sortedFilteredData.length,
+      tercapai: sortedFilteredData.filter((s) => s.progres.status === "TERCAPAI").length,
+      dalamProses: sortedFilteredData.filter((s) => s.progres.status === "DALAM_PROSES").length,
+      belumMulai: sortedFilteredData.filter((s) => s.progres.status === "BELUM_MULAI").length,
+      bebas: sortedFilteredData.filter((s) => s.progres.status === "BEBAS").length,
+      butuhPerhatian: sortedFilteredData.filter((s) => {
+        const lastDateStr = s.progres.tanggal_setoran_terakhir;
+        if (!lastDateStr) return Boolean(s.target);
+        const diffDays = Math.floor(
+          (Date.now() - new Date(lastDateStr).getTime()) / (1000 * 60 * 60 * 24)
+        );
+        return diffDays >= 3;
+      }).length,
+    };
+
     try {
       const info = getPdfDocument({
-        progresData: filteredProgresData,
-        stats,
+        progresData: sortedFilteredData,
+        stats: pdfStats,
         activeHalaqah: effectiveActiveHalaqah,
-        periodLabel: "Periode Target Aktif",
+        periodLabel: scope === "all" ? "Semua Riwayat" : "Periode Target Aktif",
         namaSekolah: "Halaqah ID",
       });
       setPdfDocInfo(info);

@@ -26,7 +26,7 @@ interface SantriHistoryPdfTemplateProps {
 const getKategoriColor = (kategori: string): string => {
   const normalized = (kategori || "").toUpperCase();
   if (normalized.includes("ZIYADAH") || normalized.includes("SETORAN"))
-    return "#fafafa";
+    return "#047857";
   if (normalized.includes("MURAJAAH")) return "#2563eb";
   if (normalized.includes("HAFALAN")) return "#059669";
   if (normalized.includes("INTENS")) return "#d97706";

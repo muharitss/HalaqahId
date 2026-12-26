@@ -15,7 +15,7 @@ import { useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MushafViewer } from "../components/MushafViewer";
-import { SURAH_PAGE_START, surahNameToNumber, adjustStartLine } from "@/utils/mushafUtils";
+import { SURAH_PAGE_START, surahNameToNumber, adjustStartLine, hitungTotalBaris } from "@/utils/mushafUtils";
 import { pemetaanJuz } from "@/utils/daftarSurah";
 import { setoranService } from "../api/services/setoranService";
 import { DRAFT_STORAGE_KEY } from "../modules/form/constants/form.constants";
@@ -43,12 +43,14 @@ export function MushafPage() {
   );
   const [completedRanges, setCompletedRanges] = useState<SetoranRecord[]>([]);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const userNavigatedRef = useRef(false);
 
   // Load history setoran santri untuk kategori terpilih
   useEffect(() => {
     const storedDraft = sessionStorage.getItem(DRAFT_STORAGE_KEY);
     if (!storedDraft) return;
 
+    let cancelled = false;
     try {
       const draft = JSON.parse(storedDraft);
       const idSantri = draft.id_santri;
@@ -58,6 +60,7 @@ export function MushafPage() {
         setIsLoadingHistory(true);
         setoranService.getSetoranBySantri(idSantri)
           .then((res) => {
+            if (cancelled) return;
             if (res.data) {
               // Filter setoran berdasarkan kategori yang sama
               const filtered = res.data.filter((s) => s.id_kategori === idKategori);
@@ -72,8 +75,13 @@ export function MushafPage() {
               });
 
               const latest = sorted[0];
-              // Jika query param page tidak diset secara khusus, lompat ke halaman setoran terakhir
-              if (latest && (initialPageFromQuery === 1 && !initialSurahFromState)) {
+              // Jika query param page tidak diset & user belum berpindah halaman secara manual, lompat ke halaman terakhir
+              if (
+                latest &&
+                !userNavigatedRef.current &&
+                initialPageFromQuery === 1 &&
+                !initialSurahFromState
+              ) {
                 const targetPage = latest.end_page ?? latest.start_page ?? (latest.end_surat_id ? SURAH_PAGE_START[latest.end_surat_id] : null);
                 if (targetPage) {
                   setCurrentPage(targetPage);
@@ -82,15 +90,22 @@ export function MushafPage() {
             }
           })
           .catch((err) => {
-            console.error("Gagal memuat riwayat setoran santri:", err);
+            if (!cancelled) {
+              console.error("Gagal memuat riwayat setoran santri:", err);
+            }
           })
           .finally(() => {
-            setIsLoadingHistory(false);
+            if (!cancelled) {
+              setIsLoadingHistory(false);
+            }
           });
       }
     } catch (e) {
       console.error("Error parsing form draft for history:", e);
     }
+    return () => {
+      cancelled = true;
+    };
   }, [initialPageFromQuery, initialSurahFromState]);
 
   // Kunci scroll body saat mushaf page aktif
@@ -104,6 +119,7 @@ export function MushafPage() {
 
   const handlePageChange = (newPage: number) => {
     if (newPage >= 1 && newPage <= 604) {
+      userNavigatedRef.current = true;
       setCurrentPage(newPage);
     }
   };
@@ -126,16 +142,25 @@ export function MushafPage() {
     }
 
     if (selection) {
-      const surahNum = surahNameToNumber(selection.startSurahName) || 1;
-      const adjustedStartLine = adjustStartLine(surahNum, selection.startAyah, selection.startLine);
-      const adjustedSelection = {
+      const surahNum = surahNameToNumber(selection.startSurahName) || selection.startSurahNumber || 1;
+      // Keep selection.startLine raw so re-opening Mushaf never double-subtracts header/bismillah lines.
+      const computedTotalBaris = selection.isPartialAyah
+        ? selection.totalBaris
+        : hitungTotalBaris(
+            selection.startPage,
+            adjustStartLine(surahNum, selection.startAyah, selection.startLine),
+            selection.endPage,
+            selection.endLine,
+            15
+          );
+      const pendingSelection = {
         ...selection,
-        startLine: adjustedStartLine,
+        totalBaris: computedTotalBaris,
       };
 
       sessionStorage.setItem(
         "mushaf_selection_pending",
-        JSON.stringify({ selection: adjustedSelection, juzNumber })
+        JSON.stringify({ selection: pendingSelection, juzNumber })
       );
     }
     navigate(-1);

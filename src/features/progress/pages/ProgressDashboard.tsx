@@ -29,6 +29,7 @@ import {
 import { RefreshCw, BookOpen, BarChart3, Users } from "lucide-react";
 import { Term } from "@/components/ui/Term";
 import { useTerminology } from "@/hooks/useTerminology";
+import { useAuth } from "@/features/auth/hooks/useAuth";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/utils/error";
 
@@ -48,6 +49,7 @@ import {
 import type { SurahProgressItem } from "../types";
 
 export function ProgressDashboard() {
+  const { activeSekolah } = useAuth();
   const labelHalaqah = useTerminology("HALAQAH");
   const labelSantri = useTerminology("SANTRI");
   const [selectedHalaqahId, setSelectedHalaqahId] = useState<string>("ALL");
@@ -56,6 +58,14 @@ export function ProgressDashboard() {
   const [modalOpen, setModalOpen] = useState(false);
   const [backfillConfirmOpen, setBackfillConfirmOpen] = useState(false);
   const [isBackfilling, setIsBackfilling] = useState(false);
+
+  // Reset selections when switching sekolah so stale IDs don't trigger 403s
+  useEffect(() => {
+    setSelectedHalaqahId("ALL");
+    setSelectedSantriId(undefined);
+    setSelectedSurah(null);
+    setModalOpen(false);
+  }, [activeSekolah?.id_sekolah]);
 
   // Fetch halaqah list
   const { data: halaqahList = [] } = useQuery({
@@ -259,7 +269,7 @@ export function ProgressDashboard() {
             </TabsContent>
 
             <TabsContent value="charts" className="space-y-4 pt-1">
-              <ProgressChart summaryData={summaryData} suratList={suratList} />
+              <ProgressChart summaryData={summaryData} />
             </TabsContent>
           </Tabs>
         </div>
@@ -288,7 +298,10 @@ export function ProgressDashboard() {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isBackfilling}>Batal</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleBackfill}
+              onClick={(e) => {
+                e.preventDefault();
+                void handleBackfill();
+              }}
               disabled={isBackfilling}
             >
               {isBackfilling ? "Memproses..." : "Sinkronkan Sekarang"}

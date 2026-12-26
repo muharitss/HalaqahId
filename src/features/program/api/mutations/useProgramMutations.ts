@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/utils/error";
 import { programService } from "../services/programService";
 import { programKeys } from "../queries/useProgramQueries";
 import type {
@@ -29,8 +30,7 @@ export function useProgramMutations() {
       toast.success("Program tahfidz berhasil ditambahkan");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal menambahkan program tahfidz";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal menambahkan program tahfidz"));
     },
   });
 
@@ -47,8 +47,7 @@ export function useProgramMutations() {
       toast.success("Program tahfidz berhasil diperbarui");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal memperbarui program tahfidz";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal memperbarui program tahfidz"));
     },
   });
 
@@ -59,8 +58,7 @@ export function useProgramMutations() {
       toast.success("Program tahfidz berhasil dihapus");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal menghapus program tahfidz";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal menghapus program tahfidz"));
     },
   });
 
@@ -78,8 +76,7 @@ export function useProgramMutations() {
       toast.success("Level hafalan berhasil ditambahkan");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal menambahkan level hafalan";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal menambahkan level hafalan"));
     },
   });
 
@@ -98,8 +95,7 @@ export function useProgramMutations() {
       toast.success("Level hafalan berhasil diperbarui");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal memperbarui level hafalan";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal memperbarui level hafalan"));
     },
   });
 
@@ -116,8 +112,7 @@ export function useProgramMutations() {
       toast.success("Level hafalan berhasil dihapus");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal menghapus level hafalan";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal menghapus level hafalan"));
     },
   });
 
@@ -128,20 +123,13 @@ export function useProgramMutations() {
     }: {
       idProgram: number;
       orderedIds: number[];
-    }) => {
-      await Promise.all(
-        orderedIds.map((idLevel, index) =>
-          programService.updateLevel(idProgram, idLevel, { urutan: index + 1 })
-        )
-      );
-    },
+    }) => programService.reorderLevels(idProgram, orderedIds),
     onSuccess: (_, vars) => {
       invalidatePrograms(vars.idProgram);
       toast.success("Urutan level berhasil diperbarui");
     },
     onError: (err: unknown) => {
-      const msg = err instanceof Error ? err.message : "Gagal memperbarui urutan level";
-      toast.error(msg);
+      toast.error(getErrorMessage(err, "Gagal memperbarui urutan level"));
     },
   });
 

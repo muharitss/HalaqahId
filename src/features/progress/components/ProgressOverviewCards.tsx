@@ -25,7 +25,7 @@ export function ProgressOverviewCards({
   }
 
   const s = summaryData?.summary;
-  const totalSelesaiDanLancar = (s?.total_surat_selesai || 0) + (s?.total_surat_lancar || 0);
+  const totalSelesaiDanLancar = s?.total_surat_selesai || 0;
   const persentase = s?.persentase_keseluruhan ?? 0;
 
   return (

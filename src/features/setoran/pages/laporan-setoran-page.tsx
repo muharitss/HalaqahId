@@ -123,42 +123,71 @@ export function LaporanSetoranPage() {
       {/* ── MAIN ANALYTICS CONTENT ───────────────────────────────────────── */}
       {loading ? (
         <LaporanSkeleton />
-      ) : !hasData ? (
-        <EmptyState isFilterActive={isFilterActive} />
       ) : (
         <div className="space-y-6">
-          {/* KPI Dashboard Cards */}
-          <LaporanStatsCard stats={stats} />
+          {!hasData ? (
+            <>
+              <div className="rounded-xl border bg-card p-4 shadow-sm flex justify-end">
+                <LaporanFilterBar
+                  halaqahNames={halaqahNames}
+                  activeHalaqah={activeHalaqah}
+                  onHalaqahChange={setActiveHalaqah}
+                  showHalaqahSelect={showHalaqahSelect}
+                  santriNames={santriNames}
+                  selectedSantri={selectedSantri}
+                  onSantriChange={setSelectedSantri}
+                  selectedMonth={selectedMonth}
+                  selectedYear={selectedYear}
+                  dateFrom={dateFrom}
+                  dateTo={dateTo}
+                  filterMode={filterMode}
+                  selectedWeek={selectedWeek}
+                  onPeriodChange={setPeriodFilters}
+                  selectedKategori={selectedKategori}
+                  onKategoriChange={setSelectedKategori}
+                  kategoriNames={kategoriNames}
+                  onReset={resetFilters}
+                  isFilterActive={isFilterActive}
+                />
+              </div>
+              <EmptyState isFilterActive={isFilterActive} />
+            </>
+          ) : (
+            <>
+              {/* KPI Dashboard Cards */}
+              <LaporanStatsCard stats={stats} />
 
-          {/* Detailed Auditable Table */}
-          <LaporanTablePro
-            groupedData={groupedData}
-            activeHalaqah={activeHalaqah}
-            isFilterActive={isFilterActive}
-            filterComponent={
-              <LaporanFilterBar
-                halaqahNames={halaqahNames}
+              {/* Detailed Auditable Table */}
+              <LaporanTablePro
+                groupedData={groupedData}
                 activeHalaqah={activeHalaqah}
-                onHalaqahChange={setActiveHalaqah}
-                showHalaqahSelect={showHalaqahSelect}
-                santriNames={santriNames}
-                selectedSantri={selectedSantri}
-                onSantriChange={setSelectedSantri}
-                selectedMonth={selectedMonth}
-                selectedYear={selectedYear}
-                dateFrom={dateFrom}
-                dateTo={dateTo}
-                filterMode={filterMode}
-                selectedWeek={selectedWeek}
-                onPeriodChange={setPeriodFilters}
-                selectedKategori={selectedKategori}
-                onKategoriChange={setSelectedKategori}
-                kategoriNames={kategoriNames}
-                onReset={resetFilters}
                 isFilterActive={isFilterActive}
+                filterComponent={
+                  <LaporanFilterBar
+                    halaqahNames={halaqahNames}
+                    activeHalaqah={activeHalaqah}
+                    onHalaqahChange={setActiveHalaqah}
+                    showHalaqahSelect={showHalaqahSelect}
+                    santriNames={santriNames}
+                    selectedSantri={selectedSantri}
+                    onSantriChange={setSelectedSantri}
+                    selectedMonth={selectedMonth}
+                    selectedYear={selectedYear}
+                    dateFrom={dateFrom}
+                    dateTo={dateTo}
+                    filterMode={filterMode}
+                    selectedWeek={selectedWeek}
+                    onPeriodChange={setPeriodFilters}
+                    selectedKategori={selectedKategori}
+                    onKategoriChange={setSelectedKategori}
+                    kategoriNames={kategoriNames}
+                    onReset={resetFilters}
+                    isFilterActive={isFilterActive}
+                  />
+                }
               />
-            }
-          />
+            </>
+          )}
         </div>
       )}
       {/* Dialog Pratinjau PDF */}

@@ -1,6 +1,4 @@
 import React, { useState, useMemo } from "react";
-import { format } from "date-fns";
-import { id as idLocale } from "date-fns/locale";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import {
@@ -31,7 +29,9 @@ import {
 import type { GroupedData, GroupedSantriItem, SetoranItem, SetoranRecord } from "@/features/setoran/types";
 import { cn } from "@/lib/utils";
 import { EditSetoranModal } from "../../form/components/EditSetoranModal";
-import { useSetoran } from "../../../hooks/useSetoran";
+import { useUpdateSetoran } from "../../../api/mutations/useUpdateSetoran";
+import { useDeleteSetoran } from "../../../api/mutations/useDeleteSetoran";
+import { useAnyPermission } from "@/lib/hooks/usePermission";
 import { useQuery } from "@tanstack/react-query";
 import { sekolahService } from "@/features/sekolah";
 import {
@@ -86,7 +86,9 @@ export function LaporanTablePro({
   const [currentPage, setCurrentPage] = useState(1);
   const [showAll, setShowAll] = useState(false);
 
-  const { updateSetoran, deleteSetoran } = useSetoran();
+  const { updateSetoran } = useUpdateSetoran();
+  const { deleteSetoran } = useDeleteSetoran();
+  const canEditSetoran = useAnyPermission(["setoran:create-all", "setoran:create-own"]);
   const [editingSetoran, setEditingSetoran] = useState<SetoranRecord | null>(null);
   const [deletingSetoranId, setDeletingSetoranId] = useState<number | null>(null);
 
@@ -94,6 +96,17 @@ export function LaporanTablePro({
     queryKey: ["schoolProfile"],
     queryFn: () => sekolahService.getProfile(),
   });
+  const schoolTz = profileData?.data?.timezone || "Asia/Jakarta";
+  const formatDateInSchoolTz = (raw: string) => {
+    const d = new Date(raw);
+    if (isNaN(d.getTime())) return raw;
+    return new Intl.DateTimeFormat("id-ID", {
+      timeZone: schoolTz,
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    }).format(d);
+  };
 
   const customFields = useMemo(() => {
     return (profileData?.data?.form_setoran_config as any[]) || [];
@@ -152,10 +165,10 @@ export function LaporanTablePro({
     if (!q) return allRows;
     return allRows.filter(
       (r) =>
-        r.nama_santri.toLowerCase().includes(q) ||
-        r.surat.toLowerCase().includes(q) ||
-        r.nama_halaqah.toLowerCase().includes(q) ||
-        r.kategori.toLowerCase().includes(q)
+        (r.nama_santri ?? "").toLowerCase().includes(q) ||
+        (r.surat ?? "").toLowerCase().includes(q) ||
+        (r.nama_halaqah ?? "").toLowerCase().includes(q) ||
+        (r.kategori ?? "").toLowerCase().includes(q)
     );
   }, [allRows, search]);
 
@@ -204,6 +217,15 @@ export function LaporanTablePro({
       <ArrowDown className="h-3 w-3 ml-1.5 text-primary" />
     );
   };
+
+  const groupTotalCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    sortedRows.forEach((row) => {
+      const gName = row.nama_halaqah || "Tanpa Halaqah";
+      counts[gName] = (counts[gName] ?? 0) + 1;
+    });
+    return counts;
+  }, [sortedRows]);
 
   const groupedRows = useMemo(() => {
     const groups: Record<string, SetoranRow[]> = {};
@@ -319,7 +341,7 @@ export function LaporanTablePro({
                               {groupName}
                             </span>
                             <Badge variant="secondary">
-                              {rows.length} setoran
+                              {groupTotalCounts[groupName] ?? rows.length} setoran
                             </Badge>
                           </div>
                         </TableCell>
@@ -333,10 +355,7 @@ export function LaporanTablePro({
                           >
                             <TableCell className="pl-6 py-3">
                               <div className="font-semibold">
-                                {format(new Date(row.tanggal_setoran), "dd MMM yyyy", { locale: idLocale })}
-                              </div>
-                              <div className="text-xs text-muted-foreground">
-                                {format(new Date(row.tanggal_setoran), "HH:mm")} WIB
+                                {formatDateInSchoolTz(row.tanggal_setoran)}
                               </div>
                             </TableCell>
                             <TableCell className="py-3">
@@ -345,10 +364,14 @@ export function LaporanTablePro({
 
                             <TableCell className="py-3">
                               <div className="font-semibold">
-                                Juz {row.juz} — {row.surat}
+                                {row.surat
+                                  ? `${row.juz != null ? `Juz ${row.juz} — ` : ""}${row.surat}`
+                                  : (row.custom_values?.judul_materi as string) ||
+                                    (row.custom_values?.nama_kitab as string) ||
+                                    "Non-Al-Quran"}
                               </div>
                               <div className="text-xs text-muted-foreground">
-                                Ayat {row.ayat}
+                                {row.ayat ? `Ayat ${row.ayat}` : (row.keterangan || "—")}
                               </div>
                             </TableCell>
                             <TableCell className="py-3">
@@ -424,6 +447,7 @@ export function LaporanTablePro({
                               </TableCell>
                             )}
                             <TableCell className="py-3 text-right pr-6">
+                              {canEditSetoran ? (
                               <div className="flex justify-end">
                                 <DropdownMenu>
                                   <DropdownMenuTrigger asChild>
@@ -468,6 +492,9 @@ export function LaporanTablePro({
                                   </DropdownMenuContent>
                                 </DropdownMenu>
                               </div>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">—</span>
+                              )}
                             </TableCell>
                           </TableRow>
                         ))}

@@ -105,6 +105,16 @@ export const akademikService = {
     return res.data;
   },
 
+  bulkCreateHariLibur: async (
+    items: CreateHariLiburPayload[]
+  ): Promise<ApiResponse<{ created: number; skipped: number }>> => {
+    const res = await axiosClient.post<ApiResponse<{ created: number; skipped: number }>>(
+      "/hari-libur/bulk",
+      { items }
+    );
+    return res.data;
+  },
+
   updateHariLibur: async (
     id: number,
     payload: UpdateHariLiburPayload

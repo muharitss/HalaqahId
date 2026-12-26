@@ -4,7 +4,7 @@ import { BookOpen, Users, Star, Flame } from "lucide-react";
 export interface LaporanStats {
   totalSetoran: number;
   totalSantriAktif: number;
-  rataRataTaqwim: number;
+  rataRataTaqwim: number | null;
   kategoriDominan: string;
   distribusiKategori: Record<string, number>;
   distribusiHalaqah: Record<string, number>;
@@ -17,11 +17,13 @@ interface LaporanStatsCardProps {
 
 export function LaporanStatsCard({ stats }: LaporanStatsCardProps) {
   const taqwimLabel =
-    stats.rataRataTaqwim === 0
-      ? "Sempurna"
-      : stats.rataRataTaqwim <= 2
-        ? "Baik (Itqan)"
-        : "Perlu Perbaikan";
+    stats.rataRataTaqwim === null
+      ? "Belum ada data taqwim"
+      : stats.rataRataTaqwim === 0
+        ? "Sempurna"
+        : stats.rataRataTaqwim <= 2
+          ? "Baik (Itqan)"
+          : "Perlu Perbaikan";
 
   const cards = [
     {
@@ -38,7 +40,7 @@ export function LaporanStatsCard({ stats }: LaporanStatsCardProps) {
     },
     {
       title: "Rata-rata Kelancaran",
-      value: stats.rataRataTaqwim.toFixed(1),
+      value: stats.rataRataTaqwim === null ? "—" : stats.rataRataTaqwim.toFixed(1),
       subtitle: taqwimLabel,
       icon: Star,
     },

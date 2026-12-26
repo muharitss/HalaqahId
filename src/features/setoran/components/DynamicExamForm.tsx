@@ -265,15 +265,17 @@ export function DynamicExamForm({ santriList, sesiList: _sesiList, onSuccess }: 
     if (template.metode_penilaian === "RUBRIK") {
       const kriteria = template.rubrik?.kriteria || [];
       if (kriteria.length === 0) return 0;
-      let weightedSum = 0;
-      let maxWeightedSum = 0;
+      let weightedNormalizedSum = 0;
+      let totalWeight = 0;
       for (const k of kriteria) {
         const val = rubrikValues[k.id_kriteria] ?? k.skala_min;
-        const weight = k.bobot || 1;
-        weightedSum += val * weight;
-        maxWeightedSum += (k.skala_max > 0 ? k.skala_max : 100) * weight;
+        const weight = k.bobot > 0 ? k.bobot : 1;
+        const maxScale = k.skala_max > 0 ? k.skala_max : 100;
+        const normalized = (val / maxScale) * 100;
+        weightedNormalizedSum += normalized * weight;
+        totalWeight += weight;
       }
-      const pct = maxWeightedSum > 0 ? (weightedSum / maxWeightedSum) * 100 : 0;
+      const pct = totalWeight > 0 ? weightedNormalizedSum / totalWeight : 0;
       return Math.round(pct * 100) / 100;
     }
 

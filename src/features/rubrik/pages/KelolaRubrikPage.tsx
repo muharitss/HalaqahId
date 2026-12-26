@@ -64,7 +64,8 @@ export function KelolaRubrikPage() {
   const [editingRubrik, setEditingRubrik] = useState<RubrikTemplate | null>(null);
 
   const [linkDialogOpen, setLinkDialogOpen] = useState(false);
-  const [linkingRubrik, setLinkingRubrik] = useState<RubrikTemplate | null>(null);
+  const [linkingRubrikId, setLinkingRubrikId] = useState<number | null>(null);
+  const linkingRubrik = rubrikList.find((r) => r.id_rubrik === linkingRubrikId) ?? null;
 
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
@@ -74,7 +75,7 @@ export function KelolaRubrikPage() {
   };
 
   const handleLinkKategori = (rubrik: RubrikTemplate) => {
-    setLinkingRubrik(rubrik);
+    setLinkingRubrikId(rubrik.id_rubrik);
     setLinkDialogOpen(true);
   };
 
@@ -287,15 +288,17 @@ export function KelolaRubrikPage() {
 
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="h-8 gap-1 text-xs hidden md:flex"
-                              onClick={() => handleLinkKategori(rubrik)}
-                            >
-                              <Layers className="h-3.5 w-3.5" />
-                              Kategori
-                            </Button>
+                            {rubrik.tipe === "SETORAN" && (
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-8 gap-1 text-xs hidden md:flex"
+                                onClick={() => handleLinkKategori(rubrik)}
+                              >
+                                <Layers className="h-3.5 w-3.5" />
+                                Kategori
+                              </Button>
+                            )}
 
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
@@ -308,13 +311,15 @@ export function KelolaRubrikPage() {
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
-                                <DropdownMenuItem
-                                  onClick={() => handleLinkKategori(rubrik)}
-                                  className="gap-2 cursor-pointer md:hidden"
-                                >
-                                  <Layers className="h-4 w-4 text-muted-foreground" />
-                                  <span>Tautkan Kategori</span>
-                                </DropdownMenuItem>
+                                {rubrik.tipe === "SETORAN" && (
+                                  <DropdownMenuItem
+                                    onClick={() => handleLinkKategori(rubrik)}
+                                    className="gap-2 cursor-pointer md:hidden"
+                                  >
+                                    <Layers className="h-4 w-4 text-muted-foreground" />
+                                    <span>Tautkan Kategori</span>
+                                  </DropdownMenuItem>
+                                )}
                                 <DropdownMenuItem
                                   onClick={() => handleEdit(rubrik)}
                                   className="gap-2 cursor-pointer"

@@ -82,6 +82,17 @@ export const programService = {
     return res.data;
   },
 
+  reorderLevels: async (
+    idProgram: number,
+    orderedLevelIds: number[]
+  ): Promise<ApiResponse<LevelHafalan[]>> => {
+    const res = await axiosClient.patch<ApiResponse<LevelHafalan[]>>(
+      `/program/${idProgram}/level/reorder`,
+      { ordered_level_ids: orderedLevelIds }
+    );
+    return res.data;
+  },
+
   deleteLevel: async (
     idProgram: number,
     idLevel: number

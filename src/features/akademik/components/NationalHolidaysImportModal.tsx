@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { formatDateOnlyId } from "../utils/date";
 import type { NationalHolidayItem } from "../types";
 
 // Standard Indonesian National & Islamic Holidays
@@ -25,7 +26,7 @@ export const PRESET_NATIONAL_HOLIDAYS: Record<number, NationalHolidayItem[]> = {
     { tanggal: "2026-01-01", keterangan: "Tahun Baru 2026 Masehi" },
     { tanggal: "2026-01-16", keterangan: "Isra Mi'raj Nabi Muhammad SAW" },
     { tanggal: "2026-02-17", keterangan: "Tahun Baru Imlek 2577 Kongzili" },
-    { tanggal: "2026-03-21", keterangan: "Hari Raya Nyepi Tahun Baru Saka 1948" },
+    { tanggal: "2026-03-19", keterangan: "Hari Raya Nyepi Tahun Baru Saka 1948" },
     { tanggal: "2026-03-20", keterangan: "Hari Raya Idul Fitri 1447 H (Hari ke-1)" },
     { tanggal: "2026-03-21", keterangan: "Hari Raya Idul Fitri 1447 H (Hari ke-2)" },
     { tanggal: "2026-04-03", keterangan: "Wafat Yesus Kristus" },
@@ -71,9 +72,15 @@ export function NationalHolidaysImportModal({
   onImport,
   isImporting = false,
 }: NationalHolidaysImportModalProps) {
+  const availableYears = Object.keys(PRESET_NATIONAL_HOLIDAYS)
+    .map(Number)
+    .sort((a, b) => a - b);
   const currentYear = new Date().getFullYear();
-  const [selectedYear, setSelectedYear] = useState<number>(currentYear);
-  const holidayPresets = PRESET_NATIONAL_HOLIDAYS[selectedYear] || PRESET_NATIONAL_HOLIDAYS[2026] || [];
+  const defaultYear = PRESET_NATIONAL_HOLIDAYS[currentYear]
+    ? currentYear
+    : (availableYears[0] ?? 2026);
+  const [selectedYear, setSelectedYear] = useState<number>(defaultYear);
+  const holidayPresets = PRESET_NATIONAL_HOLIDAYS[selectedYear] || [];
 
   const [selectedItems, setSelectedItems] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
@@ -115,8 +122,12 @@ export function NationalHolidaysImportModal({
       (item) => selectedItems[`${item.tanggal}-${item.keterangan}`]
     );
     if (toImport.length === 0) return;
-    await onImport(toImport);
-    onOpenChange(false);
+    try {
+      await onImport(toImport);
+      onOpenChange(false);
+    } catch {
+      // Keep modal open; mutation onError shows toast
+    }
   };
 
   return (
@@ -140,8 +151,11 @@ export function NationalHolidaysImportModal({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="2026">2026</SelectItem>
-                <SelectItem value="2027">2027</SelectItem>
+                {availableYears.map((yr) => (
+                  <SelectItem key={yr} value={yr.toString()}>
+                    {yr}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -178,13 +192,14 @@ export function NationalHolidaysImportModal({
               >
                 <Checkbox
                   checked={isChecked}
+                  onClick={(e) => e.stopPropagation()}
                   onCheckedChange={(c) => handleToggleItem(key, c === true)}
                   className="mt-0.5"
                 />
                 <div className="flex-1">
                   <p className="font-medium text-foreground">{item.keterangan}</p>
                   <p className="text-xs text-muted-foreground">
-                    {new Date(item.tanggal).toLocaleDateString("id-ID", {
+                    {formatDateOnlyId(item.tanggal, {
                       weekday: "long",
                       year: "numeric",
                       month: "long",

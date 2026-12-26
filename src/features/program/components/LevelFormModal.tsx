@@ -74,14 +74,18 @@ const LevelFormContent: React.FC<LevelFormContentProps> = ({
       return;
     }
 
-    await onSubmit({
-      nama_level: namaLevel.trim(),
-      urutan: Number(urutan) || 1,
-      target_juz_min: minJuz,
-      target_juz_max: maxJuz,
-      keterangan: keterangan.trim() ? keterangan.trim() : null,
-    });
-    onClose();
+    try {
+      await onSubmit({
+        nama_level: namaLevel.trim(),
+        urutan: Number(urutan) || 1,
+        target_juz_min: minJuz,
+        target_juz_max: maxJuz,
+        keterangan: keterangan.trim() ? keterangan.trim() : null,
+      });
+      onClose();
+    } catch {
+      // Keep modal open on error; toast handled by mutation onError
+    }
   };
 
   const isEdit = !!initialData;

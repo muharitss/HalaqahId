@@ -40,11 +40,15 @@ const ProgramFormContent: React.FC<ProgramFormContentProps> = ({
     e.preventDefault();
     if (!namaProgram.trim()) return;
 
-    await onSubmit({
-      nama_program: namaProgram.trim(),
-      deskripsi: deskripsi.trim() ? deskripsi.trim() : null,
-    });
-    onClose();
+    try {
+      await onSubmit({
+        nama_program: namaProgram.trim(),
+        deskripsi: deskripsi.trim() ? deskripsi.trim() : null,
+      });
+      onClose();
+    } catch {
+      // Keep modal open on error; toast handled by mutation onError
+    }
   };
 
   const isEdit = !!initialData;

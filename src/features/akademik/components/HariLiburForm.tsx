@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { getLocalDateStr } from "../utils/date";
 import type {
   HariLibur,
   CreateHariLiburPayload,
@@ -40,7 +41,7 @@ export function HariLiburForm({
       setTanggal(initialData.tanggal ? initialData.tanggal.slice(0, 10) : "");
       setKeterangan(initialData.keterangan);
     } else {
-      setTanggal(new Date().toISOString().slice(0, 10));
+      setTanggal(getLocalDateStr());
       setKeterangan("");
     }
     setError(null);
@@ -58,11 +59,15 @@ export function HariLiburForm({
     }
 
     setError(null);
-    await onSubmit({
-      tanggal,
-      keterangan: keterangan.trim(),
-    });
-    onOpenChange(false);
+    try {
+      await onSubmit({
+        tanggal,
+        keterangan: keterangan.trim(),
+      });
+      onOpenChange(false);
+    } catch {
+      // Keep modal open on error; toast handled by mutation onError
+    }
   };
 
   return (

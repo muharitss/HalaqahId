@@ -47,7 +47,7 @@ const STATUS_COLOR: Record<string, string> = {
   TERCAPAI: "#059669",
   DALAM_PROSES: "#2563eb",
   BELUM_MULAI: "#64748b",
-  BEBAS: "#fafafa",
+  BEBAS: "#475569",
 };
 
 const styles = StyleSheet.create({

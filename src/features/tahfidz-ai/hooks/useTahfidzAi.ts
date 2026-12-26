@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import Fuse from "fuse.js";
+import axiosClient from "@/lib/axiosClient";
+import { getErrorMessage } from "@/utils/error";
 import {
   type Ayah,
   type DetectedAyahState,
-  type AlQuranCloudResponse,
-  type AlQuranCloudSurah,
-  type AlQuranCloudAyah,
   type ISpeechRecognition,
   type ISpeechRecognitionEvent,
 } from "../types";
@@ -18,6 +17,25 @@ const PREFERRED_AUDIO_MIME_TYPES = [
   "audio/ogg;codecs=opus",
   "audio/mp4",
 ];
+
+const MAX_AUDIO_BYTES = 3.8 * 1024 * 1024;
+const MAX_RECORDING_DURATION_MS = 180_000;
+
+interface CorpusResponse {
+  success?: boolean;
+  data?: {
+    surahs?: Array<{
+      number: number;
+      englishName: string;
+      ayahs: Array<{
+        text: string;
+        numberInSurah: number;
+      }>;
+    }>;
+  };
+}
+
+let cachedQuranAyahs: Ayah[] | null = null;
 
 const getSupportedAudioMimeType = (): string | undefined => {
   if (typeof MediaRecorder === "undefined" || !MediaRecorder.isTypeSupported) return undefined;
@@ -32,53 +50,49 @@ export function useTahfidzAi() {
   const [isDataLoaded, setIsDataLoaded] = useState<boolean>(false);
   const [status, setStatus] = useState<"idle" | "recording">("idle");
 
+  const isMountedRef = useRef(true);
+  const isStartingRef = useRef(false);
+  const maxDurationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const recognitionRef = useRef<ISpeechRecognition | null>(null);
   const fuseRef = useRef<Fuse<Ayah> | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
 
-  // Inisialisasi Data & Speech Recognition
   useEffect(() => {
-    const initQuranData = async () => {
-      const CACHE_KEY = "quran_data_v2";
-      let allAyahs: Ayah[] = [];
+    isMountedRef.current = true;
+    const abortController = new AbortController();
 
-      try {
-        const cached = localStorage.getItem(CACHE_KEY);
-        if (cached) {
-          allAyahs = JSON.parse(cached) as Ayah[];
-        }
-      } catch {
-        localStorage.removeItem(CACHE_KEY);
-      }
+    const initQuranData = async () => {
+      let allAyahs: Ayah[] = cachedQuranAyahs ?? [];
 
       if (allAyahs.length === 0) {
         try {
-          const res = await fetch("https://api.alquran.cloud/v1/quran/quran-uthmani");
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const data = (await res.json()) as AlQuranCloudResponse;
-          allAyahs = data.data.surahs.flatMap((s: AlQuranCloudSurah) =>
-            s.ayahs.map((a: AlQuranCloudAyah) => ({
+          const res = await axiosClient.get<CorpusResponse>("/quran/corpus", {
+            signal: abortController.signal,
+          });
+          const surahs = res.data?.data?.surahs ?? [];
+          allAyahs = surahs.flatMap((s) =>
+            s.ayahs.map((a) => ({
               text: a.text,
+              surahNumber: s.number,
               surahName: s.englishName,
               numberInSurah: a.numberInSurah,
               normalizedText: normalizeArabic(a.text),
-            })),
+            }))
           );
-          try {
-            localStorage.removeItem("quran_data_v1");
-            localStorage.setItem(CACHE_KEY, JSON.stringify(allAyahs));
-          } catch {
-            // QuotaExceededError tidak boleh memblokir pemakaian data yang sudah diunduh
+          if (allAyahs.length > 0) {
+            cachedQuranAyahs = allAyahs;
           }
         } catch (err) {
+          if (abortController.signal.aborted || !isMountedRef.current) return;
           console.error("Gagal memuat Al-Quran:", err);
           setErrorMessage("Gagal memuat data mushaf Al-Quran. Periksa koneksi internet.");
           return;
         }
       }
 
+      if (!isMountedRef.current) return;
       fuseRef.current = new Fuse(allAyahs, {
         keys: ["normalizedText"],
         threshold: 0.4,
@@ -88,7 +102,7 @@ export function useTahfidzAi() {
       setIsDataLoaded(true);
     };
 
-    initQuranData();
+    void initQuranData();
 
     // Browser Speech API Setup
     const SpeechRecognitionClass =
@@ -107,6 +121,7 @@ export function useTahfidzAi() {
       recognitionRef.current.lang = "ar-SA";
 
       recognitionRef.current.onresult = (event: ISpeechRecognitionEvent) => {
+        if (!isMountedRef.current) return;
         const transcript = Array.from(event.results)
           .map((result) => result[0].transcript)
           .join("");
@@ -115,18 +130,42 @@ export function useTahfidzAi() {
     }
 
     return () => {
-      if (recognitionRef.current) recognitionRef.current.stop();
+      isMountedRef.current = false;
+      abortController.abort();
+      if (maxDurationTimerRef.current) {
+        clearTimeout(maxDurationTimerRef.current);
+        maxDurationTimerRef.current = null;
+      }
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // Ignore if recognition was never started
+        }
+      }
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-        mediaRecorderRef.current.stop();
+        // Detach onstop so navigating away does not upload aborted audio
+        mediaRecorderRef.current.onstop = null;
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // Ignore stop errors during unmount
+        }
       }
       mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+      mediaStreamRef.current = null;
     };
   }, []);
 
   // Logika Pemrosesan AI (Whisper via Backend + Fuse)
   const handleFinalProcess = async (audioBlob: Blob) => {
+    if (!isMountedRef.current) return;
     if (audioBlob.size < 2000) {
       setErrorMessage("Rekaman suara terlalu singkat atau kosong. Coba baca lebih lama.");
+      return;
+    }
+    if (audioBlob.size > MAX_AUDIO_BYTES) {
+      setErrorMessage("Ukuran rekaman melebihi batas 3,8 MB. Silakan rekam lebih singkat.");
       return;
     }
 
@@ -135,6 +174,7 @@ export function useTahfidzAi() {
 
     try {
       const res = await setoranService.verifyAi(audioBlob);
+      if (!isMountedRef.current) return;
       const whisperText = res.data?.text?.trim();
 
       if (!whisperText) {
@@ -157,31 +197,59 @@ export function useTahfidzAi() {
         }
       }
     } catch (err) {
+      if (!isMountedRef.current) return;
       console.error("Processing Error:", err);
-      setErrorMessage(err instanceof Error ? err.message : "Gagal memverifikasi audio AI");
+      setErrorMessage(getErrorMessage(err, "Gagal memverifikasi audio AI"));
     } finally {
-      setIsProcessing(false);
+      if (isMountedRef.current) {
+        setIsProcessing(false);
+      }
+    }
+  };
+
+  const onStop = () => {
+    if (maxDurationTimerRef.current) {
+      clearTimeout(maxDurationTimerRef.current);
+      maxDurationTimerRef.current = null;
+    }
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+      mediaRecorderRef.current.stop();
+    } else if (isMountedRef.current) {
+      setStatus("idle");
+    }
+    try {
+      recognitionRef.current?.stop();
+    } catch {
+      // Ignore if recognition was not active
     }
   };
 
   const onStart = async () => {
+    if (isStartingRef.current || status === "recording") return;
+    isStartingRef.current = true;
+
     setLiveTranscript("");
     setDetectedAyah(null);
     setErrorMessage(null);
 
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      isStartingRef.current = false;
       setErrorMessage("Browser tidak mendukung perekaman audio.");
       return;
     }
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!isMountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       mediaStreamRef.current = stream;
 
       const mimeType = getSupportedAudioMimeType();
       const recorder = new MediaRecorder(stream, {
         ...(mimeType ? { mimeType } : {}),
-        audioBitsPerSecond: 32000, // Tetap di bawah batas payload 4.5MB Vercel
+        audioBitsPerSecond: 32000,
       });
 
       chunksRef.current = [];
@@ -189,11 +257,16 @@ export function useTahfidzAi() {
         if (event.data.size > 0) chunksRef.current.push(event.data);
       };
       recorder.onstop = () => {
+        if (maxDurationTimerRef.current) {
+          clearTimeout(maxDurationTimerRef.current);
+          maxDurationTimerRef.current = null;
+        }
         const recordedMimeType = recorder.mimeType || mimeType || "audio/webm";
         const blob = new Blob(chunksRef.current, { type: recordedMimeType });
         chunksRef.current = [];
         stream.getTracks().forEach((track) => track.stop());
         mediaStreamRef.current = null;
+        if (!isMountedRef.current) return;
         setStatus("idle");
         void handleFinalProcess(blob);
       };
@@ -201,28 +274,23 @@ export function useTahfidzAi() {
       mediaRecorderRef.current = recorder;
       recorder.start();
       setStatus("recording");
+
+      maxDurationTimerRef.current = setTimeout(() => {
+        onStop();
+      }, MAX_RECORDING_DURATION_MS);
+
       try {
         recognitionRef.current?.start();
       } catch (e) {
         console.warn("Recognition start failed", e);
       }
     } catch (err) {
+      if (!isMountedRef.current) return;
       console.error("Mic error:", err);
       setStatus("idle");
       setErrorMessage("Gagal mengakses mikrofon. Pastikan izin mikrofon diberikan.");
-    }
-  };
-
-  const onStop = () => {
-    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
-      mediaRecorderRef.current.stop();
-    } else {
-      setStatus("idle");
-    }
-    try {
-      recognitionRef.current?.stop();
-    } catch (e) {
-      console.warn("Recognition stop failed", e);
+    } finally {
+      isStartingRef.current = false;
     }
   };
 

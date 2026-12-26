@@ -23,14 +23,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  useTahunAjaranList,
-  useHariLiburList,
-} from "../api/queries/useAkademikQueries";
+import { useTahunAjaranList } from "../api/queries/useAkademikQueries";
 import { useAkademikMutations } from "../api/mutations/useAkademikMutations";
 import { TahunAjaranForm } from "../components/TahunAjaranForm";
 import { SemesterForm } from "../components/SemesterForm";
 import { AkademikCalendarView } from "../components/AkademikCalendarView";
+import { formatDateOnlyId, getLocalDateStr } from "../utils/date";
+import { usePermission } from "@/lib/hooks/usePermission";
 import type {
   TahunAjaran,
   Semester,
@@ -41,8 +40,13 @@ import type {
 } from "../types";
 
 export function KalenderAkademikPage() {
-  const { data: tahunAjaranList = [], isLoading: isLoadingTA } = useTahunAjaranList();
-  const { data: hariLiburList = [] } = useHariLiburList();
+  const canManageAkademik = usePermission("akademik:manage");
+  const {
+    data: tahunAjaranList = [],
+    isLoading: isLoadingTA,
+    isError: isErrorTA,
+    refetch: refetchTA,
+  } = useTahunAjaranList();
 
   const {
     createTahunAjaranMutation,
@@ -72,16 +76,7 @@ export function KalenderAkademikPage() {
 
   const formatDate = (dateString?: string | null) => {
     if (!dateString) return "-";
-    try {
-      const date = new Date(dateString);
-      return new Intl.DateTimeFormat("id-ID", {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-      }).format(date);
-    } catch {
-      return dateString;
-    }
+    return formatDateOnlyId(dateString);
   };
 
   const handleCreateTA = () => {
@@ -109,12 +104,20 @@ export function KalenderAkademikPage() {
 
   const handleDeleteTA = async (id: number, nama: string) => {
     if (confirm(`Apakah Anda yakin ingin menghapus tahun ajaran "${nama}"?`)) {
-      await deleteTahunAjaranMutation.mutateAsync(id);
+      try {
+        await deleteTahunAjaranMutation.mutateAsync(id);
+      } catch {
+        // Toast handled by mutation onError
+      }
     }
   };
 
   const handleSetAktif = async (id: number) => {
-    await setAktifTahunAjaranMutation.mutateAsync(id);
+    try {
+      await setAktifTahunAjaranMutation.mutateAsync(id);
+    } catch {
+      // Toast handled by mutation onError
+    }
   };
 
   const handleAddSemester = (idTA: number) => {
@@ -149,10 +152,14 @@ export function KalenderAkademikPage() {
 
   const handleDeleteSemester = async (idTA: number, idSem: number, namaSem: string) => {
     if (confirm(`Hapus semester "${namaSem}"?`)) {
-      await deleteSemesterMutation.mutateAsync({
-        idTahunAjaran: idTA,
-        idSemester: idSem,
-      });
+      try {
+        await deleteSemesterMutation.mutateAsync({
+          idTahunAjaran: idTA,
+          idSemester: idSem,
+        });
+      } catch {
+        // Toast handled by mutation onError
+      }
     }
   };
 
@@ -177,10 +184,12 @@ export function KalenderAkademikPage() {
             </Button>
           </Link>
 
-          <Button size="sm" onClick={handleCreateTA} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Tambah Tahun Ajaran
-          </Button>
+          {canManageAkademik && (
+            <Button size="sm" onClick={handleCreateTA} className="gap-2">
+              <Plus className="h-4 w-4" />
+              Tambah Tahun Ajaran
+            </Button>
+          )}
         </div>
       </div>
 
@@ -202,6 +211,17 @@ export function KalenderAkademikPage() {
               <Skeleton className="h-36 w-full rounded-xl" />
               <Skeleton className="h-36 w-full rounded-xl" />
             </div>
+          ) : isErrorTA ? (
+            <Card className="text-center py-12 shadow-sm">
+              <CardContent className="space-y-3">
+                <p className="text-sm text-destructive font-medium">
+                  Gagal memuat data tahun ajaran.
+                </p>
+                <Button variant="outline" size="sm" onClick={() => refetchTA()}>
+                  Coba Lagi
+                </Button>
+              </CardContent>
+            </Card>
           ) : tahunAjaranList.length === 0 ? (
             <Card className="text-center py-12 shadow-sm">
               <CardContent className="space-y-3">
@@ -338,7 +358,7 @@ export function KalenderAkademikPage() {
                             </TableHeader>
                             <TableBody>
                               {semesters.map((sem, idx) => {
-                                const today = new Date().toISOString().slice(0, 10);
+                                const today = getLocalDateStr();
                                 const sStart = sem.tanggal_mulai ? sem.tanggal_mulai.slice(0, 10) : "";
                                 const sEnd = sem.tanggal_selesai ? sem.tanggal_selesai.slice(0, 10) : "";
                                 const isCurrent = sStart && sEnd && today >= sStart && today <= sEnd;
@@ -427,7 +447,6 @@ export function KalenderAkademikPage() {
           <AkademikCalendarView
             tahunAjaranList={tahunAjaranList}
             activeTahunAjaran={activeTahunAjaran}
-            hariLiburList={hariLiburList}
           />
         </TabsContent>
       </Tabs>
@@ -447,7 +466,6 @@ export function KalenderAkademikPage() {
         <SemesterForm
           open={isSemesterFormOpen}
           onOpenChange={setIsSemesterFormOpen}
-          idTahunAjaran={selectedTAForSemester}
           initialData={editingSemester}
           onSubmit={handleSubmitSemester}
           isSubmitting={

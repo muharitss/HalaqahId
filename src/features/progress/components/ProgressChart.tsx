@@ -8,11 +8,10 @@ import {
   Tooltip as RechartsTooltip,
   Legend,
 } from "recharts";
-import type { ProgressSummaryData, SurahProgressItem } from "../types";
+import type { ProgressSummaryData } from "../types";
 
 interface ProgressChartProps {
   summaryData: ProgressSummaryData | null;
-  suratList: SurahProgressItem[];
 }
 
 const COLORS = {
@@ -22,13 +21,15 @@ const COLORS = {
   BELUM: "#94a3b8",   // slate-400
 };
 
-export function ProgressChart({ summaryData, suratList: _suratList }: ProgressChartProps) {
+export function ProgressChart({ summaryData }: ProgressChartProps) {
   const s = summaryData?.summary;
 
   const pieData = useMemo(() => {
+    const lancar = s?.total_surat_lancar ?? 0;
+    const selesaiOnly = Math.max(0, (s?.total_surat_selesai ?? 0) - lancar);
     return [
-      { name: "Lancar", value: s?.total_surat_lancar ?? 0, color: COLORS.LANCAR },
-      { name: "Selesai", value: s?.total_surat_selesai ?? 0, color: COLORS.SELESAI },
+      { name: "Lancar", value: lancar, color: COLORS.LANCAR },
+      { name: "Selesai", value: selesaiOnly, color: COLORS.SELESAI },
       { name: "Proses", value: s?.total_surat_proses ?? 0, color: COLORS.PROSES },
       { name: "Belum", value: s?.total_surat_belum ?? 0, color: COLORS.BELUM },
     ].filter((item) => item.value > 0);

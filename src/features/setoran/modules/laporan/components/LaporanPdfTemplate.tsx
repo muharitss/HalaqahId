@@ -8,8 +8,6 @@ import {
   Image,
 } from "@react-pdf/renderer";
 import { type Sekolah } from "@/types/domain/sekolah";
-import { format } from "date-fns";
-import { id as idLocale } from "date-fns/locale";
 
 Font.register({
   family: "Helvetica",
@@ -33,7 +31,7 @@ export interface LaporanPdfRow {
 export interface LaporanPdfStats {
   totalSetoran: number;
   totalSantriAktif: number;
-  rataRataTaqwim: number;
+  rataRataTaqwim: number | null;
   kategoriDominan: string;
   distribusiKategori: Record<string, number>;
   distribusiHalaqah: Record<string, number>;
@@ -54,7 +52,7 @@ interface LaporanPdfTemplateProps {
 const getKategoriColor = (kategori: string): string => {
   const normalized = (kategori || "").toUpperCase();
   if (normalized.includes("ZIYADAH") || normalized.includes("SETORAN"))
-    return "#fafafa";
+    return "#047857";
   if (normalized.includes("MURAJAAH")) return "#2563eb";
   if (normalized.includes("HAFALAN")) return "#059669";
   if (normalized.includes("INTENS")) return "#d97706";
@@ -331,11 +329,13 @@ export function LaporanPdfTemplate({
   const totalPages = allPages.length || 1;
 
   const taqwimLabel =
-    stats.rataRataTaqwim === 0
-      ? "Sempurna / Lancar"
-      : stats.rataRataTaqwim <= 2
-        ? "Baik (Itqan)"
-        : "Perlu Perbaikan";
+    stats.rataRataTaqwim === null
+      ? "Belum ada data taqwim"
+      : stats.rataRataTaqwim === 0
+        ? "Sempurna / Lancar"
+        : stats.rataRataTaqwim <= 2
+          ? "Baik (Itqan)"
+          : "Perlu Perbaikan";
 
   // const distribusiKategoriEntries = Object.entries(stats.distribusiKategori).sort(
   //   (a, b) => b[1] - a[1]
@@ -346,7 +346,14 @@ export function LaporanPdfTemplate({
 
   const formatTanggal = (raw: string) => {
     try {
-      return format(new Date(raw), "dd/MM/yy", { locale: idLocale });
+      const d = new Date(raw);
+      if (isNaN(d.getTime())) return raw;
+      return new Intl.DateTimeFormat("id-ID", {
+        timeZone: sekolah?.timezone || "Asia/Jakarta",
+        day: "2-digit",
+        month: "2-digit",
+        year: "2-digit",
+      }).format(d);
     } catch {
       return raw;
     }
@@ -423,7 +430,9 @@ export function LaporanPdfTemplate({
                     <Text
                       style={[styles.summaryValueBold, { color: "#059669" }]}
                     >
-                      {stats.rataRataTaqwim.toFixed(1)} — {taqwimLabel}
+                      {stats.rataRataTaqwim === null
+                        ? "—"
+                        : `${stats.rataRataTaqwim.toFixed(1)} — ${taqwimLabel}`}
                     </Text>
                   </View>
                   {/* <View style={styles.summaryField}>

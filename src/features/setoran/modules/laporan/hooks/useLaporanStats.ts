@@ -32,7 +32,7 @@ export function useLaporanStats({
       Object.entries(group.santriGroup).forEach(([santriKey, santri]) => {
         if (
           filters.selectedSantri !== "" &&
-          !santri.nama.toLowerCase().includes(filters.selectedSantri.toLowerCase())
+          santri.nama.trim().toLowerCase() !== filters.selectedSantri.trim().toLowerCase()
         ) {
           return;
         }

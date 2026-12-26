@@ -7,8 +7,14 @@ import {
 } from "../modules/laporan/hooks";
 import { laporanService } from "../api/laporanService";
 
+const toDateStr = (d: Date): string => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+};
+
 export function useLaporanData() {
-  const { data, isLoading: loading, refetch: refreshData } = useLaporanDataQuery();
   const {
     filters,
     selectedMonth,
@@ -27,6 +33,27 @@ export function useLaporanData() {
     resetFilters,
   } = useLaporanFilter();
 
+  // Scope BE fetch to active period so Laporan doesn't pull up to 10,000 rows across all history
+  const queryDateRange = useMemo(() => {
+    if (filters.dateFrom || filters.dateTo) {
+      return {
+        startDate: filters.dateFrom ? toDateStr(filters.dateFrom) : undefined,
+        endDate: filters.dateTo ? toDateStr(filters.dateTo) : undefined,
+      };
+    }
+    if (filters.selectedMonth !== null && filters.selectedYear !== null) {
+      const start = new Date(filters.selectedYear, filters.selectedMonth, 1);
+      const end = new Date(filters.selectedYear, filters.selectedMonth + 1, 0);
+      return {
+        startDate: toDateStr(start),
+        endDate: toDateStr(end),
+      };
+    }
+    return undefined;
+  }, [filters.dateFrom, filters.dateTo, filters.selectedMonth, filters.selectedYear]);
+
+  const { data, isLoading: loading, refetch: refreshData } = useLaporanDataQuery(queryDateRange);
+
   const {
     allSetoran = [],
     listHalaqah = [],
@@ -38,80 +65,52 @@ export function useLaporanData() {
     return kategoriList.map((k) => k.nama_kategori);
   }, [kategoriList]);
 
-  const halaqahNamesFromGrouping = useMemo(() => {
-    // We need a temporary way to get halaqah names for effectiveActiveHalaqah
-    // before useLaporanGrouping is called
-    const enrichedSetoran = allSetoran.map((item) => {
-      if (!item.santri?.halaqah) return item;
-      const halaqahId = item.santri.halaqah.id_halaqah;
-      const rawName = item.santri.halaqah.name_halaqah || "Tanpa Halaqah";
-      const match = listHalaqah.find((h) => {
-        if (halaqahId !== undefined && halaqahId !== null && halaqahId !== 0) {
-          return h.id_halaqah === halaqahId;
-        }
-        return h.santri?.some((s: any) => s.id_santri === item.id_santri);
-      });
-      const muhafizName = match?.muhafiz?.name || "";
-      const displayHalaqahName = muhafizName
-        ? `${rawName} - ${muhafizName}`
-        : rawName;
-      return {
-        ...item,
-        santri: {
-          ...item.santri,
-          halaqah: {
-            ...item.santri.halaqah,
-            name_halaqah: displayHalaqahName,
-            user: { name: muhafizName },
-          },
-        },
-      };
-    });
-    const dateFilter =
-      filters.dateFrom || filters.dateTo
-        ? { month: null, year: null }
-        : { month: filters.selectedMonth, year: filters.selectedYear };
-    const groupedDataRaw = laporanService.transformSetoranData(
-      enrichedSetoran,
-      dateFilter
-    );
-    return laporanService.getHalaqahNames(groupedDataRaw);
-  }, [allSetoran, listHalaqah, filters]);
-
-  const effectiveActiveHalaqah = useMemo(() => {
-    if (rawActiveHalaqah === "all" || rawActiveHalaqah === "") return "all";
-    if (
-      halaqahNamesFromGrouping.length > 0 &&
-      !halaqahNamesFromGrouping.includes(rawActiveHalaqah)
-    ) {
-      return "all";
-    }
-    return rawActiveHalaqah;
-  }, [rawActiveHalaqah, halaqahNamesFromGrouping]);
-
+  // First compute grouping once with rawActiveHalaqah fallback to determine valid halaqah names
   const {
     groupedDataRaw,
     halaqahNames,
     halaqahMuhafizMap,
-    santriNames,
-    activeHalaqahId,
   } = useLaporanGrouping({
     allSetoran,
     listHalaqah,
     filters,
-    effectiveActiveHalaqah,
+    effectiveActiveHalaqah: rawActiveHalaqah,
   });
+
+  const effectiveActiveHalaqah = useMemo(() => {
+    if (rawActiveHalaqah === "all" || rawActiveHalaqah === "") return "all";
+    if (halaqahNames.length > 0 && !halaqahNames.includes(rawActiveHalaqah)) {
+      return "all";
+    }
+    return rawActiveHalaqah;
+  }, [rawActiveHalaqah, halaqahNames]);
+
+  const santriNames = useMemo(() => {
+    const names = new Set<string>();
+    Object.entries(groupedDataRaw).forEach(([halaqahName, group]) => {
+      if (
+        effectiveActiveHalaqah !== "all" &&
+        effectiveActiveHalaqah !== "" &&
+        halaqahName !== effectiveActiveHalaqah
+      )
+        return;
+      Object.values(group.santriGroup).forEach((santri) => {
+        names.add(santri.nama);
+      });
+    });
+    return Array.from(names).sort();
+  }, [groupedDataRaw, effectiveActiveHalaqah]);
+
+  const activeHalaqahId = useMemo(() => {
+    if (effectiveActiveHalaqah === "all") return null;
+    return laporanService.getHalaqahIdByName(listHalaqah, effectiveActiveHalaqah);
+  }, [listHalaqah, effectiveActiveHalaqah]);
 
   const { groupedData, periodLabel, isFilterActive } = useLaporanStats({
     groupedDataRaw,
     filters,
     effectiveActiveHalaqah,
   });
-
-  const santriForAbsensi = useMemo(() => {
-    if (!activeHalaqahId) return [];
-    return laporanService.getSantriByHalaqahId(masterSantri, activeHalaqahId);
-  }, [masterSantri, activeHalaqahId]);
 
   return {
     // Raw data
@@ -139,7 +138,6 @@ export function useLaporanData() {
     halaqahMuhafizMap,
     santriNames,
     activeHalaqahId,
-    santriForAbsensi,
     periodLabel,
     isFilterActive,
 

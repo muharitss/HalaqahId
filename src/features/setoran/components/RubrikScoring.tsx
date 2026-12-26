@@ -28,26 +28,34 @@ export function RubrikScoring({
     });
   };
 
-  // Calculate weighted average
+  // Allow free intermediate typing in number inputs, clamp only on blur
+  const handleNumberInputChange = (id_kriteria: number, rawStr: string) => {
+    const parsed = rawStr === "" ? 0 : parseFloat(rawStr);
+    onChange({
+      ...values,
+      [id_kriteria]: isNaN(parsed) ? 0 : parsed,
+    });
+  };
+
+  // Calculate normalized weighted average (0-100) matching BE ujian.service.ts
   const { totalScore, maxPossibleScore, percentageScore } = useMemo(() => {
-    let weightedSum = 0;
-    let maxWeightedSum = 0;
+    let weightedNormalizedSum = 0;
     let totalWeight = 0;
 
     for (const item of kriteria) {
       const val = values[item.id_kriteria] ?? item.skala_min;
-      const weight = item.bobot || 1;
-      weightedSum += val * weight;
-      maxWeightedSum += item.skala_max * weight;
+      const weight = item.bobot > 0 ? item.bobot : 1;
+      const maxScale = item.skala_max > 0 ? item.skala_max : 100;
+      const normalized = Math.min(Math.max(val / maxScale, 0), 1) * 100;
+      weightedNormalizedSum += normalized * weight;
       totalWeight += weight;
     }
 
-    const pct = maxWeightedSum > 0 ? (weightedSum / maxWeightedSum) * 100 : 0;
-    const finalVal = totalWeight > 0 ? weightedSum / totalWeight : 0;
+    const pct = totalWeight > 0 ? weightedNormalizedSum / totalWeight : 0;
 
     return {
-      totalScore: Number(finalVal.toFixed(2)),
-      maxPossibleScore: Number((maxWeightedSum / (totalWeight || 1)).toFixed(2)),
+      totalScore: Number(pct.toFixed(2)),
+      maxPossibleScore: 100,
       percentageScore: Math.round(pct),
     };
   }, [kriteria, values]);
@@ -134,6 +142,9 @@ export function RubrikScoring({
                       step={step}
                       value={currentVal}
                       onChange={(e) =>
+                        handleNumberInputChange(item.id_kriteria, e.target.value)
+                      }
+                      onBlur={(e) =>
                         handleScoreChange(item.id_kriteria, parseFloat(e.target.value), min, max)
                       }
                       className="h-7 w-16 text-center font-bold text-xs"

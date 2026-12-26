@@ -14,14 +14,17 @@ import type { Halaqah } from "@/features/halaqah/types";
 import type { Santri } from "@/features/santri/types";
 
 export const laporanService = {
-  // Get all setoran data
-  getAllSetoran: async (): Promise<SetoranItem[]> => {
+  // Get all setoran data (optionally scoped to YYYY-MM-DD period)
+  getAllSetoran: async (filters?: {
+    startDate?: string;
+    endDate?: string;
+  }): Promise<SetoranItem[]> => {
     try {
-      const res = await setoranService.getAllSetoran();
+      const res = await setoranService.getAllSetoran(undefined, undefined, filters);
       return (res.data as unknown as SetoranItem[]) || [];
     } catch (error) {
       console.error("Gagal mengambil data setoran:", error);
-      return [];
+      throw error;
     }
   },
 
@@ -95,10 +98,11 @@ export const laporanService = {
     periodLabel: string,
   ) => {
     let totalSetoran = 0;
-    const santriSet = new Set<string>();
+    const santriSet = new Set<number>();
     const distribusiKategori: Record<string, number> = {};
     const distribusiHalaqah: Record<string, number> = {};
     let totalTaqwim = 0;
+    let taqwimCount = 0;
 
     Object.entries(groupedData).forEach(
       ([halaqahName, group]: [string, GroupedHalaqahItem]) => {
@@ -110,13 +114,17 @@ export const laporanService = {
           return;
 
         let halaqahCount = 0;
-        Object.values(group.santriGroup).forEach(
-          (santri: GroupedSantriItem) => {
+        Object.entries(group.santriGroup).forEach(
+          ([santriKey, santri]: [string, GroupedSantriItem]) => {
+            const santriId = Number(santriKey);
             santri.setoran.forEach((s: SetoranItem) => {
               totalSetoran++;
               halaqahCount++;
-              santriSet.add(santri.nama);
-              totalTaqwim += s.taqwim ?? 0;
+              santriSet.add(santriId || s.id_santri);
+              if (s.taqwim !== null && s.taqwim !== undefined) {
+                totalTaqwim += s.taqwim;
+                taqwimCount++;
+              }
               const kategoriName =
                 typeof s.kategori === "string"
                   ? s.kategori
@@ -132,7 +140,7 @@ export const laporanService = {
       },
     );
 
-    const rataRataTaqwim = totalSetoran > 0 ? totalTaqwim / totalSetoran : 0;
+    const rataRataTaqwim = taqwimCount > 0 ? totalTaqwim / taqwimCount : null;
     const kategoriDominan =
       Object.entries(distribusiKategori).sort(
         ([, a], [, b]) => b - a,

@@ -114,7 +114,8 @@ export function LinkKategoriDialog({
                       <Checkbox
                         checked={isLinked}
                         disabled={isBusy}
-                        onCheckedChange={() => handleToggle(kat)}
+                        onClick={(e) => e.stopPropagation()}
+                        onCheckedChange={() => !isBusy && handleToggle(kat)}
                       />
                       <div>
                         <div className="text-sm font-medium">{kat.nama_kategori}</div>

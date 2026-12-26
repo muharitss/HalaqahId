@@ -3,12 +3,13 @@ import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, Info } from "lucid
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { useHariLiburList } from "../api/queries/useAkademikQueries";
+import { formatDateOnlyId, getLocalDateStr } from "../utils/date";
 import type { TahunAjaran, Semester, HariLibur } from "../types";
 
 interface AkademikCalendarViewProps {
   tahunAjaranList: TahunAjaran[];
   activeTahunAjaran?: TahunAjaran | null;
-  hariLiburList: HariLibur[];
 }
 
 const MONTH_NAMES = [
@@ -29,15 +30,16 @@ const MONTH_NAMES = [
 const DAY_LABELS = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
 
 export function AkademikCalendarView({
+  tahunAjaranList,
   activeTahunAjaran,
-  hariLiburList,
 }: AkademikCalendarViewProps) {
   const today = new Date();
   const [currentYear, setCurrentYear] = useState<number>(today.getFullYear());
   const [currentMonth, setCurrentMonth] = useState<number>(today.getMonth()); // 0-indexed
-  const [selectedDateStr, setSelectedDateStr] = useState<string>(
-    today.toISOString().slice(0, 10)
+  const [selectedDateStr, setSelectedDateStr] = useState<string>(() =>
+    getLocalDateStr(today)
   );
+  const { data: hariLiburList = [] } = useHariLiburList(currentYear);
 
   const prevMonth = () => {
     if (currentMonth === 0) {
@@ -61,7 +63,7 @@ export function AkademikCalendarView({
     const now = new Date();
     setCurrentYear(now.getFullYear());
     setCurrentMonth(now.getMonth());
-    setSelectedDateStr(now.toISOString().slice(0, 10));
+    setSelectedDateStr(getLocalDateStr(now));
   };
 
   // Map of holiday dates: "YYYY-MM-DD" -> HariLibur[]
@@ -81,11 +83,14 @@ export function AkademikCalendarView({
   const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
   const firstDayIndex = (new Date(currentYear, currentMonth, 1).getDay() + 6) % 7; // Convert Sun=0 to Mon=0
 
-  // Semesters for active tahun ajaran
-  const activeSemesters: Semester[] = activeTahunAjaran?.semesters || [];
+  // Resolve semesters across all academic years (not just active year)
+  const allSemesters: Semester[] = useMemo(
+    () => tahunAjaranList.flatMap((ta) => ta.semesters || []),
+    [tahunAjaranList]
+  );
 
   const getSemesterForDate = (dateStr: string): Semester | null => {
-    for (const sem of activeSemesters) {
+    for (const sem of allSemesters) {
       const s = sem.tanggal_mulai ? sem.tanggal_mulai.slice(0, 10) : "";
       const e = sem.tanggal_selesai ? sem.tanggal_selesai.slice(0, 10) : "";
       if (s && e && dateStr >= s && dateStr <= e) {
@@ -215,6 +220,7 @@ export function AkademikCalendarView({
                     {hasHoliday && (
                       <div className="text-[9px] font-medium text-rose-600 dark:text-rose-400 truncate">
                         {holidays[0].keterangan}
+                        {holidays.length > 1 ? ` (+${holidays.length - 1})` : ""}
                       </div>
                     )}
                     {semester && !hasHoliday && (
@@ -254,7 +260,7 @@ export function AkademikCalendarView({
             Agenda Tanggal
           </CardTitle>
           <p className="text-xs text-muted-foreground">
-            {new Date(selectedDateStr).toLocaleDateString("id-ID", {
+            {formatDateOnlyId(selectedDateStr, {
               weekday: "long",
               day: "numeric",
               month: "long",

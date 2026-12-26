@@ -1,9 +1,23 @@
-import { parseISO, getMonth, getYear } from "date-fns";
 import type { SetoranItem } from "@/features/setoran/types";
+
+const getYearMonthInTz = (dateStr: string, timeZone: string): { year: number; month: number } | null => {
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "numeric",
+  }).formatToParts(d);
+  const year = Number(parts.find((p) => p.type === "year")?.value);
+  const month = Number(parts.find((p) => p.type === "month")?.value) - 1;
+  if (isNaN(year) || isNaN(month)) return null;
+  return { year, month };
+};
 
 interface DateFilter {
   month: number | null;
   year: number | null;
+  timeZone?: string;
 }
 
 interface SantriBase {
@@ -62,12 +76,11 @@ export const transformSetoranData = (
     if (!filter || (filter.month === null && filter.year === null)) return true;
     if (!item.tanggal_setoran) return false;
 
-    const itemDate = parseISO(item.tanggal_setoran);
-    const itemMonth = getMonth(itemDate);
-    const itemYear = getYear(itemDate);
+    const ym = getYearMonthInTz(item.tanggal_setoran, filter.timeZone || "Asia/Jakarta");
+    if (!ym) return false;
 
-    const monthMatch = filter.month === null || itemMonth === filter.month;
-    const yearMatch = filter.year === null || itemYear === filter.year;
+    const monthMatch = filter.month === null || ym.month === filter.month;
+    const yearMatch = filter.year === null || ym.year === filter.year;
 
     return monthMatch && yearMatch;
   });

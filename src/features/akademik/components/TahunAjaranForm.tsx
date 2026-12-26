@@ -73,13 +73,17 @@ export function TahunAjaranForm({
     }
 
     setError(null);
-    await onSubmit({
-      nama: nama.trim(),
-      tanggal_mulai: tanggalMulai,
-      tanggal_selesai: tanggalSelesai,
-      is_aktif: isAktif,
-    });
-    onOpenChange(false);
+    try {
+      await onSubmit({
+        nama: nama.trim(),
+        tanggal_mulai: tanggalMulai,
+        tanggal_selesai: tanggalSelesai,
+        is_aktif: isAktif,
+      });
+      onOpenChange(false);
+    } catch {
+      // Keep modal open on error; toast handled by mutation onError
+    }
   };
 
   return (

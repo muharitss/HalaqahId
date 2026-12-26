@@ -2,7 +2,7 @@ import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLeaderboard } from "../api/queries/useLeaderboard";
 import { halaqahManagementService as halaqahService } from "@/features/halaqah/api/halaqahManagementService";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { id } from "date-fns/locale";
 import type { LeaderboardRecord } from "../api/services/setoranService";
 import type { Halaqah } from "@/features/halaqah/types";
@@ -82,11 +82,12 @@ export function useLeaderboardPage({ role }: UseLeaderboardPageParams): UseLeade
     );
   }, [leaderboardData, searchQuery]);
 
-  // 4. Pisahkan top 3 untuk tampilan podium
+  // 4. Pisahkan top 3 untuk tampilan podium (hanya dari santri yang sudah memiliki setoran)
   const topThree = useMemo(() => {
-    const gold = filteredLeaderboard.find((x) => x.rank === 1) || null;
-    const silver = filteredLeaderboard.find((x) => x.rank === 2) || null;
-    const bronze = filteredLeaderboard.find((x) => x.rank === 3) || null;
+    const activeEntries = filteredLeaderboard.filter((x) => x.total_setoran_count > 0);
+    const gold = activeEntries.find((x) => x.rank === 1) || null;
+    const silver = activeEntries.find((x) => x.rank === 2) || null;
+    const bronze = activeEntries.find((x) => x.rank === 3) || null;
     return { gold, silver, bronze };
   }, [filteredLeaderboard]);
 
@@ -105,8 +106,8 @@ export function useLeaderboardPage({ role }: UseLeaderboardPageParams): UseLeade
     if (period === "semua") return "Semua Waktu";
     if (period === "kustom") {
       try {
-        const from = format(new Date(startDate), "d MMMM yyyy", { locale: id });
-        const to = format(new Date(endDate), "d MMMM yyyy", { locale: id });
+        const from = format(parseISO(startDate), "d MMMM yyyy", { locale: id });
+        const to = format(parseISO(endDate), "d MMMM yyyy", { locale: id });
         return `${from} - ${to}`;
       } catch {
         return "Periode Kustom";

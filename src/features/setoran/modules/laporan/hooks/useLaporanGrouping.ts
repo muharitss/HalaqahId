@@ -8,6 +8,7 @@ interface UseLaporanGroupingProps {
   listHalaqah: any[];
   filters: LaporanFilter;
   effectiveActiveHalaqah: string;
+  timeZone?: string;
 }
 
 export function useLaporanGrouping({
@@ -15,20 +16,30 @@ export function useLaporanGrouping({
   listHalaqah,
   filters,
   effectiveActiveHalaqah,
+  timeZone = "Asia/Jakarta",
 }: UseLaporanGroupingProps) {
-  // Enrich setoran with halaqah data
+  // Enrich setoran with halaqah data using O(1) lookup maps instead of O(N*H) find()
   const enrichedSetoran = useMemo(() => {
+    const halaqahById = new Map<number, any>();
+    const halaqahBySantriId = new Map<number, any>();
+    for (const h of listHalaqah) {
+      if (h?.id_halaqah != null) halaqahById.set(h.id_halaqah, h);
+      if (Array.isArray(h?.santri)) {
+        for (const s of h.santri) {
+          if (s?.id_santri != null) halaqahBySantriId.set(s.id_santri, h);
+        }
+      }
+    }
+
     return allSetoran.map((item) => {
       if (!item.santri?.halaqah) return item;
       const halaqahId = item.santri.halaqah.id_halaqah;
       const rawName = item.santri.halaqah.name_halaqah || "Tanpa Halaqah";
 
-      const match = listHalaqah.find((h) => {
-        if (halaqahId !== undefined && halaqahId !== null && halaqahId !== 0) {
-          return h.id_halaqah === halaqahId;
-        }
-        return h.santri?.some((s: any) => s.id_santri === item.id_santri);
-      });
+      const match =
+        halaqahId !== undefined && halaqahId !== null && halaqahId !== 0
+          ? halaqahById.get(halaqahId)
+          : halaqahBySantriId.get(item.id_santri);
 
       const muhafizName = match?.muhafiz?.name || "";
       const displayHalaqahName = muhafizName
@@ -55,8 +66,8 @@ export function useLaporanGrouping({
   const groupedDataRaw = useMemo(() => {
     const dateFilter =
       filters.dateFrom || filters.dateTo
-        ? { month: null, year: null }
-        : { month: filters.selectedMonth, year: filters.selectedYear };
+        ? { month: null, year: null, timeZone }
+        : { month: filters.selectedMonth, year: filters.selectedYear, timeZone };
 
     return laporanService.transformSetoranData(enrichedSetoran, dateFilter);
   }, [
@@ -65,6 +76,7 @@ export function useLaporanGrouping({
     filters.selectedYear,
     filters.dateFrom,
     filters.dateTo,
+    timeZone,
   ]);
 
   const halaqahNames = useMemo(

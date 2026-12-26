@@ -31,6 +31,8 @@ import {
 import { useAkademikMutations } from "../api/mutations/useAkademikMutations";
 import { HariLiburForm } from "../components/HariLiburForm";
 import { NationalHolidaysImportModal } from "../components/NationalHolidaysImportModal";
+import { formatDateOnlyId } from "../utils/date";
+import { usePermission } from "@/lib/hooks/usePermission";
 import type {
   HariLibur,
   CreateHariLiburPayload,
@@ -39,11 +41,21 @@ import type {
 } from "../types";
 
 export function HariLiburPage() {
+  const canManageAkademik = usePermission("akademik:manage");
   const currentYear = new Date().getFullYear();
+  const yearOptions = useMemo(
+    () => [currentYear - 1, currentYear, currentYear + 1, currentYear + 2],
+    [currentYear]
+  );
   const [selectedYear, setSelectedYear] = useState<string>(currentYear.toString());
 
   const yearParam = selectedYear === "all" ? undefined : parseInt(selectedYear, 10);
-  const { data: hariLiburList = [], isLoading } = useHariLiburList(yearParam);
+  const {
+    data: hariLiburList = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useHariLiburList(yearParam);
 
   const {
     createHariLiburMutation,
@@ -81,7 +93,11 @@ export function HariLiburPage() {
 
   const handleDelete = async (id: number, ket: string) => {
     if (confirm(`Apakah Anda yakin ingin menghapus hari libur "${ket}"?`)) {
-      await deleteHariLiburMutation.mutateAsync(id);
+      try {
+        await deleteHariLiburMutation.mutateAsync(id);
+      } catch {
+        // Error toast handled by mutation onError
+      }
     }
   };
 
@@ -116,22 +132,24 @@ export function HariLiburPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsImportModalOpen(true)}
-            className="gap-2"
-          >
-            <Download className="h-4 w-4" />
-            Import Hari Libur Nasional
-          </Button>
+        {canManageAkademik && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsImportModalOpen(true)}
+              className="gap-2"
+            >
+              <Download className="h-4 w-4" />
+              Import Hari Libur Nasional
+            </Button>
 
-          <Button size="sm" onClick={handleCreate} className="gap-2">
-            <Plus className="h-4 w-4" />
-            Tambah Hari Libur
-          </Button>
-        </div>
+            <Button size="sm" onClick={handleCreate} className="gap-2">
+              <Plus className="h-4 w-4" />
+              Tambah Hari Libur
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Table */}
@@ -151,9 +169,11 @@ export function HariLiburPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Semua Tahun</SelectItem>
-              <SelectItem value="2025">2025</SelectItem>
-              <SelectItem value="2026">2026</SelectItem>
-              <SelectItem value="2027">2027</SelectItem>
+              {yearOptions.map((yr) => (
+                <SelectItem key={yr} value={yr.toString()}>
+                  {yr}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </CardHeader>
@@ -162,6 +182,15 @@ export function HariLiburPage() {
           {isLoading ? (
             <div className="text-center py-12 text-sm text-muted-foreground">
               Memuat daftar hari libur...
+            </div>
+          ) : isError ? (
+            <div className="text-center py-12 space-y-3">
+              <p className="text-sm text-destructive font-medium">
+                Gagal memuat daftar hari libur.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => refetch()}>
+                Coba Lagi
+              </Button>
             </div>
           ) : sortedList.length === 0 ? (
             <div className="text-center py-12 space-y-3">
@@ -197,8 +226,7 @@ export function HariLiburPage() {
                 </TableHeader>
                 <TableBody>
                   {sortedList.map((item, idx) => {
-                    const dateObj = new Date(item.tanggal);
-                    const formattedDate = dateObj.toLocaleDateString("id-ID", {
+                    const formattedDate = formatDateOnlyId(item.tanggal, {
                       weekday: "long",
                       year: "numeric",
                       month: "long",
@@ -217,24 +245,28 @@ export function HariLiburPage() {
                           {item.keterangan}
                         </TableCell>
                         <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                              onClick={() => handleEdit(item)}
-                            >
-                              <Edit className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                              onClick={() => handleDelete(item.id_libur, item.keterangan)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
-                          </div>
+                          {canManageAkademik ? (
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                                onClick={() => handleEdit(item)}
+                              >
+                                <Edit className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                                onClick={() => handleDelete(item.id_libur, item.keterangan)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">—</span>
+                          )}
                         </TableCell>
                       </TableRow>
                     );

@@ -23,10 +23,8 @@ export const TahfidzAi = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const basePath = user && isKepalaRole(user.role) ? "/kepala-muhafidz" : "/muhafidz";
-  const handleSendToSetoran = (surahName: string, ayat: number) => {
-    navigate(
-      `${basePath}/setoran?surah=${encodeURIComponent(surahName)}&ayat=${ayat}`
-    );
+  const handleSendToSetoran = (surahNumber: number, ayat: number) => {
+    navigate(`${basePath}/setoran?surahId=${surahNumber}&ayat=${ayat}`);
   };
   const {
     liveTranscript,
@@ -152,7 +150,7 @@ export const TahfidzAi = () => {
                         className="gap-1.5"
                         onClick={() =>
                           handleSendToSetoran(
-                            detectedAyah.primary.surahName,
+                            detectedAyah.primary.surahNumber,
                             detectedAyah.primary.numberInSurah
                           )
                         }

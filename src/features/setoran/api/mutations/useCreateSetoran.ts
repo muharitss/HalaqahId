@@ -26,13 +26,17 @@ export function useCreateSetoran() {
       toast.success(data.message || "Setoran berhasil dicatat");
       queryClient.invalidateQueries({ queryKey: ["setoran-history"] });
       queryClient.invalidateQueries({ queryKey: ["all-setoran"] });
+      queryClient.invalidateQueries({ queryKey: ["laporan-data"] });
+      queryClient.invalidateQueries({ queryKey: ["setoran-leaderboard"] });
     },
   });
 
-  const createSetoran = async (values: SetoranPayload) => {
+  const createSetoran = async (
+    values: SetoranPayload
+  ): Promise<{ success: boolean; offlineQueued?: boolean }> => {
     try {
       await mutation.mutateAsync(values);
-      return { success: true };
+      return { success: true, offlineQueued: false };
     } catch (error) {
       if (isOfflineOrNetworkError(error)) {
         try {
@@ -44,7 +48,7 @@ export function useCreateSetoran() {
           });
           notifyOfflineQueueChanged();
           toast.info("Koneksi offline: setoran disimpan di antrean lokal & akan disinkronkan otomatis.");
-          return { success: true };
+          return { success: true, offlineQueued: true };
         } catch {
           // Fall through to error toast
         }

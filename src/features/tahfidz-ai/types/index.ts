@@ -1,5 +1,6 @@
 export interface Ayah {
   text: string;
+  surahNumber: number;
   surahName: string;
   numberInSurah: number;
   normalizedText: string;

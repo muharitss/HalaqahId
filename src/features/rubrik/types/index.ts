@@ -31,6 +31,7 @@ export interface RubrikTemplate {
 }
 
 export interface KriteriaInputPayload {
+  id_kriteria?: number;
   nama: string;
   bobot: number;
   urutan?: number;
@@ -49,6 +50,7 @@ export interface UpdateRubrikPayload {
   nama?: string;
   tipe?: TipeRubrik;
   is_default?: boolean;
+  kriteria?: KriteriaInputPayload[];
 }
 
 export interface CreateKriteriaPayload {

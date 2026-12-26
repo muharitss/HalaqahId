@@ -13,7 +13,9 @@ interface KriteriaEditorProps {
 
 export function KriteriaEditor({ kriteria, onChange, error }: KriteriaEditorProps) {
   const totalBobot = kriteria.reduce((sum, item) => sum + (Number(item.bobot) || 0), 0);
-  const isBobotValid = totalBobot === 100;
+  const roundedTotal = Number(totalBobot.toFixed(2));
+  const isBobotValid = Math.abs(totalBobot - 100) <= 0.001;
+  const diffBobot = Number(Math.abs(100 - totalBobot).toFixed(2));
 
   const handleAdd = () => {
     const nextUrutan = kriteria.length + 1;
@@ -70,7 +72,7 @@ export function KriteriaEditor({ kriteria, onChange, error }: KriteriaEditorProp
           ) : (
             <Badge variant="destructive" className="gap-1">
               <AlertCircle className="h-3.5 w-3.5" />
-              Total Bobot: {totalBobot}% {totalBobot < 100 ? `(Kurang ${100 - totalBobot}%)` : `(Lebih ${totalBobot - 100}%)`}
+              Total Bobot: {roundedTotal}% {totalBobot < 100 ? `(Kurang ${diffBobot}%)` : `(Lebih ${diffBobot}%)`}
             </Badge>
           )}
 
@@ -127,8 +129,9 @@ export function KriteriaEditor({ kriteria, onChange, error }: KriteriaEditorProp
                   <div className="relative">
                     <Input
                       type="number"
-                      min={1}
+                      min={0.01}
                       max={100}
+                      step="any"
                       placeholder="Bobot"
                       value={item.bobot || ""}
                       onChange={(e) => handleChange(index, "bobot", Number(e.target.value))}

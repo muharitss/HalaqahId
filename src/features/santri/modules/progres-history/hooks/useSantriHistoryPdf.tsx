@@ -59,7 +59,7 @@ export function useSantriHistoryPdf() {
     } finally {
       setIsGenerating(false);
     }
-  }, []);
+  }, [sekolah]);
 
   return { generateSantriHistoryPdf, isGenerating };
 }

@@ -19,7 +19,6 @@ import type {
 interface SemesterFormProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  idTahunAjaran: number;
   initialData?: Semester | null;
   onSubmit: (payload: CreateSemesterPayload | UpdateSemesterPayload) => Promise<void>;
   isSubmitting?: boolean;
@@ -70,12 +69,16 @@ export function SemesterForm({
     }
 
     setError(null);
-    await onSubmit({
-      nama: nama.trim(),
-      tanggal_mulai: tanggalMulai,
-      tanggal_selesai: tanggalSelesai,
-    });
-    onOpenChange(false);
+    try {
+      await onSubmit({
+        nama: nama.trim(),
+        tanggal_mulai: tanggalMulai,
+        tanggal_selesai: tanggalSelesai,
+      });
+      onOpenChange(false);
+    } catch {
+      // Keep modal open on error; toast handled by mutation onError
+    }
   };
 
   return (

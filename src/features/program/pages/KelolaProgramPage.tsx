@@ -29,7 +29,6 @@ import {
 import { Term } from "@/components/ui/Term";
 import {
   useProgramList,
-  useProgramLevels,
   useProgramMutations,
 } from "../api";
 import type {
@@ -77,10 +76,9 @@ export const KelolaProgramPage: React.FC = () => {
     return programs[0];
   }, [programs, selectedProgramId]);
 
-  // Query levels for the currently active program
-  const { data: levels = [], isLoading: isLoadingLevels } = useProgramLevels(
-    activeProgram?.id_program
-  );
+  // Use levels already returned by GET /api/program to avoid redundant fetch
+  const levels = useMemo(() => activeProgram?.levels ?? [], [activeProgram]);
+  const isLoadingLevels = isLoadingPrograms;
 
   // Handlers for Program CRUD
   const handleOpenCreateProgram = () => {
@@ -113,11 +111,15 @@ export const KelolaProgramPage: React.FC = () => {
 
   const handleDeleteProgram = async () => {
     if (!programToDelete) return;
-    await deleteProgramMutation.mutateAsync(programToDelete.id_program);
-    if (selectedProgramId === programToDelete.id_program) {
-      setSelectedProgramId(null);
+    try {
+      await deleteProgramMutation.mutateAsync(programToDelete.id_program);
+      if (selectedProgramId === programToDelete.id_program) {
+        setSelectedProgramId(null);
+      }
+      setProgramToDelete(null);
+    } catch {
+      // Error toast handled by mutation onError
     }
-    setProgramToDelete(null);
   };
 
   // Handlers for Level CRUD
@@ -152,18 +154,26 @@ export const KelolaProgramPage: React.FC = () => {
 
   const handleDeleteLevel = async (level: LevelHafalan) => {
     if (!activeProgram) return;
-    await deleteLevelMutation.mutateAsync({
-      idProgram: activeProgram.id_program,
-      idLevel: level.id_level,
-    });
+    try {
+      await deleteLevelMutation.mutateAsync({
+        idProgram: activeProgram.id_program,
+        idLevel: level.id_level,
+      });
+    } catch {
+      // Error toast handled by mutation onError
+    }
   };
 
   const handleReorderLevels = async (orderedIds: number[]) => {
     if (!activeProgram) return;
-    await reorderLevelsMutation.mutateAsync({
-      idProgram: activeProgram.id_program,
-      orderedIds,
-    });
+    try {
+      await reorderLevelsMutation.mutateAsync({
+        idProgram: activeProgram.id_program,
+        orderedIds,
+      });
+    } catch {
+      // Error toast handled by mutation onError
+    }
   };
 
   return (
@@ -352,7 +362,7 @@ export const KelolaProgramPage: React.FC = () => {
         onClose={() => setIsLevelModalOpen(false)}
         onSubmit={handleLevelSubmit}
         initialData={editingLevel}
-        defaultUrutan={levels.length + 1}
+        defaultUrutan={levels.length > 0 ? Math.max(...levels.map((l) => l.urutan)) + 1 : 1}
         isLoading={
           createLevelMutation.isPending || updateLevelMutation.isPending
         }

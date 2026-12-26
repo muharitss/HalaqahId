@@ -16,7 +16,7 @@
  * - ✅ Prefetch: 5 halaman sebelum & sesudah di-prefetch otomatis
  */
 
-import { useMemo, useState, useRef, useEffect, useCallback } from "react";
+import React, { useMemo, useState, useRef, useEffect, useCallback } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -65,10 +65,10 @@ import { cn } from "@/lib/utils";
 const JUZ_PAGE_START: Record<number, number> = {
   1: 1,   2: 22,  3: 42,  4: 62,  5: 82,
   6: 102, 7: 121, 8: 142, 9: 162, 10: 182,
-  11: 201, 12: 221, 13: 241, 14: 261, 15: 281,
-  16: 301, 17: 321, 18: 341, 19: 361, 20: 381,
-  21: 401, 22: 421, 23: 441, 24: 461, 25: 481,
-  26: 501, 27: 521, 28: 541, 29: 561, 30: 581,
+  11: 201, 12: 222, 13: 242, 14: 262, 15: 282,
+  16: 302, 17: 322, 18: 342, 19: 362, 20: 382,
+  21: 402, 22: 422, 23: 442, 24: 462, 25: 482,
+  26: 502, 27: 522, 28: 542, 29: 562, 30: 582,
 };
 
 // ─────────────────────────────────────────────
@@ -297,8 +297,6 @@ interface MushafViewerProps {
   /** Mode seleksi: "start" = menunggu klik pertama, "end" = menunggu klik kedua */
   selectionMode: "start" | "end";
   onSelectionModeChange: (mode: "start" | "end") => void;
-  /** Callback tambahan untuk tombol aksi di atas (misal "Terapkan Ayat") */
-  headerAction?: React.ReactNode;
   completedRanges?: SetoranRecord[];
 }
 
@@ -312,7 +310,6 @@ export function MushafViewer({
   onSelectionChange,
   selectionMode,
   onSelectionModeChange,
-  headerAction,
   completedRanges = [],
 }: MushafViewerProps) {
   const { page, isLoading, isError } = useMushafPage(currentPage);
@@ -330,41 +327,57 @@ export function MushafViewer({
   // Prefetch 5 halaman sebelum & sesudah untuk navigasi instan
   usePrefetchMushafPages(currentPage);
 
-  const isWordCompleted = useCallback(
-    (word: MushafWord): boolean => {
-      if (!completedRanges || completedRanges.length === 0) return false;
+  const validCompletedRanges = useMemo(() => {
+    if (!completedRanges || completedRanges.length === 0) return [];
+    const getWordVal = (sNum: number, aNum: number, pos: number) =>
+      sNum * 10000000 + aNum * 1000 + pos;
 
-      const getWordVal = (sNum: number, aNum: number, pos: number) => {
-        return sNum * 10000000 + aNum * 1000 + pos;
-      };
-      const currentWordVal = getWordVal(word.surah_number, word.ayah_number, word.position);
-
-      return completedRanges.some((record) => {
-        const startSurat = record.start_surat_id ?? 1;
-        const startAyat = record.start_ayat ?? 1;
+    return completedRanges
+      .filter((r) => r.start_surat_id != null && r.start_ayat != null)
+      .map((record) => {
+        const startSurat = record.start_surat_id as number;
+        const startAyat = record.start_ayat as number;
         const endSurat = record.end_surat_id ?? startSurat;
         const endAyat = record.end_ayat ?? startAyat;
+        const customValues = record.custom_values as Record<string, unknown> | null | undefined;
+        const isPartial = Boolean(customValues?.is_partial_ayah);
+        const startWordPos = Number(customValues?.start_word_pos ?? 1);
+        const endWordPos = Number(customValues?.end_word_pos ?? 1);
 
-        const customValues = record.custom_values as any;
-        const isPartial = customValues?.is_partial_ayah;
-
-        if (!isPartial) {
-          const currentAyahVal = word.surah_number * 10000 + word.ayah_number;
-          const recordStartAyahVal = startSurat * 10000 + startAyat;
-          const recordEndAyahVal = endSurat * 10000 + endAyat;
-          return currentAyahVal >= recordStartAyahVal && currentAyahVal <= recordEndAyahVal;
-        } else {
-          const recordStartWordPos = customValues.start_word_pos ?? 1;
-          const recordEndWordPos = customValues.end_word_pos ?? 1;
-
-          const recordStartVal = getWordVal(startSurat, startAyat, recordStartWordPos);
-          const recordEndVal = getWordVal(endSurat, endAyat, recordEndWordPos);
-
-          return currentWordVal >= recordStartVal && currentWordVal <= recordEndVal;
-        }
+        return {
+          isPartial,
+          startAyahVal: startSurat * 10000 + startAyat,
+          endAyahVal: endSurat * 10000 + endAyat,
+          startWordVal: getWordVal(startSurat, startAyat, startWordPos),
+          endWordVal: getWordVal(endSurat, endAyat, endWordPos),
+        };
       });
+  }, [completedRanges]);
+
+  const isWordCompleted = useCallback(
+    (word: MushafWord): boolean => {
+      if (validCompletedRanges.length === 0) return false;
+      const currentAyahVal = word.surah_number * 10000 + word.ayah_number;
+      const currentWordVal = word.surah_number * 10000000 + word.ayah_number * 1000 + word.position;
+
+      return validCompletedRanges.some((r) =>
+        r.isPartial
+          ? currentWordVal >= r.startWordVal && currentWordVal <= r.endWordVal
+          : currentAyahVal >= r.startAyahVal && currentAyahVal <= r.endAyahVal
+      );
     },
-    [completedRanges]
+    [validCompletedRanges]
+  );
+
+  const isAyahFullyCompleted = useCallback(
+    (surahNumber: number, ayahNumber: number): boolean => {
+      if (validCompletedRanges.length === 0) return false;
+      const currentAyahVal = surahNumber * 10000 + ayahNumber;
+      return validCompletedRanges.some(
+        (r) => !r.isPartial && currentAyahVal >= r.startAyahVal && currentAyahVal <= r.endAyahVal
+      );
+    },
+    [validCompletedRanges]
   );
 
   // Gesture swipe untuk navigasi halaman di perangkat handphone (mobile)
@@ -451,37 +464,62 @@ export function MushafViewer({
       if (surahNum === 1) {
         map.set(1, { type: "surah_header", surahNumber: surahNum, surahName: name });
       } else if (surahNum === 9) {
-        map.set(startLine - 1, { type: "surah_header", surahNumber: surahNum, surahName: name });
+        if (startLine - 1 >= 1) {
+          map.set(startLine - 1, { type: "surah_header", surahNumber: surahNum, surahName: name });
+        }
       } else {
-        map.set(startLine - 2, { type: "surah_header", surahNumber: surahNum, surahName: name });
-        map.set(startLine - 1, { type: "bismillah", surahNumber: surahNum, surahName: name });
+        if (startLine - 2 >= 1) {
+          map.set(startLine - 2, { type: "surah_header", surahNumber: surahNum, surahName: name });
+        }
+        if (startLine - 1 >= 1) {
+          map.set(startLine - 1, { type: "bismillah", surahNumber: surahNum, surahName: name });
+        }
       }
     }
 
     return map;
   }, [page]);
 
+  const getAyahLineBounds = useCallback(
+    (surahNumber: number, ayahNumber: number, fallbackLine: number) => {
+      const words = page?.words ?? [];
+      let minLine = Infinity;
+      let maxLine = -Infinity;
+      for (const w of words) {
+        if (w.surah_number === surahNumber && w.ayah_number === ayahNumber) {
+          if (w.line_number < minLine) minLine = w.line_number;
+          if (w.line_number > maxLine) maxLine = w.line_number;
+        }
+      }
+      return minLine === Infinity
+        ? { minLine: fallbackLine, maxLine: fallbackLine }
+        : { minLine, maxLine };
+    },
+    [page]
+  );
+
   const handleAyahClick = (word: MushafWord) => {
     const surahName = surahNumberToName(word.surah_number);
+    const bounds = getAyahLineBounds(word.surah_number, word.ayah_number, word.line_number);
 
     if (selectionMode === "start") {
-      const adjustedLine = adjustStartLine(word.surah_number, word.ayah_number, word.line_number);
+      const adjustedLine = adjustStartLine(word.surah_number, word.ayah_number, bounds.minLine);
       const newSel: MushafSelection = {
         startSurahNumber: word.surah_number,
         startSurahName: surahName,
         startAyah: word.ayah_number,
         startPage: currentPage,
-        startLine: word.line_number, // Simpan original line agar swap tidak terganggu
+        startLine: bounds.minLine, // Simpan original minLine agar swap & re-apply akurat
         endSurahNumber: word.surah_number,
         endSurahName: surahName,
         endAyah: word.ayah_number,
         endPage: currentPage,
-        endLine: word.line_number,
+        endLine: bounds.maxLine,
         totalBaris: hitungTotalBaris(
           currentPage,
           adjustedLine,
           currentPage,
-          word.line_number,
+          bounds.maxLine,
           linesPerPage,
         ),
         isPartialAyah: false,
@@ -495,24 +533,28 @@ export function MushafViewer({
       const endId = word.surah_number * 10000 + word.ayah_number;
 
       if (endId < startId) {
-        // Swap selection: clicked word is new start, selection.start becomes end
-        const adjustedStartLine = adjustStartLine(word.surah_number, word.ayah_number, word.line_number);
+        // Swap selection: clicked ayah is new start, selection.start becomes end
+        const adjustedStartLine = adjustStartLine(word.surah_number, word.ayah_number, bounds.minLine);
+        const endBounds =
+          selection.startPage === currentPage
+            ? getAyahLineBounds(selection.startSurahNumber, selection.startAyah, selection.endLine)
+            : { minLine: selection.startLine, maxLine: selection.endLine };
         onSelectionChange({
           startSurahNumber: word.surah_number,
           startSurahName: surahName,
           startAyah: word.ayah_number,
           startPage: currentPage,
-          startLine: word.line_number,
+          startLine: bounds.minLine,
           endSurahNumber: selection.startSurahNumber,
           endSurahName: selection.startSurahName,
           endAyah: selection.startAyah,
           endPage: selection.startPage,
-          endLine: selection.startLine,
+          endLine: endBounds.maxLine,
           totalBaris: hitungTotalBaris(
             currentPage,
             adjustedStartLine,
             selection.startPage,
-            selection.startLine,
+            endBounds.maxLine,
             linesPerPage,
           ),
           isPartialAyah: false,
@@ -529,12 +571,12 @@ export function MushafViewer({
           endSurahName: surahName,
           endAyah: word.ayah_number,
           endPage: currentPage,
-          endLine: word.line_number,
+          endLine: bounds.maxLine,
           totalBaris: hitungTotalBaris(
             selection.startPage,
             adjustedStartLine,
             currentPage,
-            word.line_number,
+            bounds.maxLine,
             linesPerPage,
           ),
           isPartialAyah: false,
@@ -546,6 +588,20 @@ export function MushafViewer({
 
   const handleWordClick = (word: MushafWord) => {
     if (word.char_type_name === "end") {
+      if (selectGranularity === "word") {
+        // Stay in word mode: resolve to the last word token of this ayah
+        const ayahWords = (page?.words ?? []).filter(
+          (w) =>
+            w.char_type_name === "word" &&
+            w.surah_number === word.surah_number &&
+            w.ayah_number === word.ayah_number
+        );
+        const lastWord = ayahWords[ayahWords.length - 1];
+        if (lastWord) {
+          handleWordClick(lastWord);
+          return;
+        }
+      }
       handleAyahClick(word);
       return;
     }
@@ -721,7 +777,6 @@ export function MushafViewer({
             >
               {selectionMode === "start" ? "Klik Mulai" : "Klik Akhir"}
             </Badge>
-            {headerAction}
           </div>
         </div>
       </div>
@@ -760,47 +815,46 @@ export function MushafViewer({
         >
           {Array.from({ length: linesPerPage }, (_, i) => i + 1).map((lineNum) => {
             const specialLine = specialLines.get(lineNum);
+            const lineWords = lineGroups.get(lineNum) ?? [];
 
-            if (specialLine) {
-              if (specialLine.type === "surah_header") {
-                return (
+            const specialNode =
+              specialLine?.type === "surah_header" ? (
                 <div
-                    key={`header-${lineNum}`}
-                    className="flex flex-1 items-center justify-center px-2 select-none"
-                    dir="rtl"
-                  >
-                    <div className="relative w-full border border-primary/45 rounded-md bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 py-0.5 px-4 text-center shadow-sm border-double">
-                      <div className="absolute inset-y-0.5 left-1.5 right-1.5 border-y border-dashed border-primary/20 pointer-events-none" />
-                      <span className="font-serif text-[clamp(10px,2.8vw,13px)] font-bold text-primary tracking-wide z-10 relative">
-                        سُورَةُ {specialLine.surahName}
-                      </span>
-                    </div>
+                  key={`header-${lineNum}`}
+                  className="flex flex-1 items-center justify-center px-2 select-none"
+                  dir="rtl"
+                >
+                  <div className="relative w-full border border-primary/45 rounded-md bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 py-0.5 px-4 text-center shadow-sm border-double">
+                    <div className="absolute inset-y-0.5 left-1.5 right-1.5 border-y border-dashed border-primary/20 pointer-events-none" />
+                    <span className="font-serif text-[clamp(10px,2.8vw,13px)] font-bold text-primary tracking-wide z-10 relative">
+                      سُورَةُ {specialLine.surahName}
+                    </span>
                   </div>
-                );
-              }
+                </div>
+              ) : specialLine?.type === "bismillah" ? (
+                <div
+                  key={`bismillah-${lineNum}`}
+                  className="flex flex-1 items-center justify-center font-serif text-[clamp(13px,3.8vw,18px)] font-medium text-primary/90 select-none tracking-normal"
+                >
+                  بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+                </div>
+              ) : null;
 
-              if (specialLine.type === "bismillah") {
-                return (
-                <div
-                    key={`bismillah-${lineNum}`}
-                    className="flex flex-1 items-center justify-center font-serif text-[clamp(13px,3.8vw,18px)] font-medium text-primary/90 select-none tracking-normal"
-                  >
-                    بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
-                  </div>
-                );
-              }
+            if (specialNode && lineWords.length === 0) {
+              return specialNode;
             }
 
-            const lineWords = lineGroups.get(lineNum) ?? [];
             if (lineWords.length === 0) {
               return <div key={`empty-${lineNum}`} className="flex-1 border-b border-dashed border-border/10 last:border-0" />;
             }
 
             return (
-              <div
-                key={lineNum}
-                className="flex flex-1 flex-nowrap justify-center items-center gap-x-0.5 border-b border-dashed border-border/20 last:border-0 overflow-hidden whitespace-nowrap"
-              >
+              <React.Fragment key={`line-wrap-${lineNum}`}>
+                {specialNode}
+                <div
+                  key={lineNum}
+                  className="flex flex-1 flex-nowrap justify-center items-center gap-x-0.5 border-b border-dashed border-border/20 last:border-0 overflow-hidden whitespace-nowrap"
+                >
                 {lineWords.map((word, idx) => {
                   const isSelected = isWordInRange(
                     word,
@@ -819,16 +873,7 @@ export function MushafViewer({
                   const isEndChar = word.char_type_name === "end";
 
                   if (isEndChar) {
-                    const isEndCompleted = completedRanges.some(record => {
-                      const startSurat = record.start_surat_id ?? 1;
-                      const startAyat = record.start_ayat ?? 1;
-                      const endSurat = record.end_surat_id ?? startSurat;
-                      const endAyat = record.end_ayat ?? startAyat;
-                      const currentAyahVal = word.surah_number * 10000 + word.ayah_number;
-                      const recordStartAyahVal = startSurat * 10000 + startAyat;
-                      const recordEndAyahVal = endSurat * 10000 + endAyat;
-                      return currentAyahVal >= recordStartAyahVal && currentAyahVal <= recordEndAyahVal;
-                    });
+                    const isEndCompleted = isAyahFullyCompleted(word.surah_number, word.ayah_number);
 
                     return (
                       <span
@@ -880,7 +925,8 @@ export function MushafViewer({
                     </span>
                   );
                 })}
-              </div>
+                </div>
+              </React.Fragment>
             );
           })}
         </div>
