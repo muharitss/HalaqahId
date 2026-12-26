@@ -1,9 +1,54 @@
 import DOMPurify from "dompurify";
+import type { BlogPostSummary } from "../api/services/blogService";
 
 export interface TocItem {
   id: string;
   text: string;
 }
+
+const AUTHOR_HONORIFICS = new Set([
+  "ust",
+  "ust.",
+  "ustadz",
+  "ustadzah",
+  "kh",
+  "kh.",
+  "h",
+  "h.",
+  "hj",
+  "hj.",
+  "dr",
+  "dr.",
+]);
+
+export const getAuthorInitials = (name?: string | null): string => {
+  const cleaned = (name || "").trim();
+  if (!cleaned) return "HA";
+
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  const meaningful = words.filter((w) => !AUTHOR_HONORIFICS.has(w.toLowerCase()));
+  const source = meaningful.length > 0 ? meaningful : words;
+
+  if (source.length === 1) {
+    return source[0].slice(0, 2).toUpperCase();
+  }
+
+  return `${source[0][0]}${source[1][0]}`.toUpperCase();
+};
+
+export const splitFeaturedPost = (
+  posts: BlogPostSummary[],
+  options: { hasActiveFilter: boolean; page: number }
+): { featuredPost: BlogPostSummary | null; gridPosts: BlogPostSummary[] } => {
+  if (options.hasActiveFilter || options.page > 1 || posts.length === 0) {
+    return { featuredPost: null, gridPosts: posts };
+  }
+
+  const featuredPost = posts.find((post) => post.featured) ?? posts[0];
+  const gridPosts = posts.filter((post) => post.id_post !== featuredPost.id_post);
+
+  return { featuredPost, gridPosts };
+};
 
 const YOUTUBE_EMBED_RE =
   /^https:\/\/(www\.)?(youtube\.com|youtube-nocookie\.com)\/embed\/[A-Za-z0-9_-]+(\?[^"'\s]*)?$/;

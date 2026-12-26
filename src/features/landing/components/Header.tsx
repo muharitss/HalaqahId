@@ -20,6 +20,9 @@ export const Header: React.FC = () => {
   ];
 
   const isActive = (href: string) => {
+    if (href === "/blog") {
+      return location.pathname === "/blog" || location.pathname.startsWith("/blog/");
+    }
     return location.pathname === href;
   };
 

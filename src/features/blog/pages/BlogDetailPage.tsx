@@ -1,111 +1,93 @@
-import { useEffect, useMemo } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Check, Eye, Link2 } from "lucide-react";
 import { SEO } from "@/components/custom/seo/SEO";
-import { isSafeInternalPath, normalizeLandingPath } from "@/components/custom/seo/seo-utils";
+import { Badge } from "@/components/ui/badge";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Header } from "@/features/landing/components/Header";
 import { Footer } from "@/features/landing/components/Footer";
-import { Calendar, Clock, ChevronRight, Share2, Eye, ArrowLeft, ArrowRight } from "lucide-react";
-import { toast } from "sonner";
-import { blogService } from "../api";
-import { seoService } from "@/features/landing/api";
-import { formatBlogDate, parseBlogContentWithToc } from "../utils/blogUtils";
+import { BlogAuthorAvatar } from "../components/public/BlogAuthorAvatar";
+import { BlogCoverImage } from "../components/public/BlogCoverImage";
+import { BlogDetailRelated } from "../components/public/BlogDetailRelated";
+import { BlogDetailShareBar } from "../components/public/BlogDetailShareBar";
+import {
+  BlogDetailTocDesktop,
+  BlogDetailTocMobile,
+} from "../components/public/BlogDetailToc";
+import { useBlogDetailPage } from "../hooks/useBlogDetailPage";
+import { formatBlogDate } from "../utils/blogUtils";
 
-const getErrorStatus = (error: unknown): number | undefined => {
-  if (error && typeof error === "object" && "response" in error) {
-    const response = (error as { response?: { status?: number } }).response;
-    return response?.status;
-  }
-  return undefined;
-};
+function BlogDetailSkeleton() {
+  return (
+    <div className="mx-auto max-w-7xl space-y-10 px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[760px] space-y-5">
+        <Skeleton className="h-4 w-48 rounded" />
+        <Skeleton className="h-6 w-32 rounded-full" />
+        <Skeleton className="h-10 w-full rounded-lg" />
+        <Skeleton className="h-10 w-4/5 rounded-lg" />
+        <Skeleton className="h-5 w-full rounded" />
+        <Separator className="bg-border/80" />
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-10 rounded-full" />
+            <div className="space-y-1.5">
+              <Skeleton className="h-4 w-32 rounded" />
+              <Skeleton className="h-3 w-44 rounded" />
+            </div>
+          </div>
+          <Skeleton className="h-8 w-28 rounded-lg" />
+        </div>
+      </div>
+
+      <Skeleton className="mx-auto aspect-[16/9] max-w-[1000px] rounded-2xl" />
+
+      <div className="mx-auto grid max-w-[1080px] grid-cols-1 gap-12 lg:grid-cols-[minmax(0,720px)_280px] lg:gap-20">
+        <div className="space-y-4">
+          {Array.from({ length: 8 }).map((_, idx) => (
+            <Skeleton
+              key={idx}
+              className={`h-4 rounded ${idx % 3 === 2 ? "w-4/5" : "w-full"}`}
+            />
+          ))}
+        </div>
+        <div className="hidden space-y-4 lg:block">
+          <Skeleton className="h-4 w-24 rounded" />
+          <Skeleton className="h-28 w-full rounded-lg" />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function BlogDetailPage() {
-  const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    window.scrollTo({ top: 0, behavior: "auto" });
-  }, [slug]);
-
-  const postQuery = useQuery({
-    queryKey: ["blog", "post", slug],
-    queryFn: () => blogService.getPostBySlug(slug!),
-    enabled: Boolean(slug),
-    retry: (failureCount, err) => getErrorStatus(err) !== 404 && failureCount < 1,
-  });
-
-  const isNotFound =
-    getErrorStatus(postQuery.error) === 404 ||
-    (postQuery.isSuccess && (!postQuery.data?.success || !postQuery.data.data?.post));
-
-  useEffect(() => {
-    if (!isNotFound) return;
-    let cancelled = false;
-    const resolveRedirectOrNotFound = async () => {
-      if (slug) {
-        try {
-          const fromPath = normalizeLandingPath(`/blog/${slug}`);
-          const checkRes = await seoService.checkRedirect(fromPath);
-          const target = checkRes?.data?.to_path;
-          if (!cancelled && target && isSafeInternalPath(target) && normalizeLandingPath(target) !== fromPath) {
-            navigate(target, { replace: true });
-            return;
-          }
-        } catch {
-          // Fall through to 404
-        }
-      }
-      if (!cancelled) {
-        navigate("/404", { replace: true });
-      }
-    };
-    resolveRedirectOrNotFound();
-    return () => {
-      cancelled = true;
-    };
-  }, [isNotFound, navigate, slug]);
-
-  const postContent = postQuery.data?.data?.post?.content || "";
-  const { html: parsedHtml, toc } = useMemo(
-    () => parseBlogContentWithToc(postContent),
-    [postContent]
-  );
-
-  const shareLink = async (platform: string) => {
-    const url = encodeURIComponent(window.location.href);
-    const title = encodeURIComponent(postQuery.data?.data?.post?.title || "");
-
-    let shareUrl = "";
-    switch (platform) {
-      case "wa":
-        shareUrl = `https://api.whatsapp.com/send?text=${title}%20${url}`;
-        break;
-      case "fb":
-        shareUrl = `https://www.facebook.com/sharer/sharer.php?u=${url}`;
-        break;
-      case "tw":
-        shareUrl = `https://twitter.com/intent/tweet?url=${url}&text=${title}`;
-        break;
-      case "copy":
-        try {
-          await navigator.clipboard.writeText(window.location.href);
-          toast.success("Link berhasil disalin ke clipboard!");
-        } catch {
-          toast.error("Gagal menyalin link. Silakan salin manual dari address bar.");
-        }
-        return;
-    }
-
-    if (shareUrl) {
-      window.open(shareUrl, "_blank", "noopener,noreferrer");
-    }
-  };
+  const {
+    postQuery,
+    isNotFound,
+    parsedHtml,
+    toc,
+    activeHeadingId,
+    copied,
+    scrollToHeading,
+    shareLink,
+  } = useBlogDetailPage();
 
   if (postQuery.isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen">
-        <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin" />
-        <p className="text-slate-400 text-sm mt-4">Memuat artikel...</p>
+      <div className="flex min-h-screen flex-col bg-background text-foreground font-sans">
+        <Header />
+        <main className="flex-1">
+          <BlogDetailSkeleton />
+        </main>
+        <Footer />
       </div>
     );
   }
@@ -114,29 +96,26 @@ export default function BlogDetailPage() {
 
   if (postQuery.isError || !postQuery.data?.data?.post) {
     return (
-      <div className="flex flex-col min-h-screen text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-950">
+      <div className="flex min-h-screen flex-col bg-background text-foreground font-sans">
         <Header />
-        <main className="flex-1 flex flex-col items-center justify-center px-6 py-20 text-center space-y-4">
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white">
+        <main className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-20 text-center">
+          <h1 className="font-display text-2xl font-semibold text-[#141A14] dark:text-foreground">
             Gagal memuat artikel
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 max-w-md">
+          <p className="mt-0 max-w-md text-sm text-[#5E685C] dark:text-muted-foreground">
             Terjadi gangguan saat mengambil artikel dari server. Silakan coba lagi beberapa saat.
           </p>
           <div className="flex items-center gap-3 pt-2">
-            <button
+            <Button
               type="button"
               onClick={() => postQuery.refetch()}
-              className="px-5 py-2.5 bg-primary text-white text-xs font-bold rounded-xl hover:bg-primary/90 transition-colors"
+              className="bg-[#4A7F0A] text-white shadow-none hover:bg-[#3F6D08] dark:bg-primary dark:text-primary-foreground"
             >
               Coba Lagi
-            </button>
-            <Link
-              to="/blog"
-              className="px-5 py-2.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-            >
-              Kembali ke Blog
-            </Link>
+            </Button>
+            <Button asChild variant="outline" className="border-border/80 shadow-none">
+              <Link to="/blog">Kembali ke Blog</Link>
+            </Button>
           </div>
         </main>
         <Footer />
@@ -145,8 +124,9 @@ export default function BlogDetailPage() {
   }
 
   const { post, related, prevNext } = postQuery.data.data;
+  const authorName = post.author?.name || "Admin";
+  const publishedDate = formatBlogDate(post.published_at, "long");
 
-  // JSON-LD BlogPosting Schema
   const articleSchema = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
@@ -158,12 +138,12 @@ export default function BlogDetailPage() {
     dateModified: post.updated_at || post.published_at || undefined,
     author: {
       "@type": "Person",
-      name: post.author?.name || "Admin",
+      name: authorName,
     },
   };
 
   return (
-    <div className="flex flex-col min-h-screen text-slate-800 dark:text-slate-200 bg-white dark:bg-slate-950">
+    <div className="flex min-h-screen flex-col bg-background text-foreground font-sans">
       <SEO
         title={post.meta_title || post.title}
         description={post.meta_description || post.excerpt || undefined}
@@ -178,241 +158,207 @@ export default function BlogDetailPage() {
 
       <Header />
 
-      <main className="flex-1 py-12 text-left">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          {/* Breadcrumb */}
-          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-slate-400 font-bold mb-8">
-            <Link to="/" className="hover:text-primary transition-colors">
-              Home
-            </Link>
-            <ChevronRight size={14} />
-            <Link to="/blog" className="hover:text-primary transition-colors">
-              Blog
-            </Link>
-            {post.category && (
-              <>
-                <ChevronRight size={14} />
-                <Link
-                  to={`/blog?category=${post.category.slug}`}
-                  className="hover:text-primary transition-colors"
-                >
-                  {post.category.name}
-                </Link>
-              </>
-            )}
-            <ChevronRight size={14} />
-            <span className="text-slate-500 max-w-[200px] truncate">{post.title}</span>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-            {/* Main Article Content */}
-            <article className="lg:col-span-8 space-y-8">
-              {/* Category & Title */}
-              <div className="space-y-4">
+      <main className="flex-1 text-left">
+        <div className="mx-auto max-w-7xl px-4 pb-16 pt-10 sm:px-6 sm:pt-12 lg:px-8">
+          <header className="mx-auto max-w-[760px] space-y-5">
+            <Breadcrumb>
+              <BreadcrumbList className="text-xs font-medium text-[#5E685C] dark:text-muted-foreground">
+                <BreadcrumbItem>
+                  <BreadcrumbLink asChild>
+                    <Link to="/">Beranda</Link>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+                <BreadcrumbItem>
+                  <BreadcrumbLink asChild>
+                    <Link to="/blog">Blog</Link>
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
                 {post.category && (
-                  <span className="px-3 py-1 bg-primary/10 text-primary text-xs font-black uppercase rounded-lg">
-                    {post.category.name}
-                  </span>
+                  <>
+                    <BreadcrumbSeparator />
+                    <BreadcrumbItem>
+                      <BreadcrumbLink asChild>
+                        <Link to={`/blog?category=${encodeURIComponent(post.category.slug)}`}>
+                          {post.category.name}
+                        </Link>
+                      </BreadcrumbLink>
+                    </BreadcrumbItem>
+                  </>
                 )}
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white leading-tight">
-                  {post.title}
-                </h1>
-              </div>
+                <BreadcrumbSeparator className="hidden sm:inline-flex" />
+                <BreadcrumbItem className="hidden sm:inline-flex">
+                  <BreadcrumbPage className="max-w-[200px] truncate text-[#141A14] dark:text-foreground">
+                    {post.title}
+                  </BreadcrumbPage>
+                </BreadcrumbItem>
+              </BreadcrumbList>
+            </Breadcrumb>
 
-              {/* Author & Meta */}
-              <div className="flex flex-wrap items-center gap-6 text-xs sm:text-sm text-slate-400 border-y border-slate-100 dark:border-slate-800/80 py-4 font-bold">
-                <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200">
-                  <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0">
-                    {post.author?.name?.[0]?.toUpperCase() || "A"}
+            {post.category && (
+              <div>
+                <Badge
+                  asChild
+                  className="border-0 bg-[#ECF4E3] px-3 py-1 text-xs font-semibold text-[#3B6806] hover:bg-[#E1EED3] dark:bg-primary/15 dark:text-primary"
+                >
+                  <Link to={`/blog?category=${encodeURIComponent(post.category.slug)}`}>
+                    {post.category.name}
+                  </Link>
+                </Badge>
+              </div>
+            )}
+
+            <h1 className="font-display text-3xl font-semibold leading-[1.18] tracking-tight text-[#141A14] dark:text-foreground sm:text-[40px]">
+              {post.title}
+            </h1>
+
+            {post.excerpt && (
+              <p className="mt-0 text-base leading-relaxed text-[#5E685C] dark:text-muted-foreground sm:text-lg">
+                {post.excerpt}
+              </p>
+            )}
+
+            <Separator className="bg-border/80" />
+
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <BlogAuthorAvatar name={authorName} size="lg" />
+                <div className="space-y-0.5">
+                  <p className="mt-0 text-[15px] font-semibold leading-tight text-[#141A14] dark:text-foreground">
+                    {authorName}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-[#5E685C] dark:text-muted-foreground">
+                    {publishedDate && <span>{publishedDate}</span>}
+                    {publishedDate && <span>•</span>}
+                    <span>{post.reading_time} menit baca</span>
+                    <span>•</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Eye className="size-3.5" aria-hidden="true" />
+                      {post.view_count} dilihat
+                    </span>
                   </div>
-                  <span>{post.author?.name || "Admin"}</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Calendar size={14} />
-                  <span>{formatBlogDate(post.published_at, "long")}</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Clock size={14} />
-                  <span>{post.reading_time} Menit Baca</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Eye size={14} />
-                  <span>{post.view_count} Dilihat</span>
                 </div>
               </div>
 
-              {/* Featured Image */}
-              {post.thumbnail && (
-                <div className="rounded-2xl overflow-hidden shadow-lg border border-slate-200/20">
-                  <img
-                    src={post.thumbnail}
-                    alt={post.title}
-                    className="w-full max-h-[460px] object-cover hover:scale-[1.01] transition-transform duration-500"
-                  />
-                </div>
-              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => shareLink("copy")}
+                className="h-8 gap-1.5 rounded-lg border-border/80 bg-background px-3 text-xs font-medium text-[#3D453C] shadow-none hover:bg-[#F7F9F5] dark:text-foreground/85 dark:hover:bg-muted/40"
+              >
+                {copied ? (
+                  <>
+                    <Check className="size-3.5 text-[#3B6806] dark:text-primary" />
+                    <span>Tautan disalin</span>
+                  </>
+                ) : (
+                  <>
+                    <Link2 className="size-3.5" />
+                    <span>Salin tautan</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          </header>
 
-              {/* Article HTML Content */}
+          {post.thumbnail && (
+            <figure className="mx-auto mt-8 max-w-[1000px] sm:mt-10">
+              <BlogCoverImage
+                src={post.thumbnail}
+                alt={post.title}
+                radius="2xl"
+                priority
+                className="aspect-[16/9]"
+              />
+            </figure>
+          )}
+
+          <div className="mx-auto mt-10 grid max-w-[1080px] grid-cols-1 items-start gap-12 sm:mt-12 lg:grid-cols-[minmax(0,720px)_280px] lg:gap-20">
+            <article className="min-w-0 space-y-8">
+              <div className="lg:hidden">
+                <BlogDetailTocMobile
+                  toc={toc}
+                  activeId={activeHeadingId}
+                  onSelect={scrollToHeading}
+                />
+              </div>
+
               <div
-                className="prose prose-slate dark:prose-invert max-w-none prose-sm sm:prose-base leading-relaxed text-slate-600 dark:text-slate-300
-                  prose-headings:font-black prose-headings:text-slate-900 prose-headings:dark:text-white
-                  prose-h2:text-2xl prose-h2:mt-10 prose-h2:pb-2 prose-h2:border-b prose-h2:border-slate-200 prose-h2:dark:border-slate-800
-                  prose-p:mt-4 prose-p:mb-4
-                  prose-a:text-primary prose-a:font-bold prose-a:no-underline hover:prose-a:underline
-                  prose-blockquote:border-l-4 prose-blockquote:border-primary prose-blockquote:bg-slate-50 dark:prose-blockquote:bg-slate-950/20 prose-blockquote:p-4 prose-blockquote:rounded-r-xl prose-blockquote:italic
-                  prose-code:text-primary prose-code:bg-primary/5 prose-code:p-1 prose-code:rounded prose-code:text-xs
-                  prose-table:border-collapse prose-table:w-full prose-table:my-6
-                  prose-th:border prose-th:border-slate-200 dark:prose-th:border-slate-800 prose-th:bg-slate-50 dark:prose-th:bg-slate-950 prose-th:p-3 prose-th:text-xs prose-th:font-bold
-                  prose-td:border prose-td:border-slate-200 dark:prose-td:border-slate-800 prose-td:p-3 prose-td:text-xs
+                className="prose prose-slate dark:prose-invert max-w-none
+                  prose-headings:font-display prose-headings:font-semibold prose-headings:tracking-tight prose-headings:text-[#141A14] dark:prose-headings:text-foreground
+                  prose-h2:mt-10 prose-h2:mb-4 prose-h2:scroll-mt-24 prose-h2:text-2xl sm:prose-h2:text-[28px] prose-h2:leading-[1.28]
+                  prose-h3:mt-8 prose-h3:mb-3 prose-h3:text-xl
+                  prose-p:mt-0 prose-p:mb-5 prose-p:text-[15px] sm:prose-p:text-base prose-p:leading-[1.75] prose-p:text-[#3D453C] dark:prose-p:text-foreground/85
+                  prose-li:text-[15px] sm:prose-li:text-base prose-li:leading-[1.7] prose-li:text-[#3D453C] dark:prose-li:text-foreground/85 prose-li:marker:text-[#60A50E]
+                  prose-a:font-medium prose-a:text-[#3B6806] prose-a:underline-offset-4 hover:prose-a:text-[#2F5405] dark:prose-a:text-primary
+                  prose-blockquote:not-italic prose-blockquote:rounded-r-xl prose-blockquote:border-l-[3px] prose-blockquote:border-[#60A50E] prose-blockquote:bg-[#F7F9F5] prose-blockquote:px-6 prose-blockquote:py-4 prose-blockquote:text-[#141A14] dark:prose-blockquote:bg-muted/30 dark:prose-blockquote:text-foreground
+                  prose-code:rounded prose-code:bg-[#ECF4E3]/70 prose-code:px-1.5 prose-code:py-0.5 prose-code:text-xs prose-code:font-medium prose-code:text-[#3B6806] dark:prose-code:bg-primary/15 dark:prose-code:text-primary
+                  prose-img:rounded-xl prose-img:border prose-img:border-border/80
+                  prose-table:w-full prose-table:border-collapse prose-table:my-6
+                  prose-th:border prose-th:border-border prose-th:bg-[#F7F9F5] dark:prose-th:bg-muted/30 prose-th:p-3 prose-th:text-xs prose-th:font-semibold
+                  prose-td:border prose-td:border-border prose-td:p-3 prose-td:text-xs
                 "
                 dangerouslySetInnerHTML={{ __html: parsedHtml }}
               />
 
-              {/* Tags */}
-              {post.tags && post.tags.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-6 border-t border-slate-100 dark:border-slate-800">
-                  {post.tags.map((t) => (
+              <BlogDetailShareBar
+                tags={post.tags}
+                copied={copied}
+                onShare={shareLink}
+              />
+
+              {(prevNext.prev || prevNext.next) && (
+                <nav
+                  aria-label="Navigasi artikel"
+                  className="grid grid-cols-1 gap-4 pt-2 sm:grid-cols-2"
+                >
+                  {prevNext.prev ? (
                     <Link
-                      key={t.tag.slug}
-                      to={`/blog?tag=${t.tag.slug}`}
-                      className="px-3 py-1.5 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-500 dark:text-slate-400 rounded-lg border border-slate-200/50 dark:border-slate-800/50 transition-colors"
+                      to={`/blog/${prevNext.prev.slug}`}
+                      className="group flex flex-col gap-2 rounded-xl border border-border/80 bg-background p-5 text-left transition-colors hover:border-[#4A7F0A]/50 hover:bg-[#F7F9F5]/60 dark:hover:bg-muted/20"
                     >
-                      #{t.tag.name}
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5E685C] transition-colors group-hover:text-[#3B6806] dark:text-muted-foreground dark:group-hover:text-primary">
+                        <ArrowLeft className="size-3.5" />
+                        Artikel Sebelumnya
+                      </span>
+                      <span className="font-display text-[15px] font-semibold leading-snug text-[#141A14] dark:text-foreground line-clamp-2">
+                        {prevNext.prev.title}
+                      </span>
                     </Link>
-                  ))}
-                </div>
+                  ) : (
+                    <div className="hidden sm:block" />
+                  )}
+
+                  {prevNext.next && (
+                    <Link
+                      to={`/blog/${prevNext.next.slug}`}
+                      className="group flex flex-col gap-2 rounded-xl border border-border/80 bg-background p-5 text-left transition-colors hover:border-[#4A7F0A]/50 hover:bg-[#F7F9F5]/60 dark:hover:bg-muted/20 sm:text-right"
+                    >
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5E685C] transition-colors group-hover:text-[#3B6806] dark:text-muted-foreground dark:group-hover:text-primary sm:justify-end">
+                        Artikel Selanjutnya
+                        <ArrowRight className="size-3.5" />
+                      </span>
+                      <span className="font-display text-[15px] font-semibold leading-snug text-[#141A14] dark:text-foreground line-clamp-2">
+                        {prevNext.next.title}
+                      </span>
+                    </Link>
+                  )}
+                </nav>
               )}
-
-              {/* Share section */}
-              <div className="p-6 bg-slate-50 dark:bg-slate-900 border border-slate-200/50 dark:border-slate-800/50 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4">
-                <span className="font-bold text-sm text-slate-700 dark:text-slate-200 flex items-center gap-2">
-                  <Share2 size={16} />
-                  Bagikan Artikel Ini:
-                </span>
-                <div className="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => shareLink("wa")}
-                    className="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold rounded-xl shadow transition-colors"
-                  >
-                    WhatsApp
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => shareLink("fb")}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow transition-colors"
-                  >
-                    Facebook
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => shareLink("tw")}
-                    className="px-4 py-2 bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold rounded-xl shadow transition-colors"
-                  >
-                    Twitter
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => shareLink("copy")}
-                    className="px-4 py-2 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-bold rounded-xl transition-colors"
-                  >
-                    Salin Link
-                  </button>
-                </div>
-              </div>
-
-              {/* Prev / Next widgets */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-slate-100 dark:border-slate-800 pt-8">
-                {prevNext.prev ? (
-                  <Link
-                    to={`/blog/${prevNext.prev.slug}`}
-                    className="p-5 border border-slate-200/50 dark:border-slate-800/50 hover:border-primary/50 dark:hover:border-primary/50 rounded-2xl text-left space-y-2 hover:-translate-y-0.5 transition-all group"
-                  >
-                    <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1 group-hover:text-primary transition-colors">
-                      <ArrowLeft size={10} /> Artikel Sebelumnya
-                    </span>
-                    <h4 className="font-bold text-sm text-slate-800 dark:text-slate-200 line-clamp-2">
-                      {prevNext.prev.title}
-                    </h4>
-                  </Link>
-                ) : (
-                  <div className="p-5 border border-dashed rounded-2xl text-slate-400 text-xs flex items-center justify-center">
-                    Tidak ada artikel sebelumnya
-                  </div>
-                )}
-
-                {prevNext.next ? (
-                  <Link
-                    to={`/blog/${prevNext.next.slug}`}
-                    className="p-5 border border-slate-200/50 dark:border-slate-800/50 hover:border-primary/50 dark:hover:border-primary/50 rounded-2xl text-right space-y-2 hover:-translate-y-0.5 transition-all group"
-                  >
-                    <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1 justify-end group-hover:text-primary transition-colors">
-                      Artikel Selanjutnya <ArrowRight size={10} />
-                    </span>
-                    <h4 className="font-bold text-sm text-slate-800 dark:text-slate-200 line-clamp-2">
-                      {prevNext.next.title}
-                    </h4>
-                  </Link>
-                ) : (
-                  <div className="p-5 border border-dashed rounded-2xl text-slate-400 text-xs flex items-center justify-center">
-                    Tidak ada artikel selanjutnya
-                  </div>
-                )}
-              </div>
             </article>
 
-            {/* Right Sidebar */}
-            <aside className="lg:col-span-4 space-y-8">
-              {/* Table of Contents (TOC) */}
-              {toc.length > 0 && (
-                <div className="p-6 bg-slate-50 dark:bg-slate-900 border border-slate-200/50 dark:border-slate-800/50 rounded-2xl text-left space-y-4 sticky top-24">
-                  <h4 className="font-bold text-slate-900 dark:text-white text-sm uppercase tracking-wider">
-                    Daftar Isi (TOC)
-                  </h4>
-                  <nav className="flex flex-col gap-2.5">
-                    {toc.map((item) => (
-                      <a
-                        key={item.id}
-                        href={`#${item.id}`}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          const el = document.getElementById(item.id);
-                          if (el) {
-                            el.scrollIntoView({ behavior: "smooth", block: "start" });
-                          }
-                        }}
-                        className="text-xs sm:text-sm text-slate-500 hover:text-primary dark:text-slate-400 dark:hover:text-white transition-colors line-clamp-1 leading-snug"
-                      >
-                        {item.text}
-                      </a>
-                    ))}
-                  </nav>
-                </div>
-              )}
-
-              {/* Related articles */}
-              {related && related.length > 0 && (
-                <div className="p-6 bg-slate-50 dark:bg-slate-900 border border-slate-200/50 dark:border-slate-800/50 rounded-2xl text-left space-y-4">
-                  <h4 className="font-bold text-slate-900 dark:text-white text-sm uppercase tracking-wider">
-                    Artikel Terkait
-                  </h4>
-                  <div className="flex flex-col gap-4">
-                    {related.map((item) => (
-                      <div key={item.id_post} className="space-y-1">
-                        <h5 className="font-bold text-xs sm:text-sm text-slate-800 dark:text-white hover:text-primary transition-colors line-clamp-2 leading-snug">
-                          <Link to={`/blog/${item.slug}`}>{item.title}</Link>
-                        </h5>
-                        <p className="text-[10px] text-slate-400">
-                          {formatBlogDate(item.published_at, "long")}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+            <aside className="hidden lg:block">
+              <BlogDetailTocDesktop
+                toc={toc}
+                activeId={activeHeadingId}
+                onSelect={scrollToHeading}
+              />
             </aside>
           </div>
         </div>
+
+        <BlogDetailRelated related={related} />
       </main>
 
       <Footer />
