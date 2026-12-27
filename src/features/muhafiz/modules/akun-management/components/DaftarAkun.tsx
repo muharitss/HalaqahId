@@ -31,8 +31,9 @@ import {
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import type { MuhafizTableProps } from "@/features/muhafiz/types";
 import { Badge } from "@/components/ui/badge";
+import { useState } from "react";
 import { toast } from "sonner";
-import { authService } from "@/features/auth/api/services/authService";
+import { useResendVerification } from "@/features/auth/api/mutations/useResendVerification";
 import { getErrorMessage } from "@/utils/error";
 import { Term } from "@/components/ui/Term";
 
@@ -55,8 +56,16 @@ export function DaftarAkun({
   onCreateClick,
 }: MuhafizTableProps) {
   
+  const resendMutation = useResendVerification();
+  const [resendingEmail, setResendingEmail] = useState<string | null>(null);
+
   const handleResendVerification = (email: string) => {
-    toast.promise(authService.resendVerification(email), {
+    if (resendMutation.isPending) return;
+    setResendingEmail(email);
+    const promise = resendMutation.mutateAsync(email).finally(() => {
+      setResendingEmail(null);
+    });
+    toast.promise(promise, {
       loading: 'Mengirim email verifikasi...',
       success: 'Email verifikasi berhasil dikirim ulang!',
       error: (err) => getErrorMessage(err, 'Gagal mengirim ulang email verifikasi.'),
@@ -196,9 +205,17 @@ export function DaftarAkun({
                           <span className="text-sm">Login Sebagai</span>
                         </DropdownMenuItem>
                         {!muhafiz.is_verified && (
-                          <DropdownMenuItem onClick={() => handleResendVerification(muhafiz.email)} className="cursor-pointer">
+                          <DropdownMenuItem
+                            onClick={() => handleResendVerification(muhafiz.email)}
+                            disabled={resendMutation.isPending}
+                            className="cursor-pointer"
+                          >
                             <FontAwesomeIcon icon={faEnvelope} className="mr-3 h-3.5 w-3.5 text-primary" />
-                            <span className="text-sm">Kirim Ulang Verifikasi</span>
+                            <span className="text-sm">
+                              {resendingEmail === muhafiz.email
+                                ? "Mengirim..."
+                                : "Kirim Ulang Verifikasi"}
+                            </span>
                           </DropdownMenuItem>
                         )}
                         <DropdownMenuItem onClick={() => onEditClick(muhafiz)} className="cursor-pointer">

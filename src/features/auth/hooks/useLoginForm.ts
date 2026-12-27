@@ -6,6 +6,7 @@ import { loginSchema, type LoginFormValues } from "../validation/auth.schema";
 import { useAuth } from "../components/auth-provider";
 import { getErrorMessage } from "@/utils/error";
 import { useResendVerification } from "../api/mutations/useResendVerification";
+import { isUnverifiedLoginError } from "../utils/verifyEmailHelpers";
 
 export function useLoginForm() {
   const [showPassword, setShowPassword] = useState(false);
@@ -46,11 +47,7 @@ export function useLoginForm() {
     } catch (error: unknown) {
       const errorMessage = getErrorMessage(error, "Terjadi kesalahan saat login");
       setBackendError(errorMessage);
-      const lower = typeof errorMessage === "string" ? errorMessage.toLowerCase() : "";
-      if (
-        lower.includes("verifikasi") || 
-        lower.includes("verify")
-      ) {
+      if (typeof errorMessage === "string" && isUnverifiedLoginError(errorMessage)) {
         setShowResend(true);
       }
       form.setValue("password", "");

@@ -103,7 +103,9 @@ export const muhafizService = {
   // Create new muhafiz - Register
   createMuhafiz: async (data: { name: string; email: string; password: string; nomor_telepon?: string }) => {
     try {
-      const response = await axiosClient.post<GlobalResponse<{ user: Muhafiz }>>("/halaqah/auth/register", data);
+      const response = await axiosClient.post<
+        GlobalResponse<Muhafiz & { verification_email_sent?: boolean }>
+      >("/halaqah/auth/register", data);
       return response.data;
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error, "Gagal mendaftar muhafiz"));

@@ -3,76 +3,64 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { useVerifyEmail, useResendVerification } from "../api";
 import { getErrorMessage } from "@/utils/error";
-
-// Safe client-side decoder for expired/invalid JWT tokens (extracts email payload)
-const decodeEmailFromToken = (token: string | null): string => {
-  if (!token) return "";
-  try {
-    const parts = token.split(".");
-    if (parts.length !== 3) return "";
-    const base64Url = parts[1];
-    const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-    const jsonPayload = decodeURIComponent(
-      atob(base64)
-        .split("")
-        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-        .join("")
-    );
-    const payload = JSON.parse(jsonPayload);
-    return payload.email || "";
-  } catch (error) {
-    console.error("Gagal mendecode email dari token:", error);
-    return "";
-  }
-};
+import {
+  resolveVerifyErrorOutcome,
+  type VerifyEmailStatus,
+} from "../utils/verifyEmailHelpers";
 
 export function useVerifyEmailPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const token = searchParams.get("token");
+  const [token] = useState<string>(() => searchParams.get("token")?.trim() || "");
 
-  const [status, setStatus] = useState<"loading" | "success" | "error">(
-    !token ? "error" : "loading"
+  const [status, setStatus] = useState<VerifyEmailStatus>(
+    !token ? "error" : "ready"
   );
   const [message, setMessage] = useState<string>(
-    !token ? "Token verifikasi tidak ditemukan di URL." : "Sedang memverifikasi email Anda..."
+    !token
+      ? "Token verifikasi tidak ditemukan di URL."
+      : "Klik tombol di bawah ini untuk mengonfirmasi dan mengaktifkan alamat email akun Anda."
   );
 
-  const [email, setEmail] = useState<string>(() => {
-    return token ? decodeEmailFromToken(token) : "";
-  });
+  const [email, setEmail] = useState<string>("");
   const [resendSuccess, setResendSuccess] = useState<boolean>(false);
   const [resendError, setResendError] = useState<string>("");
 
   const verifyEmailMutation = useVerifyEmail();
   const resendMutation = useResendVerification();
   const isResending = resendMutation.isPending;
-  const verifiedTokenRef = useRef<string | null>(null);
+  const isVerifying = verifyEmailMutation.isPending;
+  const submittedRef = useRef<boolean>(false);
 
+  // Strip token from browser address bar immediately after capturing it in state
   useEffect(() => {
-    if (!token || verifiedTokenRef.current === token) return;
-    verifiedTokenRef.current = token;
-    const verify = async () => {
-      try {
-        await verifyEmailMutation.mutateAsync(token);
-        setStatus("success");
-        setMessage("Email Anda berhasil diverifikasi. Silakan masuk untuk melanjutkan.");
-        navigate("/login", {
-          replace: true,
-          state: {
-            successMessage: "Akun Anda berhasil diverifikasi. Silakan masuk untuk melanjutkan."
-          }
-        });
-      } catch (error: unknown) {
-        setStatus("error");
-        setMessage(
-          getErrorMessage(error, "Gagal memverifikasi email. Link mungkin sudah kadaluarsa atau tidak valid.")
-        );
-      }
-    };
+    if (typeof window !== "undefined" && token && window.location.search.includes("token=")) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, [token]);
 
-    verify();
-  }, [token, navigate]);
+  const handleVerify = async () => {
+    if (!token || submittedRef.current || isVerifying) return;
+    submittedRef.current = true;
+    setStatus("loading");
+    setMessage("Sedang memverifikasi email Anda...");
+    try {
+      await verifyEmailMutation.mutateAsync(token);
+      setStatus("success");
+      setMessage("Email Anda berhasil diverifikasi. Silakan masuk untuk melanjutkan.");
+    } catch (error: unknown) {
+      const errorMessage = getErrorMessage(
+        error,
+        "Gagal memverifikasi email. Link mungkin sudah kadaluarsa atau tidak valid."
+      );
+      const outcome = resolveVerifyErrorOutcome(errorMessage);
+      setStatus(outcome.status);
+      setMessage(outcome.message);
+      if (outcome.status === "error") {
+        submittedRef.current = false;
+      }
+    }
+  };
 
   const handleResend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,6 +89,8 @@ export function useVerifyEmailPage() {
     resendSuccess,
     resendError,
     isResending,
+    isVerifying,
+    handleVerify,
     handleResend,
     navigate,
   };

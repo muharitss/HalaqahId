@@ -1,9 +1,8 @@
 import axiosClient from "@/lib/axiosClient";
-import { type LoginFormValues, type RegisterFormValues } from "@/features/auth/validation/auth.schema";
+import { type LoginFormValues } from "@/features/auth/validation/auth.schema";
 import { 
   type AuthResponse, 
   type AuthUser,
-  type RegisterAdminResponse, 
   type VerifyEmailResponse, 
 } from "@/types/domain/auth";
 import { type GlobalResponse, type GlobalResponseWithPagination } from "@/types/api/response";
@@ -25,19 +24,10 @@ export const authService = {
     return response.data;
   },
 
-  registerAdmin: async (
-    data: Omit<RegisterFormValues, "confirmPassword"> & { id_tenant?: number; tenant_slug?: string }
-  ): Promise<GlobalResponse<RegisterAdminResponse>> => {
-    const response = await axiosClient.post<GlobalResponse<RegisterAdminResponse>>(
-      "/halaqah/auth/register-admin",
-      data
-    );
-    return response.data;
-  },
-
   verifyEmail: async (token: string): Promise<GlobalResponse<VerifyEmailResponse>> => {
-    const response = await axiosClient.get<GlobalResponse<VerifyEmailResponse>>(
-      `/halaqah/auth/verify-email?token=${encodeURIComponent(token)}`
+    const response = await axiosClient.post<GlobalResponse<VerifyEmailResponse>>(
+      "/halaqah/auth/verify-email",
+      { token }
     );
     return response.data;
   },

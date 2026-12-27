@@ -1,4 +1,4 @@
-import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
+import { CheckCircle2, XCircle, Loader2, MailCheck } from "lucide-react";
 import { ThemeToggle } from "@/components/custom/theme/ThemeToggle";
 import { useVerifyEmailPage } from "../hooks/useVerifyEmailPage";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,8 @@ export function VerifyEmailPage() {
     resendSuccess,
     resendError,
     isResending,
+    isVerifying,
+    handleVerify,
     handleResend,
     navigate,
   } = useVerifyEmailPage();
@@ -31,21 +33,42 @@ export function VerifyEmailPage() {
 
       <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#1E293B] border border-gray-100 dark:border-white/5 p-8 shadow-xl text-center space-y-6 animate-in fade-in zoom-in duration-300">
         <div className="flex justify-center">
+          {status === "ready" && <MailCheck className="h-16 w-16 text-primary-light dark:text-primary-dark" />}
           {status === "loading" && <Loader2 className="h-16 w-16 animate-spin text-primary-light dark:text-primary-dark" />}
-          {status === "success" && <CheckCircle2 className="h-16 w-16 text-green-500" />}
+          {(status === "success" || status === "already_verified") && <CheckCircle2 className="h-16 w-16 text-green-500" />}
           {status === "error" && <XCircle className="h-16 w-16 text-red-500" />}
         </div>
 
         <div className="space-y-2">
           <h2 className="text-2xl font-bold tracking-tight text-text-primary-light dark:text-text-primary-dark">
+            {status === "ready" && "Konfirmasi Verifikasi Email"}
             {status === "loading" && "Verifikasi Email"}
             {status === "success" && "Verifikasi Berhasil"}
+            {status === "already_verified" && "Email Sudah Terverifikasi"}
             {status === "error" && "Verifikasi Gagal"}
           </h2>
           <p className="text-text-secondary-light dark:text-text-secondary-dark leading-relaxed">
             {message}
           </p>
         </div>
+
+        {status === "ready" && (
+          <Button
+            type="button"
+            onClick={handleVerify}
+            disabled={isVerifying}
+            className="w-full bg-primary hover:opacity-90 transition-opacity"
+          >
+            {isVerifying ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Memverifikasi...
+              </>
+            ) : (
+              "Verifikasi Email Sekarang"
+            )}
+          </Button>
+        )}
 
         {status === "error" && (
           <div className="space-y-4 pt-4 border-t border-gray-100 dark:border-white/5 text-left animate-in slide-in-from-top-4 duration-300">
@@ -101,12 +124,14 @@ export function VerifyEmailPage() {
           </div>
         )}
 
-        {status !== "loading" && (
+        {(status === "success" || status === "already_verified" || status === "error") && (
           <button
             onClick={() => navigate("/login")}
             className="w-full rounded-md bg-muted px-4 py-2.5 text-sm font-semibold text-text-primary-light dark:text-text-primary-dark shadow-sm hover:bg-muted/80 transition-all duration-200 border border-gray-200 dark:border-white/5"
           >
-            {status === "success" ? "Lanjut ke Login" : "Kembali ke Halaman Login"}
+            {status === "success" || status === "already_verified"
+              ? "Lanjut ke Login"
+              : "Kembali ke Halaman Login"}
           </button>
         )}
       </div>

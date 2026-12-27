@@ -43,6 +43,7 @@ export function AkunForm({ onSuccess }: AkunFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
+  const [emailSent, setEmailSent] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
 
   const {
@@ -73,6 +74,7 @@ export function AkunForm({ onSuccess }: AkunFormProps) {
       });
       
       if (response.success) {
+        setEmailSent(response.data?.verification_email_sent !== false);
         reset();
         setShowSuccessDialog(true);
       }
@@ -179,10 +181,21 @@ export function AkunForm({ onSuccess }: AkunFormProps) {
       <AlertDialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>
         <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-center text-2xl font-bold text-primary">Akun Berhasil Dibuat!</AlertDialogTitle>
+            <AlertDialogTitle className="text-center text-2xl font-bold text-primary">
+              {emailSent ? "Akun Berhasil Dibuat!" : "Akun Dibuat, Email Verifikasi Gagal"}
+            </AlertDialogTitle>
             <AlertDialogDescription className="text-center text-base mt-2">
-              Akun muhafiz telah berhasil didaftarkan. <br/><br/>
-              Harap informasikan kepada muhafiz untuk memeriksa kotak masuk (inbox) atau folder spam email mereka guna <strong>memverifikasi akun</strong> sebelum dapat melakukan login.
+              {emailSent ? (
+                <>
+                  Akun muhafiz telah berhasil didaftarkan. <br/><br/>
+                  Harap informasikan kepada muhafiz untuk memeriksa kotak masuk (inbox) atau folder spam email mereka guna <strong>memverifikasi akun</strong> sebelum dapat melakukan login.
+                </>
+              ) : (
+                <>
+                  Akun muhafiz telah berhasil didaftarkan, tetapi sistem gagal mengirim email verifikasi. <br/><br/>
+                  Silakan gunakan menu <strong>Kirim Ulang Verifikasi</strong> pada daftar muhafiz atau verifikasi manual melalui menu Kelola User.
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="sm:justify-center mt-6">
