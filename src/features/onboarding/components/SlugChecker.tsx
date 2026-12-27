@@ -1,4 +1,5 @@
 import { CheckCircle2, XCircle, Loader2, Globe } from "lucide-react";
+import { buildTenantAccessUrl } from "@/utils/tenant";
 
 interface SlugCheckerProps {
   slug: string;
@@ -14,6 +15,7 @@ export function SlugChecker({
   errorMsg,
 }: SlugCheckerProps) {
   const displaySlug = slug.trim().toLowerCase() || "nama-lembaga";
+  const accessInfo = buildTenantAccessUrl(displaySlug);
 
   return (
     <div className="space-y-2">
@@ -21,10 +23,15 @@ export function SlugChecker({
       <div className="flex items-center gap-2 p-2.5 rounded-lg border bg-muted/40 text-xs">
         <Globe className="w-4 h-4 text-primary shrink-0" />
         <span className="text-muted-foreground truncate">
-          URL Akses:{" "}
+          {accessInfo.mode === "apex" ? "URL Akses Login: " : "URL Akses: "}
           <span className="font-semibold text-foreground font-mono">
-            https://{displaySlug}.halaqah.id
+            {accessInfo.url}
           </span>
+          {accessInfo.mode === "apex" && (
+            <span className="ml-1.5 text-muted-foreground">
+              (kode tenant: <span className="font-mono font-semibold text-foreground">{displaySlug}</span>)
+            </span>
+          )}
         </span>
       </div>
 

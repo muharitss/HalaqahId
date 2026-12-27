@@ -72,14 +72,33 @@ export function resolveEffectiveTenantTarget(params: {
       ? params.user.id_tenant
       : null;
 
-  if (authTenantId && (params.isImpersonating || (params.shouldResolveUrl && params.isApexFallback))) {
-    const userSlug = params.user?.tenant_slug?.trim().toLowerCase() || null;
-    const slugToResolve = userSlug || (params.isImpersonating ? null : params.urlSlug);
+  if (params.isApexFallback) {
+    if (authTenantId) {
+      const userSlug = params.user?.tenant_slug?.trim().toLowerCase() || null;
+      return {
+        slugToResolve: userSlug,
+        overrideTenantId: authTenantId,
+        useAuthTenant: true,
+        shouldResolve: Boolean(userSlug),
+      };
+    }
+    // On apex domain while logged out (e.g. Vercel /login), use default app branding
+    // instead of firing a 404 GET /api/tenant/default request.
     return {
-      slugToResolve,
+      slugToResolve: null,
+      overrideTenantId: null,
+      useAuthTenant: false,
+      shouldResolve: false,
+    };
+  }
+
+  if (authTenantId && params.isImpersonating) {
+    const userSlug = params.user?.tenant_slug?.trim().toLowerCase() || null;
+    return {
+      slugToResolve: userSlug,
       overrideTenantId: authTenantId,
       useAuthTenant: true,
-      shouldResolve: Boolean(slugToResolve),
+      shouldResolve: Boolean(userSlug),
     };
   }
 

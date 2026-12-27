@@ -11,12 +11,20 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { useOnboardingWizard } from "../hooks/useOnboardingWizard";
 import { OnboardingWizard } from "../components/OnboardingWizard";
-import { getTenantSlugFromUrl, isApexTenantFallback } from "@/utils/tenant";
+import {
+  buildTenantAccessUrl,
+  getTenantSlugFromUrl,
+  isApexTenantFallback,
+  isPlatformHostname,
+} from "@/utils/tenant";
 
 export function OnboardingPage() {
   const navigate = useNavigate();
   const wizard = useOnboardingWizard();
   const { successResult } = wizard;
+  const accessInfo = successResult
+    ? buildTenantAccessUrl(successResult.tenant.slug)
+    : null;
 
   return (
     <div className="min-h-screen w-full bg-linear-to-b from-background via-muted/20 to-background flex flex-col justify-between p-4 sm:p-6 lg:p-8">
@@ -71,9 +79,11 @@ export function OnboardingPage() {
                   </span>
                 </div>
                 <div className="flex justify-between items-center py-1 border-b">
-                  <span className="text-muted-foreground">Subdomain Akses</span>
-                  <span className="font-mono text-primary font-bold">
-                    https://{successResult.tenant.slug}.halaqah.id
+                  <span className="text-muted-foreground">
+                    {accessInfo?.mode === "apex" ? "URL Akses Login" : "Subdomain Akses"}
+                  </span>
+                  <span className="font-mono text-primary font-bold truncate max-w-[65%]">
+                    {accessInfo?.url}
                   </span>
                 </div>
                 <div className="flex justify-between items-center py-1 border-b">
@@ -113,26 +123,18 @@ export function OnboardingPage() {
                   const currentSlug = getTenantSlugFromUrl();
                   const isDifferentSubdomain =
                     typeof window !== "undefined" &&
+                    accessInfo?.mode === "subdomain" &&
+                    !isPlatformHostname(window.location.hostname) &&
                     !isApexTenantFallback() &&
                     currentSlug &&
                     currentSlug !== newSlug;
 
-                  if (isDifferentSubdomain) {
-                    const { protocol, port, hostname } = window.location;
-                    const parts = hostname.split(".");
-                    const portPart = port ? `:${port}` : "";
-                    if (parts.length === 2 && parts[1] === "localhost") {
-                      window.location.href = `${protocol}//${newSlug}.localhost${portPart}/login`;
-                      return;
-                    }
-                    if (parts.length > 2) {
-                      const baseDomain = parts.slice(1).join(".");
-                      window.location.href = `${protocol}//${newSlug}.${baseDomain}${portPart}/login`;
-                      return;
-                    }
+                  if (isDifferentSubdomain && accessInfo) {
+                    window.location.href = accessInfo.url;
+                    return;
                   }
 
-                  navigate(`/login?tenant=${encodeURIComponent(newSlug)}`);
+                  navigate("/login");
                 }}
               >
                 <span>Masuk ke Halaman Login</span>

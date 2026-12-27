@@ -1,14 +1,21 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { getTenantSlugFromUrl, isApexTenantFallback } from "../tenant";
+import {
+  buildTenantAccessUrl,
+  getTenantSlugFromUrl,
+  isApexTenantFallback,
+} from "../tenant";
 
 describe("getTenantSlugFromUrl", () => {
   const originalWindow = (globalThis as any).window;
 
-  const setLocation = (hostname: string, search: string = "") => {
+  const setLocation = (hostname: string, search: string = "", protocol = "https:", port = "") => {
     (globalThis as any).window = {
       location: {
+        protocol,
         hostname,
+        port,
         search,
+        origin: `${protocol}//${hostname}${port ? `:${port}` : ""}`,
       },
     };
   };
@@ -90,6 +97,36 @@ describe("getTenantSlugFromUrl", () => {
 
       setLocation("halaqah.id", "?tenant=pesantren-a");
       expect(isApexTenantFallback()).toBe(false);
+    });
+  });
+
+  describe("buildTenantAccessUrl", () => {
+    it("uses unified apex /login URL on Vercel and localhost hostnames", () => {
+      setLocation("halaqah-id.vercel.app");
+      expect(buildTenantAccessUrl("al-hikmah")).toEqual({
+        url: "https://halaqah-id.vercel.app/login",
+        mode: "apex",
+      });
+
+      setLocation("localhost", "", "http:", "5173");
+      expect(buildTenantAccessUrl("al-hikmah")).toEqual({
+        url: "http://localhost:5173/login",
+        mode: "apex",
+      });
+    });
+
+    it("uses tenant subdomain /login URL on custom domains", () => {
+      setLocation("halaqah.id");
+      expect(buildTenantAccessUrl("al-hikmah")).toEqual({
+        url: "https://al-hikmah.halaqah.id/login",
+        mode: "subdomain",
+      });
+
+      setLocation("app.halaqah.id");
+      expect(buildTenantAccessUrl("al-hikmah")).toEqual({
+        url: "https://al-hikmah.halaqah.id/login",
+        mode: "subdomain",
+      });
     });
   });
 });

@@ -77,7 +77,7 @@ describe("Terminology Feature Frontend", () => {
       });
     });
 
-    it("uses anonymous apex fallback when logged out", () => {
+    it("skips resolving default slug on apex fallback when logged out", () => {
       expect(
         resolveEffectiveTenantTarget({
           urlSlug: "default",
@@ -87,10 +87,10 @@ describe("Terminology Feature Frontend", () => {
           isImpersonating: false,
         })
       ).toEqual({
-        slugToResolve: "default",
+        slugToResolve: null,
         overrideTenantId: null,
         useAuthTenant: false,
-        shouldResolve: true,
+        shouldResolve: false,
       });
     });
 
@@ -111,7 +111,7 @@ describe("Terminology Feature Frontend", () => {
       });
     });
 
-    it("still overrides tenant id on apex when user has no tenant_slug", () => {
+    it("still overrides tenant id on apex without resolving default when user has no tenant_slug", () => {
       expect(
         resolveEffectiveTenantTarget({
           urlSlug: "default",
@@ -121,10 +121,10 @@ describe("Terminology Feature Frontend", () => {
           isImpersonating: false,
         })
       ).toEqual({
-        slugToResolve: "default",
+        slugToResolve: null,
         overrideTenantId: 7,
         useAuthTenant: true,
-        shouldResolve: true,
+        shouldResolve: false,
       });
     });
 

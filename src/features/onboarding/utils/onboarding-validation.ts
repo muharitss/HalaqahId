@@ -1,78 +1,18 @@
-import { RESERVED_SUBDOMAINS } from "@/utils/tenant";
+import {
+  SLUG_REGEX,
+  RESERVED_TENANT_SLUGS,
+  generateTenantSlug,
+  validateSlugFormat,
+} from "@/utils/tenant";
 import type { OnboardingFormData, RegisterTenantPayload } from "../types";
 
-export const SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
+export {
+  SLUG_REGEX,
+  RESERVED_TENANT_SLUGS,
+  generateTenantSlug,
+  validateSlugFormat,
+};
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-export const RESERVED_TENANT_SLUGS = new Set<string>([
-  ...RESERVED_SUBDOMAINS,
-  "default",
-  "platform",
-  "mail",
-  "smtp",
-  "ftp",
-  "static",
-  "assets",
-  "cdn",
-  "docs",
-  "status",
-]);
-
-export function generateTenantSlug(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 63)
-    .replace(/-+$/g, "");
-}
-
-export function validateSlugFormat(rawSlug: string): {
-  cleanSlug: string;
-  valid: boolean;
-  error: string | null;
-} {
-  const cleanSlug = rawSlug.trim().toLowerCase();
-
-  if (!cleanSlug) {
-    return { cleanSlug, valid: false, error: null };
-  }
-
-  if (cleanSlug.length < 3) {
-    return { cleanSlug, valid: false, error: "Slug minimal 3 karakter" };
-  }
-
-  if (cleanSlug.length > 63) {
-    return { cleanSlug, valid: false, error: "Slug maksimal 63 karakter" };
-  }
-
-  if (!SLUG_REGEX.test(cleanSlug)) {
-    return {
-      cleanSlug,
-      valid: false,
-      error:
-        "Hanya boleh huruf kecil, angka, dan strip (-), tanpa strip di awal atau akhir",
-    };
-  }
-
-  if (/^\d+$/.test(cleanSlug)) {
-    return {
-      cleanSlug,
-      valid: false,
-      error: "Slug tidak boleh seluruhnya berupa angka",
-    };
-  }
-
-  if (RESERVED_TENANT_SLUGS.has(cleanSlug)) {
-    return {
-      cleanSlug,
-      valid: false,
-      error: "Slug ini dicadangkan oleh sistem, silakan pilih slug lain",
-    };
-  }
-
-  return { cleanSlug, valid: true, error: null };
-}
 
 export interface SlugValidationState {
   isFormatValid: boolean;

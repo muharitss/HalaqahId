@@ -22,6 +22,7 @@ import { TenantTerminologyForm } from "../components/TenantTerminologyForm";
 import { TenantFeatureToggle } from "../components/TenantFeatureToggle";
 import { TenantStatusBadge } from "../components/TenantStatusBadge";
 import { BrandLogo } from "@/components/ui/BrandLogo";
+import { buildTenantAccessUrl } from "@/utils/tenant";
 
 export function TenantDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -217,9 +218,13 @@ export function TenantDetailPage() {
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                 <div className="p-3 rounded-lg border bg-muted/30 space-y-1">
-                  <span className="text-muted-foreground">URL Akses Subdomain:</span>
-                  <p className="font-mono text-primary font-semibold">
-                    https://{tenant.slug}.halaqah.id
+                  <span className="text-muted-foreground">
+                    {buildTenantAccessUrl(tenant.slug).mode === "apex"
+                      ? "URL Akses Login:"
+                      : "URL Akses Subdomain:"}
+                  </span>
+                  <p className="font-mono text-primary font-semibold truncate">
+                    {buildTenantAccessUrl(tenant.slug).url}
                   </p>
                 </div>
                 <div className="p-3 rounded-lg border bg-muted/30 space-y-1">

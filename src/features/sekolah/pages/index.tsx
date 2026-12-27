@@ -98,6 +98,7 @@ export default function KelolaSekolahPage() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ["sekolah-list"] }),
       queryClient.invalidateQueries({ queryKey: ["profil-sekolah"] }),
+      queryClient.invalidateQueries({ queryKey: ["tenants"] }),
     ]);
   };
 
@@ -126,7 +127,7 @@ export default function KelolaSekolahPage() {
     try {
       const res = await sekolahService.createSekolah(validation.payload);
       if (res.success) {
-        toast.success("Sekolah & Admin berhasil dibuat!");
+        toast.success("Sekolah, Tenant & Admin berhasil dibuat!");
         setIsAddOpen(false);
         setShowPassword(false);
         setFormData(INITIAL_ADD_FORM);
@@ -424,7 +425,7 @@ export default function KelolaSekolahPage() {
           <DialogHeader>
             <DialogTitle>Tambah Sekolah & Admin</DialogTitle>
             <DialogDescription>
-              Buat sekolah baru beserta akun Administrator utamanya.
+              Buat sekolah beserta tenant baru dan akun Administrator utamanya.
             </DialogDescription>
           </DialogHeader>
 

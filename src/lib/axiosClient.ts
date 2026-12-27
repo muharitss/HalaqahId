@@ -67,6 +67,14 @@ axiosClient.interceptors.request.use(
       return config;
     }
 
+    const isAuthBypassRequest =
+      requestPath.includes("/login") ||
+      requestPath.includes("/forgot-password") ||
+      requestPath.includes("/reset-password") ||
+      requestPath.includes("/verify-email") ||
+      requestPath.includes("/resend-verification") ||
+      requestPath.includes("/refresh");
+
     let token: string | null = null;
     let parsedUser: {
       token?: string;
@@ -76,51 +84,59 @@ axiosClient.interceptors.request.use(
       isImpersonating?: boolean;
     } | null = null;
 
-    const userStr = localStorage.getItem("user");
-    if (userStr) {
-      try {
-        parsedUser = JSON.parse(userStr);
-        token = parsedUser?.token ?? null;
-        if (parsedUser?.id_sekolah) {
-          config.headers["X-Sekolah-Id"] = String(parsedUser.id_sekolah);
+    if (!isAuthBypassRequest) {
+      const userStr = localStorage.getItem("user");
+      if (userStr) {
+        try {
+          parsedUser = JSON.parse(userStr);
+          token = parsedUser?.token ?? null;
+          if (parsedUser?.id_sekolah) {
+            config.headers["X-Sekolah-Id"] = String(parsedUser.id_sekolah);
+          }
+          if (parsedUser?.id_tenant) {
+            config.headers["X-Tenant-Id"] = String(parsedUser.id_tenant);
+          }
+        } catch (e) {
+          console.error("Gagal parse user:", e);
         }
-        if (parsedUser?.id_tenant) {
-          config.headers["X-Tenant-Id"] = String(parsedUser.id_tenant);
-        }
-      } catch (e) {
-        console.error("Gagal parse user:", e);
       }
+    } else {
+      delete config.headers["X-Sekolah-Id"];
+      delete config.headers["X-Tenant-Id"];
+      delete config.headers.Authorization;
     }
 
-    if (parsedUser?.isImpersonating) {
+    if (!isAuthBypassRequest && parsedUser?.isImpersonating) {
       if (parsedUser.tenant_slug) {
         config.headers["X-Tenant-Slug"] = parsedUser.tenant_slug;
       } else {
         delete config.headers["X-Tenant-Slug"];
       }
       delete config.headers["X-Tenant-Mode"];
+    } else if (isApexTenantFallback()) {
+      config.headers["X-Tenant-Mode"] = "apex";
+      delete config.headers["X-Tenant-Slug"];
     } else {
       const tenantSlug = getTenantSlugFromUrl();
       if (tenantSlug) {
         config.headers["X-Tenant-Slug"] = tenantSlug;
-        if (isApexTenantFallback()) {
-          config.headers["X-Tenant-Mode"] = "apex";
-        }
       }
     }
 
-    if (!token) {
-      token = localStorage.getItem("token");
-    }
+    if (!isAuthBypassRequest) {
+      if (!token) {
+        token = localStorage.getItem("token");
+      }
 
-    if (!token) {
-      const superadminStr = localStorage.getItem("superadmin_session");
-      if (superadminStr) {
-        try {
-          const superadmin = JSON.parse(superadminStr);
-          token = superadmin.token;
-        } catch (e) {
-          console.error("Gagal parse superadmin:", e);
+      if (!token) {
+        const superadminStr = localStorage.getItem("superadmin_session");
+        if (superadminStr) {
+          try {
+            const superadmin = JSON.parse(superadminStr);
+            token = superadmin.token;
+          } catch (e) {
+            console.error("Gagal parse superadmin:", e);
+          }
         }
       }
     }
@@ -130,14 +146,6 @@ axiosClient.interceptors.request.use(
     if (displayToken && config.url?.includes("/display/") && !config.headers["x-display-token"]) {
       config.headers["x-display-token"] = displayToken;
     }
-
-    const isAuthBypassRequest =
-      config.url?.includes("/login") ||
-      config.url?.includes("/forgot-password") ||
-      config.url?.includes("/reset-password") ||
-      config.url?.includes("/verify-email") ||
-      config.url?.includes("/resend-verification") ||
-      config.url?.includes("/refresh");
 
     if (token && !isAuthBypassRequest) {
       config.headers.Authorization = `Bearer ${token}`;

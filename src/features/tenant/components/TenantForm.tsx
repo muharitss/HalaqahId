@@ -18,36 +18,19 @@ import {
 } from "@/components/ui/select";
 import { Loader2, Building2 } from "lucide-react";
 import { useCreateTenant, useUpdateTenant } from "../hooks/useTenants";
-import { RESERVED_SUBDOMAINS } from "@/utils/tenant";
+import {
+  buildTenantAccessUrl,
+  generateTenantSlug,
+  validateSlugFormat,
+} from "@/utils/tenant";
 import type { TenantListItem, TenantStatus } from "../types";
 
-const TENANT_SLUG_REGEX = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
-const RESERVED_TENANT_SLUGS = new Set<string>([
-  ...RESERVED_SUBDOMAINS,
-  "default",
-  "platform",
-  "mail",
-  "smtp",
-  "ftp",
-  "static",
-  "assets",
-  "cdn",
-  "docs",
-  "status",
-]);
-
 export function validateTenantSlugClient(slug: string): string | null {
-  const clean = slug.trim().toLowerCase();
-  if (clean.length < 3 || clean.length > 63 || !TENANT_SLUG_REGEX.test(clean)) {
-    return "Slug harus 3-63 karakter (huruf kecil, angka, strip), tidak boleh diawali/diakhiri strip";
+  const res = validateSlugFormat(slug);
+  if (!res.cleanSlug) {
+    return "Slug minimal 3 karakter (huruf kecil, angka, strip)";
   }
-  if (/^\d+$/.test(clean)) {
-    return "Slug tidak boleh seluruhnya berupa angka";
-  }
-  if (RESERVED_TENANT_SLUGS.has(clean)) {
-    return "Slug ini dicadangkan oleh sistem dan tidak dapat digunakan";
-  }
-  return null;
+  return res.valid ? null : (res.error || "Format slug tidak valid");
 }
 
 interface TenantFormProps {
@@ -87,13 +70,7 @@ export function TenantForm({ open, onOpenChange, initialData }: TenantFormProps)
     const val = e.target.value;
     setNamaTenant(val);
     if (!isEditing && !isSlugTouched) {
-      const autoSlug = val
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "")
-        .slice(0, 63)
-        .replace(/-+$/g, "");
-      setSlug(autoSlug);
+      setSlug(generateTenantSlug(val));
     }
   };
 
@@ -189,7 +166,7 @@ export function TenantForm({ open, onOpenChange, initialData }: TenantFormProps)
             <p className="text-[11px] text-muted-foreground">
               {isPlatformTenant
                 ? "Slug platform tenant tidak dapat diubah."
-                : `Akan digunakan sebagai pengenal unik (contoh: ${slug || "tenant"}.halaqah.id)`}
+                : `Pengenal unik tenant (akses: ${buildTenantAccessUrl(slug || "tenant").url})`}
             </p>
           </div>
 

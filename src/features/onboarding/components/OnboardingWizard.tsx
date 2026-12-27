@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/select";
 import { SlugChecker } from "./SlugChecker";
 import { useOnboardingWizard } from "../hooks/useOnboardingWizard";
+import { buildTenantAccessUrl } from "@/utils/tenant";
 
 interface OnboardingWizardProps {
   wizard: ReturnType<typeof useOnboardingWizard>;
@@ -342,9 +343,13 @@ export function OnboardingWizard({ wizard }: OnboardingWizardProps) {
                 </div>
 
                 <div>
-                  <span className="text-muted-foreground">Alamat Subdomain:</span>
-                  <p className="font-mono text-primary font-bold">
-                    https://{form.slug}.halaqah.id
+                  <span className="text-muted-foreground">
+                    {buildTenantAccessUrl(form.slug).mode === "apex"
+                      ? "URL Akses Login:"
+                      : "Alamat Subdomain:"}
+                  </span>
+                  <p className="font-mono text-primary font-bold truncate">
+                    {buildTenantAccessUrl(form.slug).url}
                   </p>
                 </div>
 
