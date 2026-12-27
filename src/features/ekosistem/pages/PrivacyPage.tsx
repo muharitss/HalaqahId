@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { Shield, Download, Trash2, CheckCircle2, ArrowLeft, Loader2 } from "lucide-react";
 import { getErrorMessage } from "@/utils/error";
+import { downloadBlob } from "@/utils/download";
 import { platformService } from "../api/platformService";
 import { santriService } from "@/features/santri/api/services/santriService";
 import { useAuth } from "@/features/auth/components/auth-provider";
@@ -65,12 +66,7 @@ export default function PrivacyPage({ publicMode = false }: { publicMode?: boole
     mutationFn: () => platformService.exportSantriData(activeSantri!.id_santri),
     onSuccess: (payload) => {
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `uupdp-export-santri-${activeSantri?.id_santri}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
+      downloadBlob(blob, `uupdp-export-santri-${activeSantri?.id_santri}.json`);
       toast.success("Ekspor portabilitas data JSON berhasil diunduh");
     },
     onError: (err: unknown) => {

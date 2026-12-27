@@ -38,6 +38,7 @@ interface ProgresPdfTemplateProps {
   stats: PdfStats;
   periodLabel: string;
   sekolah?: Sekolah | null;
+  logoSrc?: string;
   namaSekolah?: string;
   namaHalaqah?: string;
   generatedAt: string;
@@ -239,6 +240,7 @@ export function ProgresPdfTemplate({
   stats,
   periodLabel,
   sekolah,
+  logoSrc,
   namaSekolah = "Halaqah ID",
   namaHalaqah = "Semua Halaqah",
   generatedAt,
@@ -278,8 +280,8 @@ export function ProgresPdfTemplate({
         <Page key={pageIdx} size="A4" style={styles.page}>
           {/* ── KOP SURAT ── */}
           <View style={styles.header}>
-            {sekolah?.logo_url ? (
-              <Image src={sekolah.logo_url} style={styles.logo} />
+            {logoSrc ? (
+              <Image src={logoSrc} style={styles.logo} />
             ) : null}
             <View style={styles.headerMain}>
               <Text style={styles.schoolName}>{resolvedNamaSekolah}</Text>
@@ -303,7 +305,7 @@ export function ProgresPdfTemplate({
                 Periode Laporan: {periodLabel}
               </Text>
             </View>
-            {sekolah?.logo_url ? <View style={{ width: 55 }} /> : null}
+            {logoSrc ? <View style={{ width: 55 }} /> : null}
           </View>
 
           {/* ── INFO BOX (Only Page 1) ── */}

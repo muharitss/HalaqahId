@@ -1,12 +1,15 @@
-import { useState, useCallback } from "react";
-import { pdf } from "@react-pdf/renderer";
+import { useCallback } from "react";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { useProfilSekolah } from "@/features/sekolah";
-import { AbsensiPdfTemplate, type AbsensiPdfRow, type AbsensiPdfStats } from "../components/AbsensiPdfTemplate";
+import type { AbsensiPdfRow, AbsensiPdfStats } from "../components/AbsensiPdfTemplate";
 import type { MonthlyAbsensiData } from "../types";
 import type { Santri } from "@/features/santri";
 import type { SesiHalaqah } from "@/types/domain/sesi-halaqah";
+import { sanitizeFilenameSegment } from "@/utils/download";
+import { preloadLogoDataUrl } from "@/utils/pdf-logo";
+
+export { sanitizeFilenameSegment as sanitizePdfFilenameSegment };
 
 interface UseAbsensiPdfOptions {
   santriList: Santri[];
@@ -14,14 +17,6 @@ interface UseAbsensiPdfOptions {
   filteredSesiList: SesiHalaqah[];
   viewDate: Date;
   halaqahId?: number;
-}
-
-export function sanitizePdfFilenameSegment(value: string): string {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
 }
 
 export function buildAbsensiPdfData({
@@ -122,47 +117,7 @@ export function buildAbsensiPdfData({
   return { rows, stats };
 }
 
-async function preloadLogoDataUrl(logoUrl?: string | null): Promise<string | undefined> {
-  if (!logoUrl || typeof window === "undefined" || typeof Image === "undefined") {
-    return undefined;
-  }
-  if (/^data:image\/(png|jpe?g);base64,/i.test(logoUrl)) {
-    return logoUrl;
-  }
-  if (/\.svg(\?|$)/i.test(logoUrl) || /\.webp(\?|$)/i.test(logoUrl)) {
-    return undefined;
-  }
-  return await new Promise<string | undefined>((resolve) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    const timer = window.setTimeout(() => resolve(undefined), 3000);
-    img.onload = () => {
-      window.clearTimeout(timer);
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = img.naturalWidth || img.width;
-        canvas.height = img.naturalHeight || img.height;
-        const ctx = canvas.getContext("2d");
-        if (!ctx || canvas.width === 0 || canvas.height === 0) {
-          resolve(undefined);
-          return;
-        }
-        ctx.drawImage(img, 0, 0);
-        resolve(canvas.toDataURL("image/png"));
-      } catch {
-        resolve(undefined);
-      }
-    };
-    img.onerror = () => {
-      window.clearTimeout(timer);
-      resolve(undefined);
-    };
-    img.src = logoUrl;
-  });
-}
-
 export function useAbsensiPdf() {
-  const [isGenerating, setIsGenerating] = useState(false);
   const { sekolah } = useProfilSekolah();
 
   const getPdfDocument = useCallback(async ({
@@ -172,9 +127,13 @@ export function useAbsensiPdf() {
     viewDate,
     halaqahId,
   }: UseAbsensiPdfOptions) => {
+    const [{ AbsensiPdfTemplate }, logoSrc] = await Promise.all([
+      import("../components/AbsensiPdfTemplate"),
+      preloadLogoDataUrl(sekolah?.logo_url),
+    ]);
+
     const { rows, stats } = buildAbsensiPdfData({ santriList, monthlyData, filteredSesiList });
 
-    // Period text
     const periodLabel = format(viewDate, "MMMM yyyy", { locale: idLocale });
     const activeHalaqahObj = halaqahId
       ? santriList.find((s) => s.id_halaqah === halaqahId)?.halaqah
@@ -183,7 +142,6 @@ export function useAbsensiPdf() {
     const generatedAt = format(new Date(), "dd MMMM yyyy, HH:mm", {
       locale: idLocale,
     });
-    const logoSrc = await preloadLogoDataUrl(sekolah?.logo_url);
 
     const doc = (
       <AbsensiPdfTemplate
@@ -198,8 +156,8 @@ export function useAbsensiPdf() {
       />
     );
 
-    const safePeriod = sanitizePdfFilenameSegment(periodLabel) || "periode";
-    const safeHalaqah = halaqahId ? sanitizePdfFilenameSegment(namaHalaqah) : "";
+    const safePeriod = sanitizeFilenameSegment(periodLabel) || "periode";
+    const safeHalaqah = halaqahId ? sanitizeFilenameSegment(namaHalaqah) : "";
     const filename = safeHalaqah
       ? `laporan-absensi-${safeHalaqah}-${safePeriod}.pdf`
       : `laporan-absensi-${safePeriod}.pdf`;
@@ -207,28 +165,5 @@ export function useAbsensiPdf() {
     return { doc, filename, title: `Laporan Absensi - ${namaHalaqah}` };
   }, [sekolah]);
 
-  const generatePdf = useCallback(async (options: UseAbsensiPdfOptions) => {
-    setIsGenerating(true);
-    try {
-      const { doc, filename } = await getPdfDocument(options);
-      const blob = await pdf(doc).toBlob();
-      const url = URL.createObjectURL(blob);
-
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
-    } catch (error) {
-      console.error("PDF generation failed:", error);
-      throw error;
-    } finally {
-      setIsGenerating(false);
-    }
-  }, [getPdfDocument]);
-
-  return { getPdfDocument, generatePdf, isGenerating };
+  return { getPdfDocument };
 }

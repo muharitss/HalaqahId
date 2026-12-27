@@ -44,6 +44,7 @@ describe("Audit Features 61–70 Frontend Fixes", () => {
           cloud_name: "halaqah-cloud",
           folder: "halaqah/t-1/s-1/avatars",
           transformation: "fl_strip_profile",
+          allowed_formats: "jpg,png,webp",
           upload_url: "https://api.cloudinary.com/v1_1/halaqah-cloud/image/upload",
         },
       },
@@ -78,6 +79,7 @@ describe("Audit Features 61–70 Frontend Fixes", () => {
     expect(capturedBody?.get("api_key")).toBe("key-abc");
     expect(capturedBody?.get("upload_preset")).toBeNull();
     expect(capturedBody?.get("transformation")).toBe("fl_strip_profile");
+    expect(capturedBody?.get("allowed_formats")).toBe("jpg,png,webp");
     expect(result.secure_url).toContain("avatar.jpg");
 
     vi.unstubAllGlobals();

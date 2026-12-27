@@ -10,6 +10,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ImageUploadField } from "@/components/ui/ImageUploadField";
 import { Palette, Loader2, RotateCcw } from "lucide-react";
 import { useTenantBrand, useUpdateTenantBrand } from "../hooks/useTenants";
 import type { UpdateTenantBrandPayload } from "../types";
@@ -244,8 +245,14 @@ export function TenantBrandForm({ tenantId }: TenantBrandFormProps) {
 
           {/* Logo & Asset URL */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="logo_url">URL Logo</Label>
+            <div className="space-y-2">
+              <ImageUploadField
+                label="Logo Lembaga"
+                description="Upload langsung atau isi URL di bawah"
+                value={form.logo_url || ""}
+                onChange={(url) => handleChange("logo_url", url)}
+                folder="branding-logos"
+              />
               <div className="flex gap-2">
                 <Input
                   id="logo_url"
@@ -258,8 +265,14 @@ export function TenantBrandForm({ tenantId }: TenantBrandFormProps) {
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="favicon_url">URL Favicon</Label>
+            <div className="space-y-2">
+              <ImageUploadField
+                label="Favicon"
+                description="Upload langsung atau isi URL di bawah"
+                value={form.favicon_url || ""}
+                onChange={(url) => handleChange("favicon_url", url)}
+                folder="branding-favicons"
+              />
               <div className="flex gap-2">
                 <Input
                   id="favicon_url"
@@ -272,8 +285,14 @@ export function TenantBrandForm({ tenantId }: TenantBrandFormProps) {
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="login_background_url">URL Background Login</Label>
+            <div className="space-y-2">
+              <ImageUploadField
+                label="Background Login"
+                description="Upload langsung atau isi URL di bawah"
+                value={form.login_background_url || ""}
+                onChange={(url) => handleChange("login_background_url", url)}
+                folder="branding-bg"
+              />
               <div className="flex gap-2">
                 <Input
                   id="login_background_url"

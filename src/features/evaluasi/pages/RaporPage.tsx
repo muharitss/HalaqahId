@@ -10,6 +10,7 @@ import {
   Eye,
   Loader2,
   CheckCircle2,
+  FileDown,
 } from "lucide-react";
 import {
   evaluasiService,
@@ -39,11 +40,16 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/features/auth/components/auth-provider";
 import { isKepalaRole } from "@/types/domain/enums";
+import { useProfilSekolah } from "@/features/sekolah/hooks/useProfilSekolah";
+import { downloadBlob, sanitizeFilenameSegment } from "@/utils/download";
+import { preloadLogoDataUrl } from "@/utils/pdf-logo";
 
 export default function RaporPage() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const { sekolah } = useProfilSekolah();
   const isKepala = user?.role ? isKepalaRole(user.role) : false;
+  const [exportingRaporId, setExportingRaporId] = useState<number | null>(null);
 
   const [selectedSantriId, setSelectedSantriId] = useState<string>("");
   const [genDialogOpen, setGenDialogOpen] = useState(false);
@@ -227,6 +233,43 @@ export default function RaporPage() {
     }
   };
 
+  const handleDownloadRaporPdf = async (item: RaporItem) => {
+    setExportingRaporId(item.id_rapor);
+    try {
+      let fullRapor = item;
+      if (!fullRapor.data_snapshot) {
+        fullRapor = await evaluasiService.getRaporDetail(item.id_rapor);
+      }
+      const [{ pdf }, { RaporPdfTemplate }, logoSrc] = await Promise.all([
+        import("@react-pdf/renderer"),
+        import("../components/RaporPdfTemplate"),
+        preloadLogoDataUrl(sekolah?.logo_url),
+      ]);
+      const generatedAt = format(new Date(), "dd MMMM yyyy, HH:mm");
+      const doc = (
+        <RaporPdfTemplate
+          rapor={fullRapor}
+          sekolah={sekolah}
+          logoSrc={logoSrc}
+          generatedAt={generatedAt}
+        />
+      );
+      const blob = await pdf(doc).toBlob();
+      const safeName =
+        sanitizeFilenameSegment(
+          fullRapor.data_snapshot?.santri_info?.nama_santri || "santri"
+        ) || "santri";
+      const safeTitle = sanitizeFilenameSegment(fullRapor.judul) || "rapor";
+      downloadBlob(blob, `rapor-${safeName}-${safeTitle}.pdf`);
+      toast.success("PDF Rapor berhasil diunduh");
+    } catch (err) {
+      console.error("Rapor PDF export error:", err);
+      toast.error("Gagal membuat PDF rapor");
+    } finally {
+      setExportingRaporId(null);
+    }
+  };
+
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-5">
@@ -332,6 +375,20 @@ export default function RaporPage() {
                           <div className="flex justify-end gap-1.5">
                             <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => openDetail(r)}>
                               <Eye className="h-3.5 w-3.5 mr-1" /> Detail
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 text-xs"
+                              disabled={exportingRaporId === r.id_rapor}
+                              onClick={() => void handleDownloadRaporPdf(r)}
+                            >
+                              {exportingRaporId === r.id_rapor ? (
+                                <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+                              ) : (
+                                <FileDown className="h-3.5 w-3.5 mr-1" />
+                              )}
+                              PDF
                             </Button>
                             {!r.is_published && (
                               <Button
@@ -605,6 +662,20 @@ export default function RaporPage() {
                   <p className="text-muted-foreground">{detailRapor.catatan_wali}</p>
                 </div>
               )}
+              <div className="flex justify-end pt-2 border-t">
+                <Button
+                  size="sm"
+                  disabled={exportingRaporId === detailRapor.id_rapor}
+                  onClick={() => void handleDownloadRaporPdf(detailRapor)}
+                >
+                  {exportingRaporId === detailRapor.id_rapor ? (
+                    <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+                  ) : (
+                    <FileDown className="h-4 w-4 mr-1.5" />
+                  )}
+                  Unduh PDF Rapor
+                </Button>
+              </div>
             </div>
           )}
         </DialogContent>

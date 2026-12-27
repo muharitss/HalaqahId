@@ -50,6 +50,7 @@ export function LaporanSetoranPage() {
 
   const { getPdfDocument } = useLaporanPdf();
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [isPreparingPdf, setIsPreparingPdf] = useState(false);
   const [pdfDocInfo, setPdfDocInfo] = useState<{
     doc: React.ReactElement;
     filename: string;
@@ -63,13 +64,14 @@ export function LaporanSetoranPage() {
 
   const hasData = Object.keys(groupedData).length > 0;
 
-  const handlePreviewPdf = () => {
+  const handlePreviewPdf = async () => {
     if (!hasData) {
       toast.warning("Tidak ada data untuk di-export");
       return;
     }
+    setIsPreparingPdf(true);
     try {
-      const info = getPdfDocument({
+      const info = await getPdfDocument({
         groupedData,
         stats,
         activeHalaqah,
@@ -82,6 +84,8 @@ export function LaporanSetoranPage() {
     } catch (err) {
       console.error("PDF preview preparation error:", err);
       toast.error("Gagal menyiapkan pratinjau PDF");
+    } finally {
+      setIsPreparingPdf(false);
     }
   };
 
@@ -112,10 +116,10 @@ export function LaporanSetoranPage() {
           <Button
             size="sm"
             onClick={handlePreviewPdf}
-            disabled={loading || !hasData}
+            disabled={loading || !hasData || isPreparingPdf}
           >
             <FileDown className="h-4 w-4 mr-2" />
-            Unduh PDF Laporan
+            {isPreparingPdf ? "Menyiapkan..." : "Unduh PDF Laporan"}
           </Button>
         </div>
       </div>

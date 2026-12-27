@@ -28,6 +28,34 @@ export default function MurajaahPage() {
   const [searchSubmitted, setSearchSubmitted] = useState("");
   const [audioFileName, setAudioFileName] = useState("rekaman-murajaah.webm");
   const [audioContentType, setAudioContentType] = useState("audio/webm");
+  const [selectedAudioFile, setSelectedAudioFile] = useState<File | null>(null);
+
+  const MAX_AUDIO_UPLOAD_BYTES = 20 * 1024 * 1024;
+  const ALLOWED_AUDIO_TYPES = new Set([
+    "audio/webm",
+    "audio/mpeg",
+    "audio/mp4",
+    "audio/ogg",
+    "audio/wav",
+  ]);
+
+  const handleSelectAudioFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0] || null;
+    setSelectedAudioFile(picked);
+    if (picked) {
+      setAudioFileName(picked.name);
+      const baseMime = (picked.type || "").split(";")[0].trim().toLowerCase();
+      if (ALLOWED_AUDIO_TYPES.has(baseMime)) {
+        setAudioContentType(baseMime);
+      } else if (baseMime === "audio/mp3") {
+        setAudioContentType("audio/mpeg");
+      } else if (baseMime === "audio/m4a" || baseMime === "audio/x-m4a") {
+        setAudioContentType("audio/mp4");
+      } else if (baseMime === "audio/x-wav") {
+        setAudioContentType("audio/wav");
+      }
+    }
+  };
 
   const {
     data: srsResult,
@@ -84,24 +112,48 @@ export default function MurajaahPage() {
   });
 
   const presignMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const cleanName = audioFileName.trim();
       if (!cleanName) {
         throw new Error("Nama file audio wajib diisi");
       }
-      return evaluasiService.presignAudioSetoran({
+      if (selectedAudioFile && selectedAudioFile.size > MAX_AUDIO_UPLOAD_BYTES) {
+        throw new Error("Ukuran file audio melebihi batas maksimal 20 MB");
+      }
+      const presigned = await evaluasiService.presignAudioSetoran({
         file_name: cleanName,
         content_type: audioContentType,
       });
+
+      if (selectedAudioFile) {
+        const uploadTarget = presigned.uploadUrl || presigned.url;
+        if (!uploadTarget) {
+          throw new Error("Server tidak mengembalikan URL unggah audio yang valid");
+        }
+        const uploadRes = await fetch(uploadTarget, {
+          method: "PUT",
+          headers: { "Content-Type": audioContentType },
+          body: selectedAudioFile,
+        });
+        if (!uploadRes.ok) {
+          throw new Error(`Gagal mengunggah audio ke storage (HTTP ${uploadRes.status})`);
+        }
+      }
+
+      return { ...presigned, uploaded: Boolean(selectedAudioFile) };
     },
-    onSuccess: () => {
-      toast.success("URL unggah audio terenkripsi berhasil disiapkan");
+    onSuccess: (data) => {
+      toast.success(
+        data.uploaded
+          ? "Berkas audio berhasil diunggah ke storage terenkripsi"
+          : "URL unggah audio terenkripsi berhasil disiapkan"
+      );
     },
     onError: (err: unknown) => {
       toast.error(
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
           (err instanceof Error ? err.message : "") ||
-          "Gagal membuat pre-signed URL audio"
+          "Gagal memproses unggah audio"
       );
     },
   });
@@ -338,6 +390,10 @@ export default function MurajaahPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Pilih File Audio (opsional, maks. 20 MB)</Label>
+                <Input type="file" accept="audio/*" onChange={handleSelectAudioFile} />
+              </div>
               <div className="flex flex-col sm:flex-row gap-2">
                 <Input
                   value={audioFileName}
@@ -358,15 +414,22 @@ export default function MurajaahPage() {
                 </select>
                 <Button onClick={() => presignMutation.mutate()} disabled={presignMutation.isPending}>
                   {presignMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-                  Generate URL Unggah
+                  {selectedAudioFile ? "Unggah Audio" : "Generate URL Unggah"}
                 </Button>
               </div>
 
               {presignMutation.data && (
                 <div className="rounded-lg border p-4 bg-muted/20 space-y-2 text-xs">
-                  <div className="flex items-center gap-2 font-semibold text-emerald-600 dark:text-emerald-400">
-                    <ShieldCheck className="h-4 w-4" />
-                    Storage Key &amp; Signed URL Siap
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 font-semibold text-emerald-600 dark:text-emerald-400">
+                      <ShieldCheck className="h-4 w-4" />
+                      {presignMutation.data.uploaded
+                        ? "Berkas Audio Terunggah"
+                        : "Storage Key & Signed URL Siap"}
+                    </div>
+                    <Badge variant={presignMutation.data.uploaded ? "default" : "secondary"} className="text-[10px]">
+                      {presignMutation.data.uploaded ? "Uploaded" : "URL Only"}
+                    </Badge>
                   </div>
                   <div>
                     <span className="text-muted-foreground">Storage Key: </span>

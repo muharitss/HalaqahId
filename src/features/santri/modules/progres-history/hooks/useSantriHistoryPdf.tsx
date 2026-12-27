@@ -1,11 +1,11 @@
 import { useState, useCallback } from "react";
-import { pdf } from "@react-pdf/renderer";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
-import { SantriHistoryPdfTemplate } from "../components/SantriHistoryPdfTemplate";
 import { type SetoranRecord } from "@/features/setoran/types";
 import { type ProgresSantri } from "@/features/santri/types";
 import { useProfilSekolah } from "@/features/sekolah/hooks/useProfilSekolah";
+import { downloadBlob, sanitizeFilenameSegment } from "@/utils/download";
+import { preloadLogoDataUrl } from "@/utils/pdf-logo";
 
 interface UseSantriHistoryPdfOptions {
   santri: ProgresSantri;
@@ -25,6 +25,12 @@ export function useSantriHistoryPdf() {
   }: UseSantriHistoryPdfOptions) => {
     setIsGenerating(true);
     try {
+      const [{ pdf }, { SantriHistoryPdfTemplate }, logoSrc] = await Promise.all([
+        import("@react-pdf/renderer"),
+        import("../components/SantriHistoryPdfTemplate"),
+        preloadLogoDataUrl(sekolah?.logo_url),
+      ]);
+
       const generatedAt = format(new Date(), "dd MMMM yyyy, HH:mm", {
         locale: idLocale,
       });
@@ -35,27 +41,15 @@ export function useSantriHistoryPdf() {
           history={history}
           periodLabel={periodLabel}
           sekolah={sekolah}
+          logoSrc={logoSrc}
           generatedAt={generatedAt}
         />
       );
 
       const blob = await pdf(doc).toBlob();
-      const url = URL.createObjectURL(blob);
-
-      // Build filename: riwayat-[nama-santri]-[periode].pdf
-      const safeName = santri.nama_santri.replace(/\s+/g, "-").toLowerCase();
-      const safePeriod = periodLabel.replace(/\s+/g, "-").toLowerCase();
-      const filename = `riwayat-${safeName}-${safePeriod}.pdf`;
-
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
-      // Cleanup object URL after a short delay
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      const safeName = sanitizeFilenameSegment(santri.nama_santri) || "santri";
+      const safePeriod = sanitizeFilenameSegment(periodLabel) || "periode";
+      downloadBlob(blob, `riwayat-${safeName}-${safePeriod}.pdf`);
     } finally {
       setIsGenerating(false);
     }

@@ -20,6 +20,7 @@ interface SantriHistoryPdfTemplateProps {
   history: SetoranRecord[];
   periodLabel: string;
   sekolah?: Sekolah | null;
+  logoSrc?: string;
   generatedAt: string;
 }
 
@@ -261,6 +262,7 @@ export function SantriHistoryPdfTemplate({
   history,
   periodLabel,
   sekolah,
+  logoSrc,
   generatedAt,
 }: SantriHistoryPdfTemplateProps) {
   const ROWS_PER_PAGE = 18;
@@ -318,8 +320,8 @@ export function SantriHistoryPdfTemplate({
         <Page key={pageIdx} size="A4" style={styles.page}>
           {/* ── KOP SURAT ── */}
           <View style={styles.header}>
-            {sekolah?.logo_url ? (
-              <Image src={sekolah.logo_url} style={styles.logo} />
+            {logoSrc ? (
+              <Image src={logoSrc} style={styles.logo} />
             ) : null}
             <View style={styles.headerMain}>
               <Text style={styles.schoolName}>{resolvedNamaSekolah}</Text>
@@ -343,7 +345,7 @@ export function SantriHistoryPdfTemplate({
                 Periode Target: {periodLabel}
               </Text>
             </View>
-            {sekolah?.logo_url ? <View style={{ width: 55 }} /> : null}
+            {logoSrc ? <View style={{ width: 55 }} /> : null}
           </View>
 
           {/* ── INFO BOX (Only Page 1) ── */}

@@ -2,9 +2,12 @@ import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { Award, Plus, ExternalLink, QrCode, Loader2 } from "lucide-react";
-import { evaluasiService } from "../api/evaluasiService";
+import { Award, Plus, ExternalLink, QrCode, Loader2, FileDown } from "lucide-react";
+import { evaluasiService, type IjazahItem } from "../api/evaluasiService";
 import { santriService } from "@/features/santri/api/services/santriService";
+import { useProfilSekolah } from "@/features/sekolah/hooks/useProfilSekolah";
+import { downloadBlob, sanitizeFilenameSegment } from "@/utils/download";
+import { preloadLogoDataUrl } from "@/utils/pdf-logo";
 import {
   SubscriptionPaywallBanner,
   extractSubscriptionError,
@@ -26,7 +29,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 
 export default function IjazahPage() {
   const queryClient = useQueryClient();
+  const { sekolah } = useProfilSekolah();
   const [selectedSantriId, setSelectedSantriId] = useState<string>("");
+  const [exportingIjazahId, setExportingIjazahId] = useState<number | null>(null);
   const [issueOpen, setIssueOpen] = useState(false);
   const [issueForm, setIssueForm] = useState({
     id_hasil_ujian: "",
@@ -43,6 +48,38 @@ export default function IjazahPage() {
   const activeSantriId = selectedSantriId
     ? Number(selectedSantriId)
     : santriList[0]?.id_santri;
+
+  const activeSantriObj = santriList.find((s) => s.id_santri === activeSantriId);
+
+  const handleDownloadIjazahPdf = async (ij: IjazahItem) => {
+    setExportingIjazahId(ij.id_ijazah);
+    try {
+      const [{ pdf }, { IjazahPdfTemplate }, logoSrc] = await Promise.all([
+        import("@react-pdf/renderer"),
+        import("../components/IjazahPdfTemplate"),
+        preloadLogoDataUrl(sekolah?.logo_url),
+      ]);
+      const verifyUrl = `${window.location.origin}/ijazah/verify?nomor=${encodeURIComponent(ij.nomor_ijazah)}`;
+      const doc = (
+        <IjazahPdfTemplate
+          ijazah={ij}
+          santriName={activeSantriObj?.nama_santri || "Santri"}
+          sekolah={sekolah}
+          logoSrc={logoSrc}
+          verifyUrl={verifyUrl}
+        />
+      );
+      const blob = await pdf(doc).toBlob();
+      const safeNomor = sanitizeFilenameSegment(ij.nomor_ijazah) || "ijazah";
+      downloadBlob(blob, `ijazah-${safeNomor}.pdf`);
+      toast.success("PDF Ijazah berhasil diunduh");
+    } catch (err) {
+      console.error("Ijazah PDF export error:", err);
+      toast.error("Gagal membuat PDF ijazah");
+    } finally {
+      setExportingIjazahId(null);
+    }
+  };
 
   const resetIssueForm = () => {
     setIssueForm({
@@ -216,16 +253,32 @@ export default function IjazahPage() {
                           {format(new Date(ij.tanggal_diterbitkan), "dd MMM yyyy")}
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button asChild variant="outline" size="sm" className="h-7 text-xs">
-                            <a
-                              href={`/ijazah/verify?nomor=${encodeURIComponent(ij.nomor_ijazah)}`}
-                              target="_blank"
-                              rel="noreferrer"
+                          <div className="inline-flex items-center gap-1.5 justify-end">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 text-xs"
+                              disabled={exportingIjazahId === ij.id_ijazah}
+                              onClick={() => void handleDownloadIjazahPdf(ij)}
                             >
-                              <QrCode className="h-3.5 w-3.5 mr-1" /> Cek Keaslian
-                              <ExternalLink className="h-3 w-3 ml-1" />
-                            </a>
-                          </Button>
+                              {exportingIjazahId === ij.id_ijazah ? (
+                                <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
+                              ) : (
+                                <FileDown className="h-3.5 w-3.5 mr-1" />
+                              )}
+                              Unduh PDF
+                            </Button>
+                            <Button asChild variant="outline" size="sm" className="h-7 text-xs">
+                              <a
+                                href={`/ijazah/verify?nomor=${encodeURIComponent(ij.nomor_ijazah)}`}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                <QrCode className="h-3.5 w-3.5 mr-1" /> Cek Keaslian
+                                <ExternalLink className="h-3 w-3 ml-1" />
+                              </a>
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}

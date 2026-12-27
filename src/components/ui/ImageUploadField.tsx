@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Upload, X, ImageIcon, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { uploadToCloudinary } from "@/lib/cloudinary";
+import { prepareImageForUpload } from "@/utils/image-prepare";
 import { cn } from "@/lib/utils";
 
 interface ImageUploadFieldProps {
@@ -40,21 +41,16 @@ export const ImageUploadField = ({
   }, [value]);
 
   const handleFile = async (file: File) => {
-    // Quick size guard (max 5 MB)
-    if (file.size > 5 * 1024 * 1024) {
-      setErrorMsg("Ukuran file terlalu besar (maksimal 5 MB)");
-      setStatus("error");
-      return;
-    }
-
-    // Local preview
-    const localUrl = URL.createObjectURL(file);
-    setPreview(localUrl);
     setStatus("uploading");
     setErrorMsg("");
 
+    let localUrl: string | null = null;
     try {
-      const result = await uploadToCloudinary(file, folder);
+      const preparedFile = await prepareImageForUpload(file);
+      localUrl = URL.createObjectURL(preparedFile);
+      setPreview(localUrl);
+
+      const result = await uploadToCloudinary(preparedFile, folder);
       setPreview(result.secure_url);
       onChange(result.secure_url);
       setStatus("success");
@@ -64,7 +60,9 @@ export const ImageUploadField = ({
       setStatus("error");
       setPreview(value); // revert preview
     } finally {
-      URL.revokeObjectURL(localUrl);
+      if (localUrl) {
+        URL.revokeObjectURL(localUrl);
+      }
     }
   };
 
@@ -173,7 +171,7 @@ export const ImageUploadField = ({
                 {status === "uploading" ? "Mengupload ke Cloudinary..." : "Klik atau seret gambar ke sini"}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                PNG, JPG, WebP, SVG · Maks. 5 MB
+                PNG, JPG, WebP, SVG · Maks. 2 MB (otomatis dioptimalkan)
               </p>
             </div>
           </button>

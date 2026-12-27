@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { toast } from "sonner";
 import { validateAvatarFile } from "../../../utils/validate-image";
 import { exportCroppedCanvasToFile } from "../../../utils/image-export";
+import { MAX_IMAGE_UPLOAD_BYTES, prepareImageForUpload } from "@/utils/image-prepare";
 
 interface UseAvatarUploadFlowOptions {
   onUpload: (file: File) => Promise<void>;
@@ -59,6 +60,9 @@ export function useAvatarUploadFlow({
         offset,
         fileName: selectedFileName,
       });
+      if (croppedFile.size > MAX_IMAGE_UPLOAD_BYTES) {
+        croppedFile = await prepareImageForUpload(croppedFile);
+      }
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : "Gagal memproses gambar";
       toast.error(msg);

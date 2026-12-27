@@ -18,6 +18,7 @@ interface CloudinarySignatureResponse {
     cloud_name: string;
     folder: string;
     transformation?: string;
+    allowed_formats?: string;
     upload_url: string;
   };
 }
@@ -56,6 +57,9 @@ export async function uploadToCloudinary(
   }
   if (sig.transformation) {
     formData.append("transformation", sig.transformation);
+  }
+  if (sig.allowed_formats) {
+    formData.append("allowed_formats", sig.allowed_formats);
   }
 
   const response = await fetch(sig.upload_url, {

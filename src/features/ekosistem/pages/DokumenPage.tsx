@@ -27,6 +27,40 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
+const MAX_DOKUMEN_BYTES = 20 * 1024 * 1024; // 20 MB
+const ALLOWED_DOKUMEN_MIMES = new Set([
+  "application/pdf",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "text/csv",
+  "text/plain",
+]);
+
+const EXT_TO_MIME: Record<string, string> = {
+  pdf: "application/pdf",
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  webp: "image/webp",
+  doc: "application/msword",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  csv: "text/csv",
+  txt: "text/plain",
+};
+
+function resolveDokumenMime(file: File): string {
+  if (file.type) return file.type.toLowerCase().trim();
+  const ext = file.name.split(".").pop()?.toLowerCase() || "";
+  return EXT_TO_MIME[ext] || "";
+}
+
 export default function DokumenPage() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -45,25 +79,48 @@ export default function DokumenPage() {
 
   const uploadMutation = useMutation({
     mutationFn: async () => {
-      const fileName = file?.name || `${judul.toLowerCase().replace(/\s+/g, "-")}.pdf`;
-      const contentType = file?.type || "application/pdf";
+      if (!file) {
+        throw new Error("Pilih berkas dokumen terlebih dahulu");
+      }
+      if (file.size > MAX_DOKUMEN_BYTES) {
+        throw new Error("Ukuran berkas melebihi batas maksimal 20 MB");
+      }
+      const contentType = resolveDokumenMime(file);
+      if (!ALLOWED_DOKUMEN_MIMES.has(contentType)) {
+        throw new Error("Tipe berkas tidak diizinkan (gunakan PDF, gambar, Office, CSV, atau TXT)");
+      }
+
       const presigned = await komunikasiService.presignDokumen({
         judul_dokumen: judul.trim(),
-        file_name: fileName,
+        file_name: file.name,
         content_type: contentType,
         kategori,
       });
+
+      const uploadTarget = presigned.uploadUrl || presigned.url;
+      if (!uploadTarget) {
+        throw new Error("Server tidak mengembalikan URL unggah yang valid");
+      }
+
+      const uploadRes = await fetch(uploadTarget, {
+        method: "PUT",
+        headers: { "Content-Type": contentType },
+        body: file,
+      });
+      if (!uploadRes.ok) {
+        throw new Error(`Gagal mengunggah berkas ke storage (HTTP ${uploadRes.status})`);
+      }
 
       return komunikasiService.saveDokumen({
         judul_dokumen: judul.trim(),
         kategori,
         storage_key: presigned.storageKey,
         mime_type: contentType,
-        ukuran_bytes: file?.size || 0,
+        ukuran_bytes: file.size,
       });
     },
     onSuccess: () => {
-      toast.success("Metadata dokumen berhasil diarsipkan");
+      toast.success("Dokumen berhasil diunggah dan diarsipkan");
       setModalOpen(false);
       setJudul("");
       setFile(null);
@@ -224,14 +281,19 @@ export default function DokumenPage() {
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Pilih File (opsional untuk generate key)</Label>
-              <Input type="file" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+              <Label className="text-xs">File Dokumen (wajib, maks. 20 MB)</Label>
+              <Input
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.xls,.xlsx,.csv,.txt"
+                onChange={(e) => setFile(e.target.files?.[0] || null)}
+              />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setModalOpen(false)}>Batal</Button>
-            <Button disabled={!judul.trim() || uploadMutation.isPending} onClick={() => uploadMutation.mutate()}>
-              Simpan Arsip
+            <Button disabled={!judul.trim() || !file || uploadMutation.isPending} onClick={() => uploadMutation.mutate()}>
+              {uploadMutation.isPending && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
+              Unggah &amp; Simpan
             </Button>
           </DialogFooter>
         </DialogContent>

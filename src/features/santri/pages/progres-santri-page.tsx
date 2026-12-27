@@ -278,6 +278,7 @@ export function ProgresSantriPage() {
   const { progresData, loading: loadingProgres, fetchProgres } = useProgres(scope);
   const { getPdfDocument } = useProgresPdf();
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [isPreparingPdf, setIsPreparingPdf] = useState(false);
   const [pdfDocInfo, setPdfDocInfo] = useState<{
     doc: React.ReactElement;
     filename: string;
@@ -515,7 +516,7 @@ export function ProgresSantriPage() {
   }, [filteredProgresData, sortKey, sortDir]);
 
   // PDF preview handler
-  const handlePreviewPdf = () => {
+  const handlePreviewPdf = async () => {
     if (sortedFilteredData.length === 0) {
       toast.warning("Tidak ada data progres untuk di-export");
       return;
@@ -537,8 +538,9 @@ export function ProgresSantriPage() {
       }).length,
     };
 
+    setIsPreparingPdf(true);
     try {
-      const info = getPdfDocument({
+      const info = await getPdfDocument({
         progresData: sortedFilteredData,
         stats: pdfStats,
         activeHalaqah: effectiveActiveHalaqah,
@@ -550,6 +552,8 @@ export function ProgresSantriPage() {
     } catch (err) {
       console.error("Progress PDF preview preparation error:", err);
       toast.error("Gagal menyiapkan pratinjau PDF");
+    } finally {
+      setIsPreparingPdf(false);
     }
   };
 
@@ -610,11 +614,11 @@ export function ProgresSantriPage() {
             size="sm"
             onClick={handlePreviewPdf}
             disabled={
-              loadingProgres || filteredProgresData.length === 0
+              loadingProgres || filteredProgresData.length === 0 || isPreparingPdf
             }
           >
             <FileDown className="h-4 w-4 mr-2" />
-            Unduh PDF Progres
+            {isPreparingPdf ? "Menyiapkan..." : "Unduh PDF Progres"}
           </Button>
         </div>
       </div>
