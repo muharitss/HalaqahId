@@ -41,6 +41,7 @@ export function LoginForm() {
     showPassword,
     setShowPassword,
     backendError,
+    resendError,
     isSubmitting,
     showResend,
     isTenantMismatch,
@@ -96,6 +97,12 @@ export function LoginForm() {
                         "Verifikasi Ulang"
                       )}
                     </Button>
+                    {resendError && (
+                      <Alert variant="destructive" className="animate-in fade-in zoom-in duration-300">
+                        <FontAwesomeIcon icon={faTriangleExclamation} className="h-4 w-4" />
+                        <AlertDescription>{resendError}</AlertDescription>
+                      </Alert>
+                    )}
                   </div>
                 ) : isTenantMismatch ? (
                   <Alert variant="destructive" className="animate-in fade-in zoom-in duration-300 border-red-300 dark:border-red-900/50 bg-red-50 dark:bg-red-950/30">

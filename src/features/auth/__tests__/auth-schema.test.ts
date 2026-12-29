@@ -1,10 +1,30 @@
 import { describe, it, expect } from "vitest";
 import {
+  loginSchema,
   forgotPasswordSchema,
   resetPasswordPublicSchema,
 } from "../validation/auth.schema.ts";
 
 describe("authSchema validation", () => {
+  describe("loginSchema", () => {
+    it("should reject empty email and short password", () => {
+      expect(loginSchema.safeParse({ email: "", password: "password123" }).success).toBe(false);
+      expect(loginSchema.safeParse({ email: "user@example.com", password: "short" }).success).toBe(false);
+      expect(loginSchema.safeParse({ email: "invalid-email", password: "password123" }).success).toBe(false);
+    });
+
+    it("should trim email whitespace and accept valid credentials", () => {
+      const res = loginSchema.safeParse({
+        email: "  user@example.com  ",
+        password: "password123",
+      });
+      expect(res.success).toBe(true);
+      if (res.success) {
+        expect(res.data.email).toBe("user@example.com");
+      }
+    });
+  });
+
   describe("forgotPasswordSchema", () => {
     it("should reject empty email", () => {
       const emptyRes = forgotPasswordSchema.safeParse({ email: "" });
@@ -16,9 +36,12 @@ describe("authSchema validation", () => {
       expect(invalidRes.success).toBe(false);
     });
 
-    it("should accept valid email", () => {
-      const validEmailRes = forgotPasswordSchema.safeParse({ email: "user@example.com" });
+    it("should trim whitespace and accept valid email", () => {
+      const validEmailRes = forgotPasswordSchema.safeParse({ email: "  user@example.com " });
       expect(validEmailRes.success).toBe(true);
+      if (validEmailRes.success) {
+        expect(validEmailRes.data.email).toBe("user@example.com");
+      }
     });
   });
 
@@ -29,6 +52,24 @@ describe("authSchema validation", () => {
         confirmPassword: "12345",
       });
       expect(shortPassRes.success).toBe(false);
+    });
+
+    it("should reject password exceeding 72 UTF-8 bytes", () => {
+      const longAscii = "a".repeat(73);
+      expect(
+        resetPasswordPublicSchema.safeParse({
+          password_baru: longAscii,
+          confirmPassword: longAscii,
+        }).success
+      ).toBe(false);
+
+      const multiByte = "é".repeat(37); // 74 bytes
+      expect(
+        resetPasswordPublicSchema.safeParse({
+          password_baru: multiByte,
+          confirmPassword: multiByte,
+        }).success
+      ).toBe(false);
     });
 
     it("should reject mismatched passwords", () => {

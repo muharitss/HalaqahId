@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "@/features/auth/hooks/useAuth";
 import { Role, isKepalaRole } from "@/types/domain/enums";
@@ -41,6 +41,22 @@ export const LoadingScreen = () => (
   </div>
 );
 
+const ForceLogoutRedirect = ({ reason }: { reason: string }) => {
+  const { user, logout } = useAuth();
+
+  useEffect(() => {
+    if (user) {
+      logout();
+    }
+  }, [user, logout]);
+
+  if (user) {
+    return <LoadingScreen />;
+  }
+
+  return <Navigate to={`/login?reason=${reason}`} replace />;
+};
+
 /**
  * Route guard: hanya bisa diakses oleh user yang SUDAH login.
  * Jika `allowedRoles` diberikan, juga cek apakah role user diizinkan.
@@ -65,7 +81,7 @@ export const ProtectedRoute = ({
       return <Navigate to="/kepala-muhafidz" replace />;
     if (user.role === Role.MUHAFIZ)
       return <Navigate to="/muhafidz" replace />;
-    return <Navigate to="/login?reason=unauthorized" replace />;
+    return <ForceLogoutRedirect reason="unauthorized" />;
   }
 
   return children ? <>{children}</> : <Outlet />;
@@ -94,7 +110,7 @@ export const RoleRedirect = () => {
     return <Navigate to="/kepala-muhafidz" replace />;
   if (user?.role === Role.MUHAFIZ)
     return <Navigate to="/muhafidz" replace />;
-  return <Navigate to="/login?reason=invalid_role" replace />;
+  return <ForceLogoutRedirect reason="invalid_role" />;
 };
 
 /**

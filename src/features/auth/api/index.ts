@@ -8,7 +8,6 @@ export { useAuditLogs } from "./queries/useAuditLogs";
 export { authKeys } from "./queries/queryKeys";
 
 // Mutations
-export { useLogin } from "./mutations/useLogin";
 export { useVerifyEmail } from "./mutations/useVerifyEmail";
 export { useResendVerification } from "./mutations/useResendVerification";
 export { useForgotPassword } from "./mutations/useForgotPassword";

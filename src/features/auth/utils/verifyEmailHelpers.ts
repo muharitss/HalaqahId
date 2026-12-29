@@ -15,6 +15,27 @@ export function isUnverifiedLoginError(message: string): boolean {
   return lower.includes("verifikasi") || lower.includes("verify");
 }
 
+export function isTenantMismatchError(message: string): boolean {
+  const lower = (message || "").toLowerCase();
+  return (
+    lower.includes("tidak terdaftar pada tenant") ||
+    lower.includes("wrong tenant")
+  );
+}
+
+export function getLoginReasonMessage(reason: string | null): string {
+  switch (reason) {
+    case "session_expired":
+      return "Sesi Anda telah berakhir. Silakan masuk kembali.";
+    case "unauthorized":
+      return "Anda tidak memiliki izin untuk mengakses halaman tersebut. Silakan masuk dengan akun yang sesuai.";
+    case "invalid_role":
+      return "Peran akun Anda tidak dikenali sistem. Silakan hubungi administrator.";
+    default:
+      return "";
+  }
+}
+
 export function resolveVerifyErrorOutcome(errorMessage: string): {
   status: "already_verified" | "error";
   message: string;

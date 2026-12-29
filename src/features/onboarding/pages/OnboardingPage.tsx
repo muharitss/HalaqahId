@@ -13,8 +13,6 @@ import { useOnboardingWizard } from "../hooks/useOnboardingWizard";
 import { OnboardingWizard } from "../components/OnboardingWizard";
 import {
   buildTenantAccessUrl,
-  getTenantSlugFromUrl,
-  isApexTenantFallback,
   isPlatformHostname,
 } from "@/utils/tenant";
 
@@ -119,19 +117,16 @@ export function OnboardingPage() {
               <Button
                 className="w-full gap-2 shadow-md bg-primary hover:bg-primary/90 text-primary-foreground"
                 onClick={() => {
-                  const newSlug = successResult.tenant.slug;
-                  const currentSlug = getTenantSlugFromUrl();
-                  const isDifferentSubdomain =
+                  if (
                     typeof window !== "undefined" &&
                     accessInfo?.mode === "subdomain" &&
-                    !isPlatformHostname(window.location.hostname) &&
-                    !isApexTenantFallback() &&
-                    currentSlug &&
-                    currentSlug !== newSlug;
-
-                  if (isDifferentSubdomain && accessInfo) {
-                    window.location.href = accessInfo.url;
-                    return;
+                    !isPlatformHostname(window.location.hostname)
+                  ) {
+                    const targetHost = new URL(accessInfo.url).hostname;
+                    if (window.location.hostname !== targetHost) {
+                      window.location.href = accessInfo.url;
+                      return;
+                    }
                   }
 
                   navigate("/login");

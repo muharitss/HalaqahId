@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -9,18 +9,25 @@ import {
 } from "../validation/auth.schema";
 import { useResetPasswordPublic } from "../api/mutations/useResetPasswordPublic";
 import { getErrorMessage } from "@/utils/error";
+import { useAuthStore } from "@/store/useAuthStore";
 
 export function useResetPasswordForm() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const token = searchParams.get("token") || "";
+  const [token] = useState<string>(() => searchParams.get("token")?.trim() || "");
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [backendError, setBackendError] = useState<string>("");
-  const [isSuccess, setIsSuccess] = useState(false);
 
   const resetMutation = useResetPasswordPublic();
+
+  // Strip token from browser address bar immediately after capturing it in state
+  useEffect(() => {
+    if (typeof window !== "undefined" && token && window.location.search.includes("token=")) {
+      window.history.replaceState({}, "", window.location.pathname);
+    }
+  }, [token]);
 
   const form = useForm<ResetPasswordPublicFormValues>({
     resolver: zodResolver(resetPasswordPublicSchema),
@@ -43,7 +50,9 @@ export function useResetPasswordForm() {
         password_baru: values.password_baru,
       });
 
-      setIsSuccess(true);
+      if (useAuthStore.getState().user) {
+        useAuthStore.getState().logout();
+      }
       toast.success("Password berhasil direset!");
       navigate("/login", {
         replace: true,
@@ -74,7 +83,6 @@ export function useResetPasswordForm() {
     setShowConfirmPassword,
     backendError,
     isSubmitting: resetMutation.isPending,
-    isSuccess,
     onSubmit,
     clearMessages,
     navigate,

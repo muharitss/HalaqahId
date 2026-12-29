@@ -3,11 +3,6 @@ export interface CheckSlugResult {
   available: boolean;
 }
 
-export interface CheckEmailResult {
-  email: string;
-  available: boolean;
-}
-
 export interface RegisterTenantPayload {
   nama_tenant: string;
   slug: string;

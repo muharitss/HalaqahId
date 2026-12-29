@@ -61,7 +61,6 @@ export function OnboardingWizard({ wizard }: OnboardingWizardProps) {
     form,
     updateField,
     slugState,
-    isCheckingEmail,
     nextStep,
     prevStep,
     submitRegistration,
@@ -142,6 +141,16 @@ export function OnboardingWizard({ wizard }: OnboardingWizardProps) {
         </div>
       </div>
 
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (step < 4) {
+            nextStep();
+          } else {
+            submitRegistration();
+          }
+        }}
+      >
       <CardContent className="pt-6 pb-4 space-y-5">
         {/* STEP 1: INFO LEMBAGA */}
         {step === 1 && (
@@ -399,7 +408,7 @@ export function OnboardingWizard({ wizard }: OnboardingWizardProps) {
           type="button"
           variant="outline"
           onClick={prevStep}
-          disabled={step === 1 || isSubmitting || isCheckingEmail}
+          disabled={step === 1 || isSubmitting}
           className="gap-1.5"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -408,27 +417,15 @@ export function OnboardingWizard({ wizard }: OnboardingWizardProps) {
 
         {step < 4 ? (
           <Button
-            type="button"
-            onClick={nextStep}
-            disabled={isCheckingEmail}
+            type="submit"
             className="gap-1.5"
           >
-            {isCheckingEmail ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                Memeriksa email...
-              </>
-            ) : (
-              <>
-                Lanjut
-                <ArrowRight className="w-4 h-4" />
-              </>
-            )}
+            Lanjut
+            <ArrowRight className="w-4 h-4" />
           </Button>
         ) : (
           <Button
-            type="button"
-            onClick={submitRegistration}
+            type="submit"
             disabled={isSubmitting}
             className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
           >
@@ -441,6 +438,7 @@ export function OnboardingWizard({ wizard }: OnboardingWizardProps) {
           </Button>
         )}
       </CardFooter>
+      </form>
     </Card>
   );
 }

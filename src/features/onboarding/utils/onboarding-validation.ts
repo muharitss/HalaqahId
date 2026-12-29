@@ -4,6 +4,7 @@ import {
   generateTenantSlug,
   validateSlugFormat,
 } from "@/utils/tenant";
+import { isWithinPasswordByteLimit } from "@/features/auth/validation/auth.schema";
 import type { OnboardingFormData, RegisterTenantPayload } from "../types";
 
 export {
@@ -70,8 +71,8 @@ export function validateOnboardingStep(
     if (!form.password || form.password.length < 8) {
       return { valid: false, message: "Password minimal 8 karakter" };
     }
-    if (form.password.length > 72) {
-      return { valid: false, message: "Password maksimal 72 karakter" };
+    if (!isWithinPasswordByteLimit(form.password)) {
+      return { valid: false, message: "Password maksimal 72 karakter (byte)" };
     }
     if (form.password !== form.confirm_password) {
       return { valid: false, message: "Konfirmasi password tidak cocok" };

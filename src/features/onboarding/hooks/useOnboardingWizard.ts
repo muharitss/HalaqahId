@@ -32,7 +32,6 @@ export function useOnboardingWizard() {
   const [step, setStep] = useState<number>(1);
   const [form, setForm] = useState<OnboardingFormData>(INITIAL_FORM);
   const [slugManuallyEdited, setSlugManuallyEdited] = useState<boolean>(false);
-  const [isCheckingEmail, setIsCheckingEmail] = useState<boolean>(false);
   const [successResult, setSuccessResult] = useState<RegisterTenantResult | null>(null);
 
   const slugState = useSlugChecker(form.slug);
@@ -54,37 +53,11 @@ export function useOnboardingWizard() {
   const validateCurrentStep = (): { valid: boolean; message?: string } =>
     validateOnboardingStep(step, form, slugState);
 
-  const nextStep = async () => {
+  const nextStep = () => {
     const val = validateCurrentStep();
     if (!val.valid) {
       toast.error(val.message);
       return;
-    }
-
-    if (step === 2) {
-      setIsCheckingEmail(true);
-      try {
-        const res = await onboardingApi.checkEmail(
-          form.email_admin.trim().toLowerCase()
-        );
-        if (!res.available) {
-          toast.error("Email sudah digunakan oleh akun atau sekolah lain");
-          return;
-        }
-      } catch (err: unknown) {
-        const error = err as {
-          response?: { data?: { message?: string } };
-          message?: string;
-        };
-        const msg =
-          error.response?.data?.message ||
-          error.message ||
-          "Gagal memeriksa ketersediaan email";
-        toast.error(msg);
-        return;
-      } finally {
-        setIsCheckingEmail(false);
-      }
     }
 
     setStep((prev) => Math.min(prev + 1, MAX_STEP));
@@ -137,7 +110,6 @@ export function useOnboardingWizard() {
     form,
     updateField,
     slugState,
-    isCheckingEmail,
     validateCurrentStep,
     nextStep,
     prevStep,

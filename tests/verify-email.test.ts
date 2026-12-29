@@ -17,7 +17,9 @@ vi.mock("@/lib/axiosClient", () => ({
 
 import { authService } from "@/features/auth/api/services/authService";
 import {
+  getLoginReasonMessage,
   isAlreadyVerifiedMessage,
+  isTenantMismatchError,
   isUnverifiedLoginError,
   resolveVerifyErrorOutcome,
 } from "@/features/auth/utils/verifyEmailHelpers";
@@ -87,6 +89,21 @@ describe("Email verification frontend contract & helpers", () => {
       expect(isUnverifiedLoginError("Silakan verifikasi email Anda terlebih dahulu.")).toBe(true);
       expect(isUnverifiedLoginError("Please verify your email")).toBe(true);
       expect(isUnverifiedLoginError("Email atau password salah")).toBe(false);
+    });
+
+    it("distinguishes tenant mismatch errors from suspended/inactive tenant errors", () => {
+      expect(isTenantMismatchError("Akun Anda tidak terdaftar pada tenant ini")).toBe(true);
+      expect(isTenantMismatchError("Tenant akun Anda sedang disuspensi / dinonaktifkan")).toBe(false);
+      expect(isTenantMismatchError("Tenant akun Anda tidak aktif")).toBe(false);
+      expect(isTenantMismatchError("Email atau password salah")).toBe(false);
+    });
+
+    it("maps login redirect reasons to user-facing messages", () => {
+      expect(getLoginReasonMessage("session_expired")).toContain("Sesi Anda telah berakhir");
+      expect(getLoginReasonMessage("unauthorized")).toContain("tidak memiliki izin");
+      expect(getLoginReasonMessage("invalid_role")).toContain("tidak dikenali");
+      expect(getLoginReasonMessage(null)).toBe("");
+      expect(getLoginReasonMessage("unknown")).toBe("");
     });
   });
 });

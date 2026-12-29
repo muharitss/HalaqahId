@@ -3,20 +3,23 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
 import { loginSchema, type LoginFormValues } from "../validation/auth.schema";
-import { useAuth } from "../components/auth-provider";
+import { useAuth } from "../hooks/useAuth";
 import { getErrorMessage } from "@/utils/error";
 import { useResendVerification } from "../api/mutations/useResendVerification";
-import { isUnverifiedLoginError } from "../utils/verifyEmailHelpers";
+import {
+  getLoginReasonMessage,
+  isTenantMismatchError,
+  isUnverifiedLoginError,
+} from "../utils/verifyEmailHelpers";
 
 export function useLoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [searchParams] = useSearchParams();
   const reason = searchParams.get("reason");
   const [backendError, setBackendError] = useState<string>(
-    reason === "session_expired"
-      ? "Sesi Anda telah berakhir. Silakan masuk kembali."
-      : ""
+    getLoginReasonMessage(reason)
   );
+  const [resendError, setResendError] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showResend, setShowResend] = useState(false);
   const { login } = useAuth();
@@ -38,6 +41,7 @@ export function useLoginForm() {
 
   async function onSubmit(values: LoginFormValues) {
     setBackendError("");
+    setResendError("");
     setSuccessMessage("");
     setShowResend(false);
     setIsSubmitting(true);
@@ -57,18 +61,20 @@ export function useLoginForm() {
   }
 
   const handleResend = async () => {
+    setResendError("");
     try {
       const email = form.getValues("email")?.trim();
       if (!email) {
-        setBackendError("Masukkan alamat email terlebih dahulu untuk mengirim ulang verifikasi.");
+        setResendError("Masukkan alamat email terlebih dahulu untuk mengirim ulang verifikasi.");
         return;
       }
       await resendMutation.mutateAsync(email);
       setBackendError("");
+      setResendError("");
       setSuccessMessage("Email verifikasi telah dikirim ulang. Silakan periksa inbox atau folder spam Anda.");
       setShowResend(false);
     } catch (error: unknown) {
-      setBackendError(getErrorMessage(error, "Gagal mengirim ulang email verifikasi."));
+      setResendError(getErrorMessage(error, "Gagal mengirim ulang email verifikasi."));
     }
   };
 
@@ -77,16 +83,11 @@ export function useLoginForm() {
       setBackendError("");
       setShowResend(false);
     }
+    if (resendError) setResendError("");
     if (successMessage) setSuccessMessage("");
   };
 
-  const isTenantMismatch = Boolean(
-    typeof backendError === "string" &&
-    backendError &&
-    (backendError.toLowerCase().includes("tenant") ||
-     backendError.toLowerCase().includes("tidak terdaftar pada tenant") ||
-     backendError.toLowerCase().includes("institusi"))
-  );
+  const isTenantMismatch = Boolean(backendError && isTenantMismatchError(backendError));
 
   return {
     form,
@@ -94,6 +95,7 @@ export function useLoginForm() {
     setShowPassword,
     backendError,
     setBackendError,
+    resendError,
     isSubmitting,
     showResend,
     isTenantMismatch,

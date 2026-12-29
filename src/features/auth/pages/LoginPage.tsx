@@ -1,51 +1,21 @@
-import { LoginForm } from "../components/login-form";
-import { ThemeToggle } from "@/components/custom/theme/ThemeToggle";
-import { LoginCarousel } from "../components/login-carousel";
-import { LoginHeader } from "../components/login-header";
-import { LoginFooter } from "../components/login-footer";
 import { useTenant } from "@/store/tenant-context";
-import { SEO } from "@/components/custom/seo/SEO";
+import { AuthSplitLayout } from "../components/auth-split-layout";
+import { LoginForm } from "../components/login-form";
 
 export function LoginPage() {
   const { brand } = useTenant();
   const appName = brand?.nama_aplikasi;
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-background-light dark:bg-background-dark">
-      <SEO
-        title={appName ? `Masuk - ${appName}` : "Masuk ke Akun"}
-        description="Masuk ke portal aplikasi Halaqah ID untuk mengelola halaqah dan setoran santri."
-        robots="noindex, follow"
-      />
-      <div className="absolute top-4 right-4 z-50">
-        <ThemeToggle />
-      </div>
-      
-      <div className="relative hidden w-1/2 h-full lg:block border-r border-white/10">
-        <LoginHeader />
-        <LoginCarousel />
-      </div>
-
-      <div className="relative flex w-full flex-col items-center justify-center p-6 dark:bg-background-dark lg:w-1/2 overflow-y-auto min-h-screen">
-        <div className="mx-auto w-full max-w-md space-y-8 py-10 flex-1 flex flex-col justify-center">
-          <div className="lg:hidden pb-2">
-            <LoginHeader variant="mobile" />
-          </div>
-
-          <div className="space-y-2 text-center lg:text-left">
-            <h2 className="text-3xl font-bold tracking-tight text-text-primary-light dark:text-text-primary-dark">
-              Assalamu'alaikum
-            </h2>
-            <p className="text-text-secondary-light dark:text-text-secondary-dark">
-              {appName ? `Silakan masuk ke portal ${appName}.` : "Silakan masuk ke akun Anda."}
-            </p>
-          </div>
-
-          <LoginForm />
-        </div>
-
-        <LoginFooter />
-      </div>
-    </div>
+    <AuthSplitLayout
+      seoTitle={appName ? "Masuk" : "Masuk ke Akun"}
+      seoDescription="Masuk ke portal aplikasi Halaqah ID untuk mengelola halaqah dan setoran santri."
+      heading="Assalamu'alaikum"
+      subheading={
+        appName ? `Silakan masuk ke portal ${appName}.` : "Silakan masuk ke akun Anda."
+      }
+    >
+      <LoginForm />
+    </AuthSplitLayout>
   );
 }

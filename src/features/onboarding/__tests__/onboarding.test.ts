@@ -134,6 +134,18 @@ describe("onboarding-validation", () => {
       expect(
         validateOnboardingStep(
           2,
+          {
+            ...validForm,
+            password: "é".repeat(37), // 74 UTF-8 bytes
+            confirm_password: "é".repeat(37),
+          },
+          availableSlugState
+        ).valid
+      ).toBe(false);
+
+      expect(
+        validateOnboardingStep(
+          2,
           { ...validForm, confirm_password: "differentpassword" },
           availableSlugState
         ).valid
