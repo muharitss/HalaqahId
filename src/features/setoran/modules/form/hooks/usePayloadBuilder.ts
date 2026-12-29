@@ -1,46 +1,116 @@
-import { type SetoranFormFields, type SetoranPayload, type MushafSelection } from "../../../types";
+import {
+  type JenisKontenSetoran,
+  type MushafSelection,
+  type SetoranAudioUploadInput,
+  type SetoranFormFields,
+  type SetoranKesalahanAyatInput,
+  type SetoranPayload,
+} from "../../../types";
 import { SURAH_IDS } from "@/utils/daftarSurah";
 import { findJuzBySurahAndAyah } from "../utils/findJuz";
+
+export interface BuildPayloadOptions {
+  jenisKonten?: JenisKontenSetoran;
+  kesalahanAyat?: SetoranKesalahanAyatInput[];
+  audioRecords?: SetoranAudioUploadInput[];
+  removeAudioIds?: number[];
+}
 
 export function buildPayload(
   values: SetoranFormFields,
   mushafSelection: MushafSelection | null,
-  hasRubrik: boolean = true
+  hasRubrik: boolean = true,
+  options?: BuildPayloadOptions
 ): SetoranPayload {
-  const startSuratId = SURAH_IDS[values.surat_mulai];
-  const endSuratId = values.surat_selesai ? SURAH_IDS[values.surat_selesai] : startSuratId;
+  const jenisKonten: JenisKontenSetoran = options?.jenisKonten ?? "QURAN";
+
+  const rubrikField =
+    hasRubrik && values.nilai_kriteria && Object.keys(values.nilai_kriteria).length > 0
+      ? {
+          nilai_kriteria: Object.entries(values.nilai_kriteria).map(([id_kriteria, nilai]) => ({
+            id_kriteria: Number(id_kriteria),
+            nilai: Number(nilai),
+          })),
+        }
+      : {};
+
+  const kesalahanField =
+    options?.kesalahanAyat !== undefined
+      ? {
+          kesalahan_ayat: options.kesalahanAyat.map((k) => ({
+            id_ayat_global: k.id_ayat_global,
+            jenis_kesalahan: k.jenis_kesalahan,
+            catatan: k.catatan?.trim() || null,
+          })),
+        }
+      : {};
+
+  const audioField =
+    options?.audioRecords && options.audioRecords.length > 0
+      ? { audio_records: options.audioRecords }
+      : {};
+
+  const removeAudioField =
+    options?.removeAudioIds && options.removeAudioIds.length > 0
+      ? { remove_audio_ids: options.removeAudioIds }
+      : {};
+
+  if (jenisKonten !== "QURAN") {
+    const customValuesObj = values.custom_values || {};
+    return {
+      id_santri: values.id_santri,
+      id_sesi: values.id_sesi,
+      id_kategori: values.id_kategori,
+      tanggal_setoran: values.tanggal_setoran,
+      taqwim: values.taqwim,
+      keterangan: values.keterangan,
+      nama_kitab: values.nama_kitab?.trim() || null,
+      nomor_hadits: values.nomor_hadits?.trim() || null,
+      judul_materi: values.judul_materi?.trim() || null,
+      custom_values: Object.keys(customValuesObj).length > 0 ? customValuesObj : null,
+      ...rubrikField,
+      ...audioField,
+      ...removeAudioField,
+    };
+  }
+
+  const suratMulai = values.surat_mulai || "";
+  const suratSelesai = values.surat_selesai || suratMulai;
+  const ayatMulai = values.ayat_mulai ?? 1;
+  const ayatSelesai = values.ayat_selesai ?? ayatMulai;
+
+  const startSuratId = SURAH_IDS[suratMulai];
+  const endSuratId = suratSelesai ? SURAH_IDS[suratSelesai] : startSuratId;
   if (!startSuratId || !endSuratId) {
     throw new Error("Nama surah tidak valid");
   }
-  const startGlobal = startSuratId * 10000 + values.ayat_mulai;
-  const endGlobal = endSuratId * 10000 + values.ayat_selesai;
+  const startGlobal = startSuratId * 10000 + ayatMulai;
+  const endGlobal = endSuratId * 10000 + ayatSelesai;
 
   let finalStartSuratId = startSuratId;
-  let finalStartAyat = values.ayat_mulai;
+  let finalStartAyat = ayatMulai;
   let finalEndSuratId = endSuratId;
-  let finalEndAyat = values.ayat_selesai;
+  let finalEndAyat = ayatSelesai;
 
   if (startGlobal > endGlobal) {
     finalStartSuratId = endSuratId;
-    finalStartAyat = values.ayat_selesai;
+    finalStartAyat = ayatSelesai;
     finalEndSuratId = startSuratId;
-    finalEndAyat = values.ayat_mulai;
+    finalEndAyat = ayatMulai;
   }
 
-  const calculatedJuz = findJuzBySurahAndAyah(
-    values.surat_mulai,
-    values.ayat_mulai
-  );
+  const calculatedJuz = findJuzBySurahAndAyah(suratMulai, ayatMulai);
 
   const customValuesObj = {
     ...(values.custom_values || {}),
-    ...(mushafSelection && mushafSelection.isPartialAyah && {
-      is_partial_ayah: true,
-      start_word_pos: mushafSelection.startWordPosition,
-      end_word_pos: mushafSelection.endWordPosition,
-      start_word_text: mushafSelection.startWordText,
-      end_word_text: mushafSelection.endWordText,
-    })
+    ...(mushafSelection &&
+      mushafSelection.isPartialAyah && {
+        is_partial_ayah: true,
+        start_word_pos: mushafSelection.startWordPosition,
+        end_word_pos: mushafSelection.endWordPosition,
+        start_word_text: mushafSelection.startWordText,
+        end_word_text: mushafSelection.endWordText,
+      }),
   };
 
   let startPage = mushafSelection?.startPage ?? undefined;
@@ -49,7 +119,13 @@ export function buildPayload(
   let endLine = mushafSelection?.endLine ?? undefined;
 
   if (startPage !== undefined && endPage !== undefined) {
-    if (startPage > endPage || (startPage === endPage && startLine !== undefined && endLine !== undefined && startLine > endLine)) {
+    if (
+      startPage > endPage ||
+      (startPage === endPage &&
+        startLine !== undefined &&
+        endLine !== undefined &&
+        startLine > endLine)
+    ) {
       const tempPage = startPage;
       startPage = endPage;
       endPage = tempPage;
@@ -65,10 +141,8 @@ export function buildPayload(
     id_sesi: values.id_sesi,
     juz: calculatedJuz,
     surat:
-      values.surat_mulai === values.surat_selesai
-        ? values.surat_mulai
-        : `${values.surat_mulai} - ${values.surat_selesai}`,
-    ayat: `${values.ayat_mulai}-${values.ayat_selesai}`,
+      suratMulai === suratSelesai ? suratMulai : `${suratMulai} - ${suratSelesai}`,
+    ayat: `${ayatMulai}-${ayatSelesai}`,
     id_kategori: values.id_kategori,
     tanggal_setoran: values.tanggal_setoran,
     taqwim: values.taqwim,
@@ -78,14 +152,10 @@ export function buildPayload(
     start_ayat: finalStartAyat,
     end_surat_id: finalEndSuratId,
     end_ayat: finalEndAyat,
-    ...(hasRubrik &&
-      values.nilai_kriteria &&
-      Object.keys(values.nilai_kriteria).length > 0 && {
-        nilai_kriteria: Object.entries(values.nilai_kriteria).map(([id_kriteria, nilai]) => ({
-          id_kriteria: Number(id_kriteria),
-          nilai: Number(nilai),
-        })),
-      }),
+    ...rubrikField,
+    ...kesalahanField,
+    ...audioField,
+    ...removeAudioField,
     ...(mushafSelection && {
       start_page: startPage,
       start_line: startLine,

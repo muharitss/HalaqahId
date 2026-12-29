@@ -23,6 +23,8 @@ import {
   type SetoranPayload,
   type SetoranRecord,
   type LaporanHafalanData,
+  type WorkspaceContextResponse,
+  type SetoranAudioUploadInput,
 } from "../../types";
 import { type Santri } from "@/features/santri/types";
 import { santriService } from "@/features/santri/api/services/santriService";
@@ -59,7 +61,99 @@ export interface LeaderboardRecord {
   total_halaman: number;
 }
 
+export interface WorkspaceContextParams {
+  tanggal?: string;
+  id_sesi?: number;
+  id_kategori?: number;
+  id_halaqah?: number;
+}
+
+export interface AudioPlaybackUrlResponse {
+  id_audio: number;
+  url: string;
+  mime_type: string;
+  duration_sec: number;
+  expires_in_seconds: number;
+  retention_until: string;
+}
+
 export const setoranService = {
+  // GET /setoran/workspace-context
+  getWorkspaceContext: async (
+    params: WorkspaceContextParams,
+    signal?: AbortSignal,
+  ): Promise<ApiResponse<WorkspaceContextResponse>> => {
+    const response = await axiosClient.get<ApiResponse<WorkspaceContextResponse>>(
+      "/setoran/workspace-context",
+      { params, signal },
+    );
+    return response.data;
+  },
+
+  // GET /setoran/:id
+  getSetoranById: async (id: number): Promise<ApiResponse<SetoranRecord>> => {
+    try {
+      const response = await axiosClient.get<ApiResponse<SetoranRecord>>(
+        `/setoran/${id}`,
+      );
+      return response.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal mengambil detail setoran"));
+    }
+  },
+
+  // GET /setoran/:id/audio/:audioId/url
+  getAudioPlaybackUrl: async (
+    idSetoran: number,
+    idAudio: number,
+  ): Promise<ApiResponse<AudioPlaybackUrlResponse>> => {
+    try {
+      const response = await axiosClient.get<ApiResponse<AudioPlaybackUrlResponse>>(
+        `/setoran/${idSetoran}/audio/${idAudio}/url`,
+      );
+      return response.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal membuat tautan putar audio"));
+    }
+  },
+
+  // Presign via /murajaah/audio/presign + PUT blob to object storage
+  uploadAudioBlob: async (
+    blob: Blob,
+    fileName: string,
+    durationSec: number,
+  ): Promise<SetoranAudioUploadInput> => {
+    const mimeType = (blob.type || "audio/webm").split(";")[0].trim().toLowerCase();
+    const presignRes = await axiosClient.post<
+      ApiResponse<{
+        url: string;
+        uploadUrl?: string;
+        storageKey: string;
+      }>
+    >("/murajaah/audio/presign", {
+      file_name: fileName,
+      content_type: mimeType,
+    });
+    const uploadUrl = presignRes.data?.data?.uploadUrl || presignRes.data?.data?.url;
+    const storageKey = presignRes.data?.data?.storageKey;
+    if (!uploadUrl || !storageKey) {
+      throw new Error("Server tidak mengembalikan URL unggah audio");
+    }
+    const putRes = await fetch(uploadUrl, {
+      method: "PUT",
+      headers: { "Content-Type": mimeType },
+      body: blob,
+    });
+    if (!putRes.ok) {
+      throw new Error(`Unggah audio ke penyimpanan gagal (${putRes.status})`);
+    }
+    return {
+      storage_key: storageKey,
+      mime_type: mimeType,
+      duration_sec: Math.max(0, Math.round(durationSec)),
+    };
+  },
+
   // GET /setoran/check
   checkSetoran: async (
     params: SetoranCheckParams,

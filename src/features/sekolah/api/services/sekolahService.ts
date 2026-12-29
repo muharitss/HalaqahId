@@ -57,13 +57,32 @@ export interface SuperadminSummaryResponse {
   tenantGrowth?: TenantGrowthPoint[];
 }
 
+export type JenisKategoriSetoran =
+  | "ZIYADAH"
+  | "MURAJAAH"
+  | "BACAAN"
+  | "TASMI"
+  | "LAINNYA";
+
+export type JenisKontenSetoran =
+  | "QURAN"
+  | "HADITS"
+  | "DOA_DZIKIR"
+  | "MATAN"
+  | "CUSTOM";
+
 export interface KategoriSetoranResponse {
   id_kategori: number;
   nama_kategori: string;
+  jenis_kategori?: JenisKategoriSetoran;
+  jenis_konten?: JenisKontenSetoran;
   deskripsi: string | null;
   perlu_validasi_urutan?: boolean;
   id_rubrik?: number | null;
   rubrik?: RubrikTemplate | null;
+  _count?: {
+    setoran: number;
+  };
 }
 
 export interface RotateDisplayTokenResponse {
@@ -160,6 +179,8 @@ export const sekolahService = {
 
   createKategori: async (data: {
     nama_kategori: string;
+    jenis_kategori?: JenisKategoriSetoran;
+    jenis_konten?: JenisKontenSetoran;
     deskripsi?: string;
     perlu_validasi_urutan?: boolean;
   }): Promise<ApiResponse<KategoriSetoranResponse>> => {
@@ -175,6 +196,8 @@ export const sekolahService = {
     id: number,
     data: {
       nama_kategori?: string;
+      jenis_kategori?: JenisKategoriSetoran;
+      jenis_konten?: JenisKontenSetoran;
       deskripsi?: string | null;
       perlu_validasi_urutan?: boolean;
     }

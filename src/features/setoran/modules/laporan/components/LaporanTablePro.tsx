@@ -18,6 +18,8 @@ import {
   Edit,
   Trash2,
   MoreVertical,
+  AlertTriangle,
+  Volume2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,7 +28,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { GroupedData, GroupedSantriItem, SetoranItem, SetoranRecord } from "@/features/setoran/types";
+import type { GroupedData, GroupedSantriItem, JenisKontenSetoran, SetoranItem, SetoranRecord } from "@/features/setoran/types";
+import { formatSetoranMateri } from "@/features/setoran/utils/formatSetoranMateri";
 import { cn } from "@/lib/utils";
 import { EditSetoranModal } from "../../form/components/EditSetoranModal";
 import { useUpdateSetoran } from "../../../api/mutations/useUpdateSetoran";
@@ -55,6 +58,12 @@ interface SetoranRow {
   juz: number;
   surat: string;
   ayat: string;
+  nama_kitab?: string | null;
+  nomor_hadits?: string | null;
+  judul_materi?: string | null;
+  jenis_konten?: JenisKontenSetoran;
+  mistakesCount: number;
+  audioCount: number;
   id_kategori: number;
   kategori: string;
   taqwim: number | null;
@@ -136,6 +145,12 @@ export function LaporanTablePro({
             juz: s.juz,
             surat: s.surat,
             ayat: s.ayat,
+            nama_kitab: s.nama_kitab ?? null,
+            nomor_hadits: s.nomor_hadits ?? null,
+            judul_materi: s.judul_materi ?? null,
+            jenis_konten: s.kategori?.jenis_konten,
+            mistakesCount: s._count?.kesalahan_ayat ?? s.kesalahan_ayat?.length ?? 0,
+            audioCount: s._count?.audio_records ?? s.audio_records?.length ?? 0,
             id_kategori: s.id_kategori,
             kategori: kategoriName,
             taqwim: s.taqwim !== undefined ? s.taqwim : null,
@@ -167,6 +182,9 @@ export function LaporanTablePro({
       (r) =>
         (r.nama_santri ?? "").toLowerCase().includes(q) ||
         (r.surat ?? "").toLowerCase().includes(q) ||
+        (r.nama_kitab ?? "").toLowerCase().includes(q) ||
+        (r.nomor_hadits ?? "").toLowerCase().includes(q) ||
+        (r.judul_materi ?? "").toLowerCase().includes(q) ||
         (r.nama_halaqah ?? "").toLowerCase().includes(q) ||
         (r.kategori ?? "").toLowerCase().includes(q)
     );
@@ -363,15 +381,47 @@ export function LaporanTablePro({
                             </TableCell>
 
                             <TableCell className="py-3">
-                              <div className="font-semibold">
-                                {row.surat
-                                  ? `${row.juz != null ? `Juz ${row.juz} — ` : ""}${row.surat}`
-                                  : (row.custom_values?.judul_materi as string) ||
-                                    (row.custom_values?.nama_kitab as string) ||
-                                    "Non-Al-Quran"}
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="font-semibold">
+                                  {row.jenis_konten && row.jenis_konten !== "QURAN"
+                                    ? formatSetoranMateri({
+                                        nama_kitab: row.nama_kitab,
+                                        nomor_hadits: row.nomor_hadits,
+                                        judul_materi: row.judul_materi,
+                                        kategori: { jenis_konten: row.jenis_konten, nama_kategori: row.kategori },
+                                      })
+                                    : row.surat
+                                      ? `${row.juz != null ? `Juz ${row.juz} — ` : ""}${row.surat}`
+                                      : formatSetoranMateri({
+                                          nama_kitab: row.nama_kitab,
+                                          nomor_hadits: row.nomor_hadits,
+                                          judul_materi: row.judul_materi,
+                                          kategori: { jenis_konten: row.jenis_konten, nama_kategori: row.kategori },
+                                        })}
+                                </span>
+                                {row.mistakesCount > 0 ? (
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[9px] px-1.5 py-0 h-4 gap-0.5 bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
+                                    title={`${row.mistakesCount} kesalahan ayat`}
+                                  >
+                                    <AlertTriangle className="h-2.5 w-2.5" />
+                                    {row.mistakesCount}
+                                  </Badge>
+                                ) : null}
+                                {row.audioCount > 0 ? (
+                                  <span
+                                    className="inline-flex items-center text-primary"
+                                    title={`${row.audioCount} rekaman audio`}
+                                  >
+                                    <Volume2 className="h-3.5 w-3.5" />
+                                  </span>
+                                ) : null}
                               </div>
                               <div className="text-xs text-muted-foreground">
-                                {row.ayat ? `Ayat ${row.ayat}` : (row.keterangan || "—")}
+                                {(!row.jenis_konten || row.jenis_konten === "QURAN") && row.ayat
+                                  ? `Ayat ${row.ayat}`
+                                  : row.keterangan || "—"}
                               </div>
                             </TableCell>
                             <TableCell className="py-3">
@@ -468,6 +518,14 @@ export function LaporanTablePro({
                                           surat: row.surat,
                                           ayat: row.ayat,
                                           id_kategori: row.id_kategori,
+                                          kategori: {
+                                            id_kategori: row.id_kategori,
+                                            nama_kategori: row.kategori,
+                                            jenis_konten: row.jenis_konten,
+                                          },
+                                          nama_kitab: row.nama_kitab ?? null,
+                                          nomor_hadits: row.nomor_hadits ?? null,
+                                          judul_materi: row.judul_materi ?? null,
                                           taqwim: row.taqwim ?? 0,
                                           keterangan: row.keterangan || "",
                                           nilai: 0,

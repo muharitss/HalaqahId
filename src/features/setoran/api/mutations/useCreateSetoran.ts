@@ -28,6 +28,7 @@ export function useCreateSetoran() {
       queryClient.invalidateQueries({ queryKey: ["all-setoran"] });
       queryClient.invalidateQueries({ queryKey: ["laporan-data"] });
       queryClient.invalidateQueries({ queryKey: ["setoran-leaderboard"] });
+      queryClient.invalidateQueries({ queryKey: ["setoran-workspace-context"] });
     },
   });
 

@@ -22,6 +22,7 @@ export function useUpdateSetoran() {
       queryClient.invalidateQueries({ queryKey: ["all-setoran"] });
       queryClient.invalidateQueries({ queryKey: ["laporan-data"] });
       queryClient.invalidateQueries({ queryKey: ["setoran-leaderboard"] });
+      queryClient.invalidateQueries({ queryKey: ["setoran-workspace-context"] });
       queryClient.invalidateQueries({ queryKey: ["progres"] });
     },
     onError: (error) => {

@@ -3,7 +3,11 @@ import { useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { sekolahService } from "@/features/sekolah";
 import { toast } from "sonner";
-import type { KategoriSetoran } from "../types/kategori.types";
+import type {
+  JenisKategoriSetoran,
+  JenisKontenSetoran,
+  KategoriSetoran,
+} from "../types/kategori.types";
 
 export type { KategoriSetoran };
 
@@ -19,6 +23,8 @@ export function useKategoriSettings() {
 
   // Form State
   const [namaKategori, setNamaKategori] = useState("");
+  const [jenisKonten, setJenisKonten] = useState<JenisKontenSetoran>("QURAN");
+  const [jenisKategori, setJenisKategori] = useState<JenisKategoriSetoran>("ZIYADAH");
   const [deskripsi, setDeskripsi] = useState("");
   const [perluValidasiUrutan, setPerluValidasiUrutan] = useState(false);
 
@@ -28,13 +34,18 @@ export function useKategoriSettings() {
     queryFn: async () => {
       const res = await sekolahService.getKategori();
       return (res.data || []) as KategoriSetoran[];
-    }
+    },
   });
 
   // Mutation: Create
   const createMutation = useMutation({
-    mutationFn: (data: { nama_kategori: string; deskripsi?: string; perlu_validasi_urutan?: boolean }) =>
-      sekolahService.createKategori(data),
+    mutationFn: (data: {
+      nama_kategori: string;
+      jenis_kategori?: JenisKategoriSetoran;
+      jenis_konten?: JenisKontenSetoran;
+      deskripsi?: string;
+      perlu_validasi_urutan?: boolean;
+    }) => sekolahService.createKategori(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["kategori-setoran"] });
       queryClient.invalidateQueries({ queryKey: ["target-sekolah"] });
@@ -44,13 +55,21 @@ export function useKategoriSettings() {
     },
     onError: (err: Error) => {
       toast.error(err.message || "Gagal menambahkan kategori");
-    }
+    },
   });
 
   // Mutation: Update
   const updateMutation = useMutation({
-    mutationFn: (args: { id: number; data: { nama_kategori?: string; deskripsi?: string | null; perlu_validasi_urutan?: boolean } }) =>
-      sekolahService.updateKategori(args.id, args.data),
+    mutationFn: (args: {
+      id: number;
+      data: {
+        nama_kategori?: string;
+        jenis_kategori?: JenisKategoriSetoran;
+        jenis_konten?: JenisKontenSetoran;
+        deskripsi?: string | null;
+        perlu_validasi_urutan?: boolean;
+      };
+    }) => sekolahService.updateKategori(args.id, args.data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["kategori-setoran"] });
       queryClient.invalidateQueries({ queryKey: ["target-sekolah"] });
@@ -60,7 +79,7 @@ export function useKategoriSettings() {
     },
     onError: (err: Error) => {
       toast.error(err.message || "Gagal memperbarui kategori");
-    }
+    },
   });
 
   // Mutation: Delete
@@ -75,11 +94,23 @@ export function useKategoriSettings() {
     },
     onError: (err: Error) => {
       toast.error(err.message || "Gagal menghapus kategori");
-    }
+    },
   });
+
+  const handleJenisKontenChange = (val: JenisKontenSetoran) => {
+    setJenisKonten(val);
+    if (val !== "QURAN") {
+      setPerluValidasiUrutan(false);
+      if (jenisKategori === "ZIYADAH") {
+        setJenisKategori("LAINNYA");
+      }
+    }
+  };
 
   const resetForm = () => {
     setNamaKategori("");
+    setJenisKonten("QURAN");
+    setJenisKategori("ZIYADAH");
     setDeskripsi("");
     setPerluValidasiUrutan(false);
     setSelectedKategori(null);
@@ -88,8 +119,10 @@ export function useKategoriSettings() {
   const handleOpenEdit = (kat: KategoriSetoran) => {
     setSelectedKategori(kat);
     setNamaKategori(kat.nama_kategori);
+    setJenisKonten(kat.jenis_konten || "QURAN");
+    setJenisKategori(kat.jenis_kategori || (kat.perlu_validasi_urutan ? "ZIYADAH" : "MURAJAAH"));
     setDeskripsi(kat.deskripsi || "");
-    setPerluValidasiUrutan(!!kat.perlu_validasi_urutan);
+    setPerluValidasiUrutan(kat.jenis_konten && kat.jenis_konten !== "QURAN" ? false : !!kat.perlu_validasi_urutan);
     setIsEditOpen(true);
   };
 
@@ -107,8 +140,10 @@ export function useKategoriSettings() {
     }
     createMutation.mutate({
       nama_kategori: trimmedName,
+      jenis_konten: jenisKonten,
+      jenis_kategori: jenisKategori,
       deskripsi: deskripsi.trim() || undefined,
-      perlu_validasi_urutan: perluValidasiUrutan
+      perlu_validasi_urutan: jenisKonten === "QURAN" ? perluValidasiUrutan : false,
     });
   };
 
@@ -120,13 +155,16 @@ export function useKategoriSettings() {
       toast.warning("Nama kategori tidak boleh kosong");
       return;
     }
+    const isLocked = (selectedKategori._count?.setoran ?? 0) > 0;
     updateMutation.mutate({
       id: selectedKategori.id_kategori,
       data: {
         nama_kategori: trimmedName,
+        jenis_kategori: jenisKategori,
+        ...(isLocked ? {} : { jenis_konten: jenisKonten }),
         deskripsi: deskripsi.trim() || null,
-        perlu_validasi_urutan: perluValidasiUrutan
-      }
+        perlu_validasi_urutan: jenisKonten === "QURAN" ? perluValidasiUrutan : false,
+      },
     });
   };
 
@@ -147,6 +185,10 @@ export function useKategoriSettings() {
     selectedKategori,
     namaKategori,
     setNamaKategori,
+    jenisKonten,
+    setJenisKonten: handleJenisKontenChange,
+    jenisKategori,
+    setJenisKategori,
     deskripsi,
     setDeskripsi,
     perluValidasiUrutan,

@@ -1,8 +1,10 @@
 import { format } from "date-fns";
+import { AlertTriangle, Volume2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { sekolahService } from "@/features/sekolah";
+import { formatSetoranMateri } from "@/features/setoran/utils/formatSetoranMateri";
 import {
   Table,
   TableBody,
@@ -93,8 +95,37 @@ export function SantriAccordion({ santriGroup }: SantriAccordionPropsType) {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <span className="font-medium text-sm">Juz {s.juz}: {s.surat}</span>
-                      <div className="text-xs text-muted-foreground">Ayat {s.ayat}</div>
+                      {(() => {
+                        const isQuran = !s.kategori?.jenis_konten || s.kategori.jenis_konten === "QURAN";
+                        const mistakeCount = s._count?.kesalahan_ayat ?? s.kesalahan_ayat?.length ?? 0;
+                        const audioCount = s._count?.audio_records ?? s.audio_records?.length ?? 0;
+                        return (
+                          <>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-medium text-sm">
+                                {isQuran && s.surat
+                                  ? `Juz ${s.juz}: ${s.surat}`
+                                  : formatSetoranMateri(s)}
+                              </span>
+                              {mistakeCount > 0 ? (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[9px] px-1.5 py-0 h-4 gap-0.5 bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
+                                >
+                                  <AlertTriangle className="h-2.5 w-2.5" />
+                                  {mistakeCount}
+                                </Badge>
+                              ) : null}
+                              {audioCount > 0 ? (
+                                <Volume2 className="h-3.5 w-3.5 text-primary" />
+                              ) : null}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {isQuran && s.ayat ? `Ayat ${s.ayat}` : s.keterangan || "—"}
+                            </div>
+                          </>
+                        );
+                      })()}
                     </TableCell>
                     <TableCell>
                       {(() => {

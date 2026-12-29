@@ -6,6 +6,129 @@ export type KategoriSetoran =
   | "INTENS"
   | "BACAAN";
 
+export type JenisKontenSetoran =
+  | "QURAN"
+  | "HADITS"
+  | "DOA_DZIKIR"
+  | "MATAN"
+  | "CUSTOM";
+
+export type JenisKesalahan =
+  | "LUPA"
+  | "TAJWID"
+  | "MAKHRAJ"
+  | "HARAKAT"
+  | "WAQAF";
+
+export interface SetoranKesalahanAyatInput {
+  id_ayat_global: number;
+  jenis_kesalahan: JenisKesalahan;
+  catatan?: string | null;
+  surah_name?: string;
+  nomor_ayat?: number;
+  halaman?: number | null;
+}
+
+export interface SetoranKesalahanAyatItem {
+  id_kesalahan?: number;
+  id_setoran?: number;
+  id_ayat_global: number;
+  jenis_kesalahan: JenisKesalahan;
+  catatan?: string | null;
+  ayat?: {
+    id_ayat_global: number;
+    id_surat: number;
+    nomor_ayat: number;
+    halaman?: number | null;
+    surah?: {
+      nama_latin: string;
+    };
+  };
+}
+
+export interface SetoranAudioRecord {
+  id_audio: number;
+  mime_type: string;
+  duration_sec: number;
+  created_at: string;
+  retention_until: string;
+}
+
+export interface SetoranAudioUploadInput {
+  storage_key: string;
+  mime_type: string;
+  duration_sec: number;
+}
+
+export interface WorkspaceTargetProgress {
+  id_target: number;
+  nama_target: string;
+  tipe: "HARIAN" | "MINGGUAN" | "BULANAN" | "SEMESTER" | "GLOBAL";
+  satuan: "BARIS" | "HALAMAN" | "AYAT" | "JUZ";
+  arah: "MAJU" | "MUNDUR" | "BEBAS";
+  nilai_target: number;
+  capaian: number | null;
+  persentase: number | null;
+  periode_label: string;
+}
+
+export interface WorkspaceSetoranSnapshot {
+  id_setoran: number;
+  id_kategori: number;
+  juz?: number | null;
+  surat?: string | null;
+  ayat?: string | null;
+  nama_kitab?: string | null;
+  nomor_hadits?: string | null;
+  judul_materi?: string | null;
+  taqwim?: number | null;
+  start_surat_id?: number | null;
+  start_ayat?: number | null;
+  end_surat_id?: number | null;
+  end_ayat?: number | null;
+  start_page?: number | null;
+  start_line?: number | null;
+  end_page?: number | null;
+  end_line?: number | null;
+  total_baris?: number | null;
+  tanggal_setoran?: string;
+  updated_at?: string;
+}
+
+export interface WorkspaceSantriItem {
+  id_santri: number;
+  nama_santri: string;
+  nomor_induk_santri?: string | null;
+  nis?: string | null;
+  id_halaqah: number | null;
+  name_halaqah: string | null;
+  absensi_status: "HADIR" | "IZIN" | "SAKIT" | "ALFA" | "TERLAMBAT" | null;
+  sudah_setor: boolean;
+  setoran_hari_ini: WorkspaceSetoranSnapshot | null;
+  setoran_terakhir: WorkspaceSetoranSnapshot | null;
+  target_progress: WorkspaceTargetProgress | null;
+}
+
+export interface WorkspaceContextResponse {
+  tanggal: string;
+  id_sesi: number | null;
+  id_kategori: number | null;
+  id_halaqah: number | null;
+  audio_storage_configured: boolean;
+  halaqah_options: Array<{ id_halaqah: number; name_halaqah: string }>;
+  summary: {
+    total_santri: number;
+    sudah_setor: number;
+    belum_setor: number;
+    hadir: number;
+    izin: number;
+    sakit: number;
+    alfa: number;
+    terlambat: number;
+  };
+  items: WorkspaceSantriItem[];
+}
+
 // ─────────────────────────────────────────────
 // UmmahAPI — Mushaf Page Types
 // ─────────────────────────────────────────────
@@ -79,17 +202,20 @@ export interface SetoranNilaiKriteriaItem {
 export interface SetoranPayload {
   id_santri: number;
   id_sesi?: number;
-  juz: number;
-  surat: string;
-  ayat: string;
+  juz?: number | null;
+  surat?: string | null;
+  ayat?: string | null;
+  nama_kitab?: string | null;
+  nomor_hadits?: string | null;
+  judul_materi?: string | null;
   id_kategori: number;
   tanggal_setoran?: string;
-  taqwim?: number;
+  taqwim?: number | null;
   keterangan?: string;
-  start_surat_id: number;
-  start_ayat: number;
-  end_surat_id: number;
-  end_ayat: number;
+  start_surat_id?: number;
+  start_ayat?: number;
+  end_surat_id?: number;
+  end_ayat?: number;
   // Mushaf page & line tracking (opsional, dari UmmahAPI)
   start_page?: number;
   start_line?: number;
@@ -102,6 +228,13 @@ export interface SetoranPayload {
     nilai: number;
     catatan?: string;
   }[];
+  kesalahan_ayat?: Array<{
+    id_ayat_global: number;
+    jenis_kesalahan: JenisKesalahan;
+    catatan?: string | null;
+  }>;
+  audio_records?: SetoranAudioUploadInput[];
+  remove_audio_ids?: number[];
 }
 
 
@@ -113,16 +246,28 @@ export interface SetoranRecord {
   juz: number;
   surat: string;
   ayat: string;
+  nama_kitab?: string | null;
+  nomor_hadits?: string | null;
+  judul_materi?: string | null;
   id_kategori: number;
   kategori?: {
     id_kategori: number;
     nama_kategori: string;
+    jenis_kategori?: string;
+    jenis_konten?: JenisKontenSetoran;
     perlu_validasi_urutan?: boolean;
   };
   taqwim: number;
   keterangan: string;
   nilai: number;
+  nilai_akhir?: number | null;
   nilai_kriteria?: SetoranNilaiKriteriaItem[];
+  kesalahan_ayat?: SetoranKesalahanAyatItem[];
+  audio_records?: SetoranAudioRecord[];
+  _count?: {
+    kesalahan_ayat: number;
+    audio_records: number;
+  };
   santri?: {
     nama_santri: string;
     id_sekolah?: number;
@@ -151,10 +296,13 @@ export interface SetoranFormFields {
   id_sesi?: number;
   juz: number;
   id_kategori: number;
-  surat_mulai: string;
-  ayat_mulai: number;
-  surat_selesai: string;
-  ayat_selesai: number;
+  surat_mulai?: string;
+  ayat_mulai?: number;
+  surat_selesai?: string;
+  ayat_selesai?: number;
+  nama_kitab?: string;
+  nomor_hadits?: string;
+  judul_materi?: string;
   tanggal_setoran: string;
   taqwim?: number;
   keterangan?: string;
@@ -171,16 +319,27 @@ export interface SetoranItem {
   juz: number;
   surat: string;
   ayat: string;
+  nama_kitab?: string | null;
+  nomor_hadits?: string | null;
+  judul_materi?: string | null;
   id_kategori: number;
   kategori: {
     id_kategori: number;
     nama_kategori: string;
+    jenis_kategori?: string;
+    jenis_konten?: JenisKontenSetoran;
     perlu_validasi_urutan?: boolean;
   };
   taqwim?: number | null;
   keterangan?: string | null;
   nilai?: number | null;
   nilai_kriteria?: SetoranNilaiKriteriaItem[];
+  kesalahan_ayat?: SetoranKesalahanAyatItem[];
+  audio_records?: SetoranAudioRecord[];
+  _count?: {
+    kesalahan_ayat: number;
+    audio_records: number;
+  };
   custom_values?: Record<string, any> | null;
   created_at?: string;
   updated_at?: string;

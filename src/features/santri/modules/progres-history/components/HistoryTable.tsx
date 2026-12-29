@@ -44,8 +44,11 @@ import {
   Edit,
   Trash2,
   MoreVertical,
+  AlertTriangle,
+  Volume2,
 } from "lucide-react";
 import { type SetoranRecord } from "@/features/setoran/types";
+import { formatSetoranMateri } from "@/features/setoran/utils/formatSetoranMateri";
 import { type ProgresSantri } from "@/features/santri/types";
 import { useSantriHistoryPdf } from "../hooks/useSantriHistoryPdf";
 import { cn } from "@/lib/utils";
@@ -535,14 +538,42 @@ export function HistoryTable({ santri, history }: HistoryTableProps) {
                       </div>
                     </TableCell>
                     <TableCell className="py-3">
-                      <div className="text-xs font-semibold">
-                        Juz {item.juz}: {item.surat}
-                      </div>
-                      <div className="text-[10px] text-muted-foreground mt-0.5">
-                        Ayat {item.ayat}
-                        {startPage &&
-                          ` · Hal ${startPage === endPage ? startPage : `${startPage}-${endPage}`} (${totalBaris} baris)`}
-                      </div>
+                      {(() => {
+                        const isQuran = !item.kategori?.jenis_konten || item.kategori.jenis_konten === "QURAN";
+                        const mistakeCount = item._count?.kesalahan_ayat ?? item.kesalahan_ayat?.length ?? 0;
+                        const audioCount = item._count?.audio_records ?? item.audio_records?.length ?? 0;
+                        return (
+                          <>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="text-xs font-semibold">
+                                {isQuran && item.surat
+                                  ? `Juz ${item.juz}: ${item.surat}`
+                                  : formatSetoranMateri(item)}
+                              </span>
+                              {mistakeCount > 0 ? (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[9px] px-1.5 py-0 h-4 gap-0.5 bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
+                                >
+                                  <AlertTriangle className="h-2.5 w-2.5" />
+                                  {mistakeCount}
+                                </Badge>
+                              ) : null}
+                              {audioCount > 0 ? (
+                                <Volume2 className="h-3 w-3 text-primary" />
+                              ) : null}
+                            </div>
+                            <div className="text-[10px] text-muted-foreground mt-0.5">
+                              {isQuran && item.ayat ? `Ayat ${item.ayat}` : ""}
+                              {isQuran && startPage
+                                ? `${item.ayat ? " · " : ""}Hal ${startPage === endPage ? startPage : `${startPage}-${endPage}`} (${totalBaris} baris)`
+                                : !isQuran
+                                  ? item.keterangan || "—"
+                                  : ""}
+                            </div>
+                          </>
+                        );
+                      })()}
                     </TableCell>
                     <TableCell className="py-3">
                       <Badge

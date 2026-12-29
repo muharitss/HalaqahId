@@ -56,8 +56,22 @@ import {
   SURAH_PAGE_START,
   adjustStartLine,
 } from "@/utils/mushafUtils";
-import type { MushafWord, MushafSelection, SetoranRecord } from "../types";
+import type {
+  MushafWord,
+  MushafSelection,
+  SetoranRecord,
+  SetoranKesalahanAyatInput,
+  JenisKesalahan,
+} from "../types";
 import { cn } from "@/lib/utils";
+
+const MISTAKE_UNDERLINE_CLASS: Record<JenisKesalahan, string> = {
+  LUPA: "underline decoration-red-500 decoration-2 underline-offset-4 bg-red-500/10",
+  TAJWID: "underline decoration-amber-500 decoration-2 underline-offset-4 bg-amber-500/10",
+  MAKHRAJ: "underline decoration-purple-500 decoration-2 underline-offset-4 bg-purple-500/10",
+  HARAKAT: "underline decoration-blue-500 decoration-2 underline-offset-4 bg-blue-500/10",
+  WAQAF: "underline decoration-teal-500 decoration-2 underline-offset-4 bg-teal-500/10",
+};
 
 // ─────────────────────────────────────────────
 // Data: mapping Juz → halaman awal
@@ -298,6 +312,14 @@ interface MushafViewerProps {
   selectionMode: "start" | "end";
   onSelectionModeChange: (mode: "start" | "end") => void;
   completedRanges?: SetoranRecord[];
+  interactionMode?: "range" | "mistake";
+  mistakes?: SetoranKesalahanAyatInput[];
+  onAyahClickForMistake?: (info: {
+    surahNumber: number;
+    surahName: string;
+    ayahNumber: number;
+    page: number;
+  }) => void;
 }
 
 // ─────────────────────────────────────────────
@@ -311,8 +333,21 @@ export function MushafViewer({
   selectionMode,
   onSelectionModeChange,
   completedRanges = [],
+  interactionMode = "range",
+  mistakes = [],
+  onAyahClickForMistake,
 }: MushafViewerProps) {
   const { page, isLoading, isError } = useMushafPage(currentPage);
+
+  const mistakeBySurahAyah = useMemo(() => {
+    const map = new Map<string, JenisKesalahan>();
+    for (const m of mistakes) {
+      if (m.surah_name && m.nomor_ayat) {
+        map.set(`${m.surah_name}:${m.nomor_ayat}`, m.jenis_kesalahan);
+      }
+    }
+    return map;
+  }, [mistakes]);
 
   const [selectGranularity, setSelectGranularity] = useState<"ayah" | "word">(() => {
     return selection?.isPartialAyah ? "word" : "ayah";
@@ -500,6 +535,15 @@ export function MushafViewer({
 
   const handleAyahClick = (word: MushafWord) => {
     const surahName = surahNumberToName(word.surah_number);
+    if (interactionMode === "mistake" && onAyahClickForMistake) {
+      onAyahClickForMistake({
+        surahNumber: word.surah_number,
+        surahName,
+        ayahNumber: word.ayah_number,
+        page: currentPage,
+      });
+      return;
+    }
     const bounds = getAyahLineBounds(word.surah_number, word.ayah_number, word.line_number);
 
     if (selectionMode === "start") {
@@ -587,6 +631,15 @@ export function MushafViewer({
   };
 
   const handleWordClick = (word: MushafWord) => {
+    if (interactionMode === "mistake" && onAyahClickForMistake) {
+      onAyahClickForMistake({
+        surahNumber: word.surah_number,
+        surahName: surahNumberToName(word.surah_number),
+        ayahNumber: word.ayah_number,
+        page: currentPage,
+      });
+      return;
+    }
     if (word.char_type_name === "end") {
       if (selectGranularity === "word") {
         // Stay in word mode: resolve to the last word token of this ayah
@@ -902,12 +955,19 @@ export function MushafViewer({
                   }
 
                   const isCompleted = isWordCompleted(word);
+                  const mistakeKind = mistakeBySurahAyah.get(
+                    `${surahNumberToName(word.surah_number)}:${word.ayah_number}`
+                  );
 
                   return (
                     <span
                       key={`${word.verse_key}-${word.position}-${idx}`}
                       onClick={() => handleWordClick(word)}
-                      title={word.verse_key}
+                      title={
+                        interactionMode === "mistake"
+                          ? `Tandai kesalahan ${word.verse_key}`
+                          : word.verse_key
+                      }
                       className={cn(
                         "inline-block leading-tight transition-all duration-100 cursor-pointer hover:scale-110",
                         // Fluid font size agar text menyusut otomatis pada lebar layar sempit
@@ -919,6 +979,7 @@ export function MushafViewer({
                           "bg-primary/30 font-semibold",
                         !isSelected && isCompleted && "opacity-45 text-muted-foreground bg-muted/10 rounded-sm hover:opacity-80",
                         !isSelected && !isCompleted && "hover:bg-primary/10 rounded-sm",
+                        mistakeKind && MISTAKE_UNDERLINE_CLASS[mistakeKind],
                       )}
                     >
                       {word.text_uthmani}
