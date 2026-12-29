@@ -2,7 +2,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import axiosClient from "@/lib/axiosClient";
 import { resolveTerminologyLabel, DEFAULT_TERMINOLOGY } from "@/hooks/useTerminology";
 import { resolveEffectiveTenantTarget } from "@/store/tenant-context";
-import { getNavigationGroups } from "@/config/navigation";
+import {
+  getAllNavigableItems,
+  getNavigationGroups,
+  getSettingsNavigationItems,
+} from "@/config/navigation";
 import { tenantApi } from "@/lib/api/tenant.api";
 import { Role } from "@/types/domain/enums";
 import type { TenantTerminology } from "@/types";
@@ -148,25 +152,30 @@ describe("Terminology Feature Frontend", () => {
 
   describe("navigation RBAC and termCode coverage", () => {
     it("hides Terminologi link from KOORDINATOR_TAHFIZ and shows it to ADMIN", () => {
-      const koorPaths = getNavigationGroups(Role.KOORDINATOR_TAHFIZ).flatMap((g) =>
-        g.items.map((item) => item.path)
+      const koorPaths = getSettingsNavigationItems(Role.KOORDINATOR_TAHFIZ).map(
+        (item) => item.path
       );
       expect(koorPaths).not.toContain("/kepala-muhafidz/settings/terminology");
 
-      const adminPaths = getNavigationGroups(Role.ADMIN).flatMap((g) =>
-        g.items.map((item) => item.path)
+      const adminPaths = getSettingsNavigationItems(Role.ADMIN).map(
+        (item) => item.path
       );
       expect(adminPaths).toContain("/kepala-muhafidz/settings/terminology");
+
+      const adminSidebarPaths = getNavigationGroups(Role.ADMIN).flatMap((g) =>
+        g.items.map((item) => item.path)
+      );
+      expect(adminSidebarPaths).not.toContain("/kepala-muhafidz/settings/terminology");
     });
 
     it("attaches termCode to Santri and Sekolah navigation items", () => {
-      const kepalaItems = getNavigationGroups(Role.ADMIN).flatMap((g) => g.items);
+      const kepalaItems = getAllNavigableItems(Role.ADMIN);
       expect(kepalaItems.find((i) => i.path === "/kepala-muhafidz/absensi")?.termCode).toBe("SANTRI");
       expect(kepalaItems.find((i) => i.path === "/kepala-muhafidz/rapor")?.termCode).toBe("SANTRI");
       expect(kepalaItems.find((i) => i.path === "/kepala-muhafidz/izin")?.termCode).toBe("SANTRI");
       expect(kepalaItems.find((i) => i.path === "/kepala-muhafidz/profil-sekolah")?.termCode).toBe("SEKOLAH");
 
-      const muhafizItems = getNavigationGroups(Role.MUHAFIZ).flatMap((g) => g.items);
+      const muhafizItems = getAllNavigableItems(Role.MUHAFIZ);
       expect(muhafizItems.find((i) => i.path === "/muhafidz/izin")?.termCode).toBe("SANTRI");
       expect(muhafizItems.find((i) => i.path === "/muhafidz/rapor")?.termCode).toBe("SANTRI");
     });

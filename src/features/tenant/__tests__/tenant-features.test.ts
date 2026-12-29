@@ -3,7 +3,10 @@ import axiosClient from "@/lib/axiosClient";
 import { isFeatureCodeEnabled } from "@/lib/hooks/useFeature";
 import { resolveEffectiveTenantId } from "@/store/tenant-context";
 import { tenantAdminApi } from "../api/tenant-admin.api";
-import { getNavigationGroups } from "@/config/navigation";
+import {
+  getNavigationGroups,
+  getSettingsNavigationItems,
+} from "@/config/navigation";
 import { Role } from "@/types/domain/enums";
 import type { TenantFeature } from "@/types";
 
@@ -129,10 +132,10 @@ describe("Per-tenant feature flags frontend", () => {
 
   describe("navigation featureCode gating", () => {
     it("assigns featureCode for RUBRIK, TARGET, UJIAN, and BLOG", () => {
-      const kepalaItems = getNavigationGroups(Role.ADMIN).flatMap((g) => g.items);
-      expect(kepalaItems.find((i) => i.path === "/kepala-muhafidz/settings/rubrik")?.featureCode).toBe("RUBRIK");
-      expect(kepalaItems.find((i) => i.path === "/kepala-muhafidz/settings/target")?.featureCode).toBe("TARGET");
-      expect(kepalaItems.find((i) => i.path === "/kepala-muhafidz/settings/ujian")?.featureCode).toBe("UJIAN");
+      const kepalaSettingsItems = getSettingsNavigationItems(Role.ADMIN);
+      expect(kepalaSettingsItems.find((i) => i.path === "/kepala-muhafidz/settings/rubrik")?.featureCode).toBe("RUBRIK");
+      expect(kepalaSettingsItems.find((i) => i.path === "/kepala-muhafidz/settings/target")?.featureCode).toBe("TARGET");
+      expect(kepalaSettingsItems.find((i) => i.path === "/kepala-muhafidz/settings/ujian")?.featureCode).toBe("UJIAN");
 
       const superadminItems = getNavigationGroups(Role.SUPERADMIN, {
         isPlatformSuperadmin: true,

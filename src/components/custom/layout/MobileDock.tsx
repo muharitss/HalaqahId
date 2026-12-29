@@ -1,20 +1,11 @@
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { ArrowLeft, LogOut, Menu, Settings, UserCircle } from "lucide-react";
 import { useAuth } from "@/features/auth/components/auth-provider";
 import { useExitImpersonation } from "@/features/auth/hooks/useExitImpersonation";
-import { Link, useLocation } from "react-router-dom";
 import { Term } from "@/components/ui/Term";
 import { FeatureGate } from "@/components/ui/FeatureGate";
 import { PermissionGate } from "@/components/ui/PermissionGate";
-import {
-  getMobileQuickItems,
-  getNavigationGroups,
-  getProfilePath,
-  getSettingsPath,
-} from "@/config/navigation";
-import { Role } from "@/types/domain/enums";
-import { isPlatformSuperadminUser } from "@/routes/guards";
-import { cn } from "@/lib/utils";
-import { Menu, Settings, LogOut, ArrowLeft, UserCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -24,8 +15,17 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-
-const DASHBOARD_ROOTS = ["/superadmin", "/kepala-muhafidz", "/muhafidz"];
+import {
+  getMobileQuickItems,
+  getNavigationGroups,
+  getProfilePath,
+  getSettingsPath,
+  isNavItemActive,
+  isSubItemActive,
+} from "@/config/navigation";
+import { Role } from "@/types/domain/enums";
+import { isPlatformSuperadminUser } from "@/routes/guards";
+import { cn } from "@/lib/utils";
 
 export function MobileDock() {
   const { user, logout, isImpersonating } = useAuth();
@@ -42,13 +42,6 @@ export function MobileDock() {
   const settingsPath = getSettingsPath(user?.role);
   const profilePath = getProfilePath(user?.role);
 
-  const isRouteActive = (path: string) => {
-    if (DASHBOARD_ROOTS.includes(path)) {
-      return location.pathname === path;
-    }
-    return location.pathname === path || location.pathname.startsWith(`${path}/`);
-  };
-
   const handleBackFromImpersonation = async () => {
     setDrawerOpen(false);
     await exitImpersonation();
@@ -57,22 +50,29 @@ export function MobileDock() {
   return (
     <nav
       aria-label="Navigasi Mobile"
-      className="dock fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-t border-border/60 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2"
+      className="dock fixed bottom-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-md border-t border-border/60 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-[calc(0.5rem+env(safe-area-inset-bottom))] pt-2 print:hidden"
     >
       {quickItems.map((item) => {
         const IconComp = item.icon;
-        const isActive = isRouteActive(item.path);
+        const isActive = isNavItemActive(item, location.pathname);
         let dockLink = (
           <Link
-            key={item.path}
+            key={item.id}
             to={item.path}
             aria-current={isActive ? "page" : undefined}
             className={cn(
               "transition-all duration-200 ease-in-out",
-              isActive ? "dock-active text-primary scale-105" : "text-muted-foreground/80 hover:text-foreground"
+              isActive
+                ? "dock-active text-primary scale-105"
+                : "text-muted-foreground/80 hover:text-foreground"
             )}
           >
-            <IconComp className={cn("size-5 transition-transform duration-200", isActive && "scale-110")} />
+            <IconComp
+              className={cn(
+                "size-5 transition-transform duration-200",
+                isActive && "scale-110"
+              )}
+            />
             <span className="dock-label text-[10px] tracking-tight">
               {item.termCode ? <Term code={item.termCode} /> : item.label}
             </span>
@@ -81,7 +81,7 @@ export function MobileDock() {
 
         if (item.featureCode) {
           dockLink = (
-            <FeatureGate key={`feature-${item.path}`} code={item.featureCode}>
+            <FeatureGate key={`feature-${item.id}`} code={item.featureCode}>
               {dockLink}
             </FeatureGate>
           );
@@ -89,7 +89,7 @@ export function MobileDock() {
 
         if (item.permission) {
           dockLink = (
-            <PermissionGate key={item.path} permission={item.permission}>
+            <PermissionGate key={`perm-${item.id}`} permission={item.permission}>
               {dockLink}
             </PermissionGate>
           );
@@ -104,7 +104,9 @@ export function MobileDock() {
             type="button"
             className={cn(
               "transition-all duration-200 ease-in-out",
-              drawerOpen ? "dock-active text-primary" : "text-muted-foreground/80 hover:text-foreground"
+              drawerOpen
+                ? "dock-active text-primary"
+                : "text-muted-foreground/80 hover:text-foreground"
             )}
             aria-label="Menu Lainnya"
           >
@@ -115,9 +117,9 @@ export function MobileDock() {
 
         <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto rounded-t-2xl pb-8">
           <SheetHeader className="text-left pb-2">
-            <SheetTitle className="flex items-center justify-between">
+            <SheetTitle className="flex items-center justify-between gap-2">
               <span>Menu Navigasi</span>
-              <span className="text-xs font-normal text-muted-foreground capitalize">
+              <span className="text-xs font-normal text-muted-foreground capitalize truncate">
                 {user?.name} ({user?.role?.toLowerCase().replace(/_/g, " ")})
               </span>
             </SheetTitle>
@@ -127,7 +129,7 @@ export function MobileDock() {
             {isImpersonating && (
               <Button
                 variant="outline"
-                className="w-full justify-start gap-2 bg-amber-500/10 text-amber-600 border-amber-500/30"
+                className="w-full justify-start gap-2 bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
                 onClick={handleBackFromImpersonation}
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -139,42 +141,104 @@ export function MobileDock() {
 
             {navGroups.map((group) => (
               <div key={group.id} className="space-y-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground px-1">
+                <p className="text-xs font-medium text-muted-foreground px-1">
                   {group.title}
                 </p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-2">
                   {group.items.map((item) => {
                     const IconComp = item.icon;
-                    const isActive = isRouteActive(item.path);
+                    const isActive = isNavItemActive(item, location.pathname);
+                    const hasSubItems = Boolean(item.subItems && item.subItems.length > 0);
+
                     let node = (
-                      <Link
-                        key={item.path}
-                        to={item.path}
-                        onClick={() => setDrawerOpen(false)}
+                      <div
+                        key={item.id}
                         className={cn(
-                          "flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors",
+                          "rounded-xl border transition-colors",
                           isActive
-                            ? "border-primary bg-primary/10 text-primary"
-                            : "border-border/60 bg-card hover:bg-muted/50 text-foreground"
+                            ? "border-primary/40 bg-sidebar-accent/50"
+                            : "border-border/70 bg-card"
                         )}
                       >
-                        <IconComp className="h-4 w-4 shrink-0" />
-                        <span className="truncate">
-                          {item.termCode ? (
-                            <>
-                              {item.termPrefix || ""}
-                              <Term code={item.termCode} />
-                            </>
-                          ) : (
-                            item.label
+                        <Link
+                          to={item.path}
+                          onClick={() => setDrawerOpen(false)}
+                          className={cn(
+                            "flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium",
+                            isActive ? "text-sidebar-accent-foreground" : "text-foreground"
                           )}
-                        </span>
-                      </Link>
+                        >
+                          <IconComp
+                            className={cn(
+                              "h-4 w-4 shrink-0",
+                              isActive ? "text-primary" : "text-muted-foreground"
+                            )}
+                          />
+                          <span className="truncate">
+                            {item.termCode ? (
+                              <>
+                                {item.termPrefix || ""}
+                                <Term code={item.termCode} />
+                              </>
+                            ) : (
+                              item.label
+                            )}
+                          </span>
+                        </Link>
+
+                        {hasSubItems && item.subItems && (
+                          <div className="flex flex-wrap gap-1.5 px-3 pb-2.5 pt-0.5">
+                            {item.subItems.map((sub) => {
+                              const subActive = isSubItemActive(sub, location.pathname);
+                              let subNode = (
+                                <Link
+                                  key={sub.path}
+                                  to={sub.path}
+                                  onClick={() => setDrawerOpen(false)}
+                                  className={cn(
+                                    "inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                                    subActive
+                                      ? "border-primary/30 bg-primary/10 text-primary"
+                                      : "border-border/70 bg-background text-muted-foreground hover:text-foreground"
+                                  )}
+                                >
+                                  {sub.termCode ? (
+                                    <>
+                                      {sub.termPrefix || ""}
+                                      <Term code={sub.termCode} />
+                                    </>
+                                  ) : (
+                                    sub.label
+                                  )}
+                                </Link>
+                              );
+
+                              if (sub.featureCode) {
+                                subNode = (
+                                  <FeatureGate key={`sub-f-${sub.path}`} code={sub.featureCode}>
+                                    {subNode}
+                                  </FeatureGate>
+                                );
+                              }
+
+                              if (sub.permission) {
+                                subNode = (
+                                  <PermissionGate key={`sub-p-${sub.path}`} permission={sub.permission}>
+                                    {subNode}
+                                  </PermissionGate>
+                                );
+                              }
+
+                              return subNode;
+                            })}
+                          </div>
+                        )}
+                      </div>
                     );
 
                     if (item.featureCode) {
                       node = (
-                        <FeatureGate key={`feature-${item.path}`} code={item.featureCode}>
+                        <FeatureGate key={`feature-${item.id}`} code={item.featureCode}>
                           {node}
                         </FeatureGate>
                       );
@@ -182,7 +246,7 @@ export function MobileDock() {
 
                     if (item.permission) {
                       node = (
-                        <PermissionGate key={`perm-${item.path}`} permission={item.permission}>
+                        <PermissionGate key={`perm-${item.id}`} permission={item.permission}>
                           {node}
                         </PermissionGate>
                       );

@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import axiosClient from "@/lib/axiosClient";
-import { getNavigationGroups } from "@/config/navigation";
+import {
+  getNavigationGroups,
+  getSettingsNavigationItems,
+} from "@/config/navigation";
 import { Role } from "@/types/domain/enums";
 import { tenantAdminApi } from "../api/tenant-admin.api";
 import { validateTenantSlugClient } from "../components/TenantForm";
@@ -51,24 +54,29 @@ describe("Tenant Management Frontend", () => {
       expect(paths).toContain("/superadmin/tenants");
     });
 
-    it("shows Branding & Tema only for SUPERADMIN and ADMIN roles", () => {
-      const superPaths = getNavigationGroups(Role.SUPERADMIN, { isPlatformSuperadmin: false }).flatMap(
-        (g) => g.items.map((item) => item.path)
-      );
-      expect(superPaths).toContain("/superadmin/settings/brand");
+    it("shows Branding & Tema only for SUPERADMIN and ADMIN roles inside settings hub", () => {
+      const superSettingsPaths = getSettingsNavigationItems(Role.SUPERADMIN, {
+        isPlatformSuperadmin: false,
+      }).map((item) => item.path);
+      expect(superSettingsPaths).toContain("/superadmin/settings/brand");
 
-      const adminPaths = getNavigationGroups(Role.ADMIN).flatMap((g) =>
+      const adminSettingsPaths = getSettingsNavigationItems(Role.ADMIN).map(
+        (item) => item.path
+      );
+      expect(adminSettingsPaths).toContain("/kepala-muhafidz/settings/brand");
+
+      const adminSidebarPaths = getNavigationGroups(Role.ADMIN).flatMap((g) =>
         g.items.map((item) => item.path)
       );
-      expect(adminPaths).toContain("/kepala-muhafidz/settings/brand");
+      expect(adminSidebarPaths).not.toContain("/kepala-muhafidz/settings/brand");
 
-      const koorPaths = getNavigationGroups(Role.KOORDINATOR_TAHFIZ).flatMap((g) =>
-        g.items.map((item) => item.path)
+      const koorPaths = getSettingsNavigationItems(Role.KOORDINATOR_TAHFIZ).map(
+        (item) => item.path
       );
       expect(koorPaths).not.toContain("/kepala-muhafidz/settings/brand");
 
-      const muhafizPaths = getNavigationGroups(Role.MUHAFIZ).flatMap((g) =>
-        g.items.map((item) => item.path)
+      const muhafizPaths = getSettingsNavigationItems(Role.MUHAFIZ).map(
+        (item) => item.path
       );
       expect(muhafizPaths).not.toContain("/kepala-muhafidz/settings/brand");
     });

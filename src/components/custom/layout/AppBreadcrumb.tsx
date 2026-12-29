@@ -1,17 +1,27 @@
-import React from "react";
+import React, { useMemo } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Home } from "lucide-react";
 import {
   Breadcrumb,
-  BreadcrumbList,
   BreadcrumbItem,
   BreadcrumbLink,
+  BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
 import { useAuth } from "@/features/auth/components/auth-provider";
-import { isKepalaRole, Role } from "@/types/domain/enums";
+import { isPlatformSuperadminUser } from "@/routes/guards";
+import {
+  findActiveNavMatch,
+  getNavigationGroups,
+  getRoleBasePath,
+  getSettingsPath,
+  isSettingsRouteActive,
+  normalizePathname,
+} from "@/config/navigation";
 import { useTerminology } from "@/hooks/useTerminology";
+import { Term } from "@/components/ui/Term";
+import { cn } from "@/lib/utils";
 
 export interface BreadcrumbCrumb {
   label: React.ReactNode;
@@ -32,13 +42,14 @@ export function AppBreadcrumb({ items, className }: AppBreadcrumbProps) {
   const labelMuhafiz = useTerminology("MUHAFIZ");
   const labelSekolah = useTerminology("SEKOLAH");
 
-  // Tentukan path beranda berdasarkan role
-  const homePath =
-    user?.role === Role.SUPERADMIN
-      ? "/superadmin"
-      : user && isKepalaRole(user.role)
-      ? "/kepala-muhafidz"
-      : "/muhafidz";
+  const homePath = getRoleBasePath(user?.role);
+  const settingsPath = getSettingsPath(user?.role);
+  const isPlatformSuperadmin = isPlatformSuperadminUser(user);
+
+  const navGroups = useMemo(
+    () => getNavigationGroups(user?.role, { isPlatformSuperadmin }),
+    [user?.role, isPlatformSuperadmin]
+  );
 
   // Kamus label segmen URL ke Bahasa Indonesia (termasuk terminologi dinamis)
   const segmentLabels: Record<string, React.ReactNode> = {
@@ -83,6 +94,13 @@ export function AppBreadcrumb({ items, className }: AppBreadcrumbProps) {
     progres: `Progres ${labelSantri}`,
     leaderboard: "Leaderboard",
     tahfidzai: "Tahfidz AI",
+    murajaah: "Murajaah & Mutasyabihat",
+    rapor: `Rapor ${labelSantri}`,
+    ijazah: "Ijazah Tahfidz",
+    sanad: "Silsilah Sanad",
+    events: "Event Tahfidz",
+    dokumen: "Dokumen Lembaga",
+    approvals: "Pusat Persetujuan",
     akademik: "Kalender Akademik",
     "hari-libur": "Hari Libur",
     program: "Program Tahfidz",
@@ -90,7 +108,6 @@ export function AppBreadcrumb({ items, className }: AppBreadcrumbProps) {
     santri: `Kelola ${labelSantri}`,
   };
 
-  // Jika items diberikan secara manual, gunakan items tersebut
   if (items && items.length > 0) {
     return (
       <Breadcrumb className={className}>
@@ -117,8 +134,7 @@ export function AppBreadcrumb({ items, className }: AppBreadcrumbProps) {
     );
   }
 
-  // Jika di halaman dashboard utama, tidak perlu breadcrumb (bersih & rapi)
-  const pathname = location.pathname.replace(/\/+$/, "");
+  const pathname = normalizePathname(location.pathname);
   if (
     pathname === homePath ||
     pathname === "/dashboard" ||
@@ -128,11 +144,9 @@ export function AppBreadcrumb({ items, className }: AppBreadcrumbProps) {
     return null;
   }
 
-  // Generate otomatis dari pathname
   const segments = pathname.split("/").filter(Boolean);
   if (segments.length === 0) return null;
 
-  // Root role prefix (e.g. 'superadmin' | 'kepala-muhafidz' | 'muhafidz')
   const rootRolePrefix = segments[0];
   const isDashboardRoute = ["superadmin", "kepala-muhafidz", "muhafidz"].includes(
     rootRolePrefix
@@ -141,7 +155,6 @@ export function AppBreadcrumb({ items, className }: AppBreadcrumbProps) {
   const crumbs: BreadcrumbCrumb[] = [];
 
   if (isDashboardRoute) {
-    // Crumb pertama: Beranda
     crumbs.push({
       label: (
         <span className="flex items-center gap-1.5">
@@ -152,30 +165,73 @@ export function AppBreadcrumb({ items, className }: AppBreadcrumbProps) {
       href: `/${rootRolePrefix}`,
     });
 
-    let cumulativePath = `/${rootRolePrefix}`;
-    for (let i = 1; i < segments.length; i++) {
-      const seg = segments[i];
-      cumulativePath += `/${seg}`;
-      const isLast = i === segments.length - 1;
+    const activeMatch = findActiveNavMatch(navGroups, pathname);
+    const isNonDefaultSibling =
+      activeMatch?.subItem &&
+      activeMatch.showSubNav &&
+      normalizePathname(activeMatch.subItem.path) !==
+        normalizePathname(activeMatch.item.path) &&
+      normalizePathname(activeMatch.subItem.path) === pathname;
 
-      let label: React.ReactNode = segmentLabels[seg];
-      if (!label) {
-        if (/^\d+$/.test(seg)) {
-          label = `Detail #${seg}`;
-        } else {
-          label = seg
-            .replace(/-/g, " ")
-            .replace(/\b\w/g, (char) => char.toUpperCase());
-        }
+    if (isNonDefaultSibling && activeMatch.subItem) {
+      crumbs.push({
+        label: activeMatch.item.termCode ? (
+          <>
+            {activeMatch.item.termPrefix || ""}
+            <Term code={activeMatch.item.termCode} />
+          </>
+        ) : (
+          activeMatch.item.label
+        ),
+        href: activeMatch.item.path,
+      });
+      crumbs.push({
+        label: activeMatch.subItem.termCode ? (
+          <>
+            {activeMatch.subItem.termPrefix || ""}
+            <Term code={activeMatch.subItem.termCode} />
+          </>
+        ) : (
+          activeMatch.subItem.label
+        ),
+      });
+    } else {
+      const injectSettingsParent =
+        segments.length >= 2 &&
+        segments[1] !== "settings" &&
+        isSettingsRouteActive(user?.role, pathname);
+
+      if (injectSettingsParent) {
+        crumbs.push({
+          label: "Pengaturan",
+          href: settingsPath,
+        });
       }
 
-      crumbs.push({
-        label,
-        href: isLast ? undefined : cumulativePath,
-      });
+      let cumulativePath = `/${rootRolePrefix}`;
+      for (let i = 1; i < segments.length; i++) {
+        const seg = segments[i];
+        cumulativePath += `/${seg}`;
+        const isLast = i === segments.length - 1;
+
+        let label: React.ReactNode = segmentLabels[seg];
+        if (!label) {
+          if (/^\d+$/.test(seg)) {
+            label = `Detail #${seg}`;
+          } else {
+            label = seg
+              .replace(/-/g, " ")
+              .replace(/\b\w/g, (char) => char.toUpperCase());
+          }
+        }
+
+        crumbs.push({
+          label,
+          href: isLast ? undefined : cumulativePath,
+        });
+      }
     }
   } else {
-    // Rute lain (misal public/portal)
     let cumulativePath = "";
     for (let i = 0; i < segments.length; i++) {
       const seg = segments[i];
@@ -191,7 +247,7 @@ export function AppBreadcrumb({ items, className }: AppBreadcrumbProps) {
   }
 
   return (
-    <Breadcrumb className={className}>
+    <Breadcrumb className={cn("print:hidden", className)}>
       <BreadcrumbList>
         {crumbs.map((crumb, idx) => {
           const isLast = idx === crumbs.length - 1;
