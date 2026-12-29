@@ -1,80 +1,71 @@
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { isKepalaRole } from "@/types/domain/enums";
-import {
-  BookOpen,
-  Mic,
-  RefreshCw,
-  Search,
-  Square,
-  ChevronRight,
-  HelpCircle,
-  ArrowRight,
-} from "lucide-react";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { useTahfidzAi } from "../hooks/useTahfidzAi";
-import { useAuth } from "@/features/auth/hooks/useAuth";
-import { useTour } from "@/hooks/useTour";
 import { type DriveStep } from "driver.js";
+import { HelpCircle, WifiOff } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { useSantriSesi } from "@/features/setoran/api/queries/useSantriSesi";
+import { useTour } from "@/hooks/useTour";
+import { isKepalaRole } from "@/types/domain/enums";
+import { cn } from "@/lib/utils";
+import { useTahfidzAi } from "../hooks/useTahfidzAi";
+import { AudioControlBar } from "./AudioControlBar";
+import { TargetContextBar } from "./TargetContextBar";
+import { MushafEvaluationCanvas } from "./MushafEvaluationCanvas";
+import { AnalysisSidePanel } from "./AnalysisSidePanel";
 
 export const TahfidzAi = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const basePath = user && isKepalaRole(user.role) ? "/kepala-muhafidz" : "/muhafidz";
-  const handleSendToSetoran = (surahNumber: number, ayat: number) => {
-    navigate(`${basePath}/setoran?surahId=${surahNumber}&ayat=${ayat}`);
-  };
-  const {
-    liveTranscript,
-    detectedAyah,
-    errorMessage,
-    isProcessing,
-    isDataLoaded,
-    status,
-    onStart,
-    onStop,
-    resetSession,
-  } = useTahfidzAi();
+  const { data: santriSesiData } = useSantriSesi();
+  const santriList = santriSesiData?.santriList ?? [];
+
+  const [forceTranscriptOpen, setForceTranscriptOpen] = useState(false);
+  const uploadProxyRef = useRef<HTMLInputElement>(null);
+
+  const ai = useTahfidzAi();
+
+  const selectedSantriObj = santriList.find((s) => s.id_santri === ai.selectedSantriId);
 
   const steps: DriveStep[] = [
     {
       element: '[data-tour="tahfidzai-header"]',
       popover: {
-        title: "Tahfidz AI 🤖",
-        description: "Selamat datang di Tahfidz AI! Fitur asisten cerdas ini membantu memverifikasi kebenaran dan rujukan ayat dari hafalan suara santri secara otomatis.",
+        title: "Tahfidz AI",
+        description:
+          "Cari ayat langsung dari suara (Deteksi Suara) atau simak setoran terarah (Verifikasi Target) lengkap dengan evaluasi kata-per-kata.",
         side: "bottom",
-        align: "center"
-      }
-    },
-    {
-      element: '[data-tour="tahfidzai-live-box"]',
-      popover: {
-        title: "Kotak Transkrip Suara 🎙️",
-        description: "Saat santri mulai membaca hafalan, teks transkrip bahasa arab dari ucapan santri akan langsung muncul di kotak ini.",
-        side: "bottom",
-        align: "center"
-      }
+        align: "center",
+      },
     },
     {
       element: '[data-tour="tahfidzai-mushaf-result"]',
       popover: {
-        title: "Mushaf Hasil Deteksi 📖",
-        description: "AI akan mencocokkan suara santri dengan ayat Al-Quran asli dan menampilkan potongan ayat terbaik beserta daftar kemiripan lafal (mutasyabihat) di sini.",
-        side: "top",
-        align: "center"
-      }
+        title: "Kanvas Mushaf & Evaluasi",
+        description:
+          "Teks Al-Qur'an resmi dari korpus akan tampil di sini. Klik kata mana pun untuk memberi tag manual seperti Tajwid atau Makhraj.",
+        side: "bottom",
+        align: "center",
+      },
     },
     {
       element: '[data-tour="tahfidzai-record-btn"]',
       popover: {
-        title: "Tombol Perekam Suara 🎤",
-        description: "Klik tombol mikrofon ini untuk mulai merekam, dan klik sekali lagi (tombol kotak merah) jika pembacaan setoran selesai.",
+        title: "Bilah Kontrol Audio",
+        description:
+          "Tekan Mulai Dengarkan untuk merekam suara, pantau gelombang audio, atau unggah rekaman (maks. 3,8 MB) dan putar ulang langsung.",
         side: "top",
-        align: "center"
-      }
-    }
+        align: "center",
+      },
+    },
   ];
 
   const { restartTour } = useTour({
@@ -82,152 +73,230 @@ export const TahfidzAi = () => {
     steps,
     userId: user?.id_user,
     autoStart: true,
-    ready: isDataLoaded
+    ready: ai.isDataLoaded,
   });
 
-  return (
-    <div className="container max-w-2xl mx-auto p-4 py-8 space-y-6">
-      <header className="text-center space-y-2 relative" data-tour="tahfidzai-header">
-        <div className="absolute right-0 top-0">
-          <Button
-            onClick={restartTour}
-            variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-muted-foreground hover:text-primary rounded-full"
-            title="Mulai Panduan Tahfidz AI"
-          >
-            <HelpCircle className="h-5 w-5" />
-          </Button>
-        </div>
-        <h1 className="text-4xl font-black tracking-tighter text-primary">Tahfidz AI</h1>
-        <p className="text-muted-foreground text-sm font-medium">Verifikator Hafalan Quran Berbasis AI</p>
-      </header>
+  const handleOpenManualEdit = () => {
+    setForceTranscriptOpen(true);
+    setTimeout(() => setForceTranscriptOpen(false), 100);
+  };
 
-      <Card className="border-2 shadow-xl rounded-3xl overflow-hidden">
-        <CardHeader className="bg-muted/30 border-b pb-6">
-          <div className="flex justify-between items-center mb-4">
-            <Badge variant="outline" className="bg-background">Whisper Engine v3</Badge>
-            {status === "recording" && (
-              <Badge variant="destructive" className="animate-pulse">Mendengarkan...</Badge>
+  const handleSendToSetoran = () => {
+    navigate(ai.buildSetoranHandoffUrl(basePath));
+  };
+
+  const handleOpenFullMushaf = (page: number) => {
+    navigate(`${basePath}/setoran/mushaf?page=${page}`);
+  };
+
+  const handleProxyUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      ai.audio.loadUploadedAudio(file);
+    }
+    e.target.value = "";
+  };
+
+  const audioBar = (
+    <AudioControlBar
+      status={ai.audio.recorderStatus}
+      isProcessing={ai.isProcessing}
+      processingStage={ai.processingStage}
+      isDataLoaded={ai.isDataLoaded}
+      isDegradedMode={ai.isDegradedMode}
+      isOffline={ai.isOffline}
+      elapsedSec={ai.audio.elapsedSec}
+      waveformLevels={ai.audio.waveformLevels}
+      audioDevices={ai.audio.audioDevices}
+      selectedDeviceId={ai.audio.selectedDeviceId}
+      onSelectDevice={ai.audio.setSelectedDeviceId}
+      audioUrl={ai.audio.audioUrl}
+      audioDurationSec={ai.audio.audioDurationSec}
+      isPlaying={ai.audio.isPlaying}
+      playbackTime={ai.audio.playbackTime}
+      onStart={() => void ai.audio.startRecording()}
+      onStop={ai.audio.stopRecording}
+      onUploadFile={(file) => {
+        ai.audio.loadUploadedAudio(file);
+      }}
+      onTogglePlayback={ai.audio.togglePlayback}
+      onSeekPlayback={ai.audio.seekPlayback}
+      onReset={ai.resetSession}
+    />
+  );
+
+  return (
+    <div className="mx-auto w-full max-w-[1200px] space-y-4 pb-28 lg:pb-8">
+      {/* Hidden upload proxy triggered from empty-state card */}
+      <input
+        ref={uploadProxyRef}
+        type="file"
+        accept="audio/*,.webm,.mp3,.m4a,.wav,.ogg,.flac"
+        className="hidden"
+        onChange={handleProxyUpload}
+      />
+
+      {/* Page Header */}
+      <header
+        data-tour="tahfidzai-header"
+        className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+      >
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+              Tahfidz AI
+            </h1>
+            <Button
+              type="button"
+              onClick={restartTour}
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 rounded-full text-muted-foreground hover:text-primary"
+              title="Mulai Panduan Tahfidz AI"
+            >
+              <HelpCircle className="h-4 w-4" />
+            </Button>
+            {ai.isDataLoaded && (
+              <span className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                Korpus siap
+              </span>
             )}
           </div>
-          <div className="min-h-[80px] flex items-center justify-center text-center px-4" data-tour="tahfidzai-live-box">
-            <p className="text-2xl font-serif leading-relaxed text-foreground/80 italic" dir="rtl">
-              {liveTranscript || "Tekan tombol mikrofon untuk mulai..."}
-            </p>
-          </div>
-        </CardHeader>
+          <p className="text-[13px] text-muted-foreground">
+            {ai.mode === "detect"
+              ? "Deteksi ayat dari suara dan evaluasi bacaan secara langsung"
+              : "Verifikasi terarah terhadap rentang ayat target pilihan muhafiz"}
+          </p>
+        </div>
 
-        <CardContent className="pt-8 space-y-6">
-          <div className="space-y-4" data-tour="tahfidzai-mushaf-result">
-            <div className="flex items-center gap-2 px-1">
-              <BookOpen className="w-4 h-4 text-primary" />
-              <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Mushaf Virtual</span>
-            </div>
-
-            <div className="min-h-[200px] rounded-2xl border-2 border-dashed bg-muted/5 p-5 flex flex-col justify-center transition-all">
-              {isProcessing ? (
-                <div className="space-y-4 w-full px-10">
-                  <Progress value={90} className="h-2" />
-                  <p className="text-center text-[10px] font-bold text-primary animate-pulse uppercase">Mencari Ayat dalam Mushaf...</p>
-                </div>
-              ) : (detectedAyah && typeof detectedAyah !== "string") ? (
-                <div className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
-                  {/* Primary Result */}
-                  <div className="bg-background border-2 border-primary/20 p-5 rounded-2xl shadow-sm space-y-4">
-                    <div className="flex justify-between items-center">
-                      <Badge className="text-[10px] px-2 py-0">Hasil Terbaik</Badge>
-                      <span className="text-xs font-bold text-primary">
-                        QS. {detectedAyah.primary.surahName} : {detectedAyah.primary.numberInSurah}
-                      </span>
-                    </div>
-                    <p className="text-4xl font-serif text-right leading-[1.6]" dir="rtl">
-                      {detectedAyah.primary.text}
-                    </p>
-                    <div className="pt-2 flex justify-end">
-                      <Button
-                        size="sm"
-                        className="gap-1.5"
-                        onClick={() =>
-                          handleSendToSetoran(
-                            detectedAyah.primary.surahNumber,
-                            detectedAyah.primary.numberInSurah
-                          )
-                        }
-                      >
-                        Gunakan ke Input Setoran <ArrowRight className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* Others (Mutasyabihat) */}
-                  {detectedAyah.others.length > 0 && (
-                    <div className="pt-2 space-y-3">
-                      <p className="text-[10px] font-black uppercase text-muted-foreground border-b pb-1">Kemungkinan Lain:</p>
-                      <div className="grid gap-2">
-                        {detectedAyah.others.map((item, i) => (
-                          <div key={i} className="flex justify-between items-center p-3 rounded-xl bg-muted/20 hover:bg-muted/40 transition-colors group">
-                            <ChevronRight className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity" />
-                            <div className="text-right">
-                              <span className="text-[10px] font-bold text-muted-foreground">QS. {item.surahName} : {item.numberInSurah}</span>
-                              <p className="text-lg font-serif" dir="rtl">{item.text.slice(0, 50)}...</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : errorMessage ? (
-                <div className="text-center space-y-2 py-10">
-                  <p className="text-sm text-destructive font-semibold">{errorMessage}</p>
-                </div>
-              ) : (
-                <div className="text-center space-y-3 opacity-30 py-10">
-                  {detectedAyah === "not_found" ? (
-                    <p className="text-destructive font-bold italic">Ayat tidak ditemukan. Coba baca lebih jelas.</p>
-                  ) : (
-                    <>
-                      <Search className="w-12 h-12 mx-auto" />
-                      <p className="text-sm font-medium">Belum ada ayat yang terdeteksi</p>
-                    </>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="flex flex-col items-center gap-4 py-4" data-tour="tahfidzai-record-btn">
-            <Button
-              size="lg"
-              disabled={!isDataLoaded || isProcessing}
-              variant={status === "recording" ? "destructive" : "default"}
-              className={`w-20 h-20 rounded-full shadow-2xl transition-all ${status === 'recording' ? 'scale-110 ring-8 ring-red-50' : 'hover:scale-105'}`}
-              onClick={status === "recording" ? onStop : onStart}
+        <div className="flex flex-wrap items-center gap-2">
+          {ai.mode === "detect" && santriList.length > 0 && (
+            <Select
+              value={ai.selectedSantriId ? String(ai.selectedSantriId) : "none"}
+              onValueChange={(val) =>
+                ai.setSelectedSantriId(val === "none" ? null : Number(val))
+              }
             >
-              {status === "recording" ? (
-                <Square className="w-8 h-8 fill-current text-white" />
-              ) : (
-                <Mic className="w-8 h-8 text-white" />
-              )}
-            </Button>
-            <span className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground">
-              {status === "recording" ? "Selesai Membaca" : "Klik Untuk Rekam"}
-            </span>
-          </div>
-        </CardContent>
-      </Card>
+              <SelectTrigger className="h-9 w-[164px] bg-card text-xs font-medium">
+                <SelectValue placeholder="Santri: Opsional" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Santri: Opsional</SelectItem>
+                {santriList.map((s) => (
+                  <SelectItem key={s.id_santri} value={String(s.id_santri)}>
+                    {s.nama_santri}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
 
-      {(detectedAyah || liveTranscript || errorMessage) && !isProcessing && (
-        <Button 
-          variant="ghost" 
-          size="sm" 
-          className="mx-auto flex gap-2 text-muted-foreground rounded-full hover:bg-muted/50"
-          onClick={resetSession}
-        >
-          <RefreshCw className="w-3 h-3" /> Reset Sesi
-        </Button>
+          {/* Mode Segmented Control */}
+          <div className="inline-flex h-9 items-center rounded-md bg-muted p-[3px] text-xs">
+            <button
+              type="button"
+              onClick={() => ai.setMode("detect")}
+              className={cn(
+                "h-[30px] rounded-[5px] px-3 transition-colors",
+                ai.mode === "detect"
+                  ? "border border-border bg-card font-semibold text-foreground shadow-2xs"
+                  : "font-medium text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Deteksi Suara
+            </button>
+            <button
+              type="button"
+              onClick={() => ai.setMode("target")}
+              className={cn(
+                "h-[30px] rounded-[5px] px-3 transition-colors",
+                ai.mode === "target"
+                  ? "border border-border bg-card font-semibold text-foreground shadow-2xs"
+                  : "font-medium text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Verifikasi Target
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Offline banner */}
+      {ai.isOffline && (
+        <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+          <WifiOff className="h-3.5 w-3.5 shrink-0" />
+          <span>
+            Sedang offline — transkripsi suara memerlukan internet, tetapi pencarian teks Arab manual tetap berfungsi.
+          </span>
+        </div>
       )}
+
+      {/* Optional Target Context Bar */}
+      {ai.mode === "target" && (
+        <TargetContextBar
+          santriList={santriList}
+          surahOptions={ai.surahOptions}
+          config={ai.targetConfig}
+          onUpdateConfig={ai.updateTargetConfig}
+          onApplyLastSetoran={(id, strategy) => void ai.applyLastSetoran(id, strategy)}
+          isLoadingLastSetoran={ai.isLoadingLastSetoran}
+          lastSetoranNote={ai.lastSetoranNote}
+        />
+      )}
+
+      {/* Main 2-Column Workspace */}
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_388px]">
+        <div className="min-w-0 space-y-3.5">
+          <MushafEvaluationCanvas
+            mode={ai.mode}
+            status={ai.audio.recorderStatus}
+            isProcessing={ai.isProcessing}
+            isDataLoaded={ai.isDataLoaded}
+            notFound={ai.notFound}
+            hideText={ai.mode === "target" && ai.targetConfig.hideText}
+            viewStyle={ai.viewStyle}
+            onChangeViewStyle={ai.setViewStyle}
+            activePassage={ai.activePassage}
+            evaluation={ai.evaluation}
+            manualTags={ai.manualTags}
+            onToggleWordTag={ai.toggleWordTag}
+            contextAyahs={ai.contextAyahs}
+            transcript={ai.transcript}
+            liveTranscript={ai.audio.liveTranscript}
+            engineUsed={ai.engineUsed}
+            onRematchTranscript={(text) => void ai.rematchFromTranscript(text)}
+            onTriggerUpload={() => uploadProxyRef.current?.click()}
+            onOpenFullMushaf={handleOpenFullMushaf}
+            forceTranscriptOpen={forceTranscriptOpen}
+          />
+
+          {/* Desktop Audio Control Bar */}
+          <div className="hidden lg:block">{audioBar}</div>
+        </div>
+
+        <AnalysisSidePanel
+          activePassage={ai.activePassage}
+          alternatives={ai.alternatives}
+          evaluation={ai.evaluation}
+          mutasyabihat={ai.mutasyabihat}
+          isMutasyabihatLoading={ai.isMutasyabihatLoading}
+          sessionHistory={ai.sessionHistory}
+          error={ai.error}
+          selectedSantriName={selectedSantriObj?.nama_santri}
+          hasRetryAudio={Boolean(ai.audio.lastAudioBlob)}
+          onSendToSetoran={handleSendToSetoran}
+          onSelectCandidate={ai.selectCandidate}
+          onRetryAudio={ai.retryLastAudio}
+          onOpenManualEdit={handleOpenManualEdit}
+          onLoadHistoryItem={ai.loadHistoryItem}
+        />
+      </div>
+
+      {/* Mobile Sticky Compact Audio Control Bar (docked neatly above Mobile Dock) */}
+      <div className="fixed inset-x-0 bottom-[60px] z-30 border-t border-border bg-background/95 px-3 py-2 backdrop-blur lg:hidden">
+        {audioBar}
+      </div>
     </div>
   );
 };

@@ -1,5 +1,22 @@
+import axios, { type AxiosError } from "axios";
 import axiosClient from "@/lib/axiosClient";
 import { getErrorMessage } from "@/utils/error";
+
+export class AiRequestError extends Error {
+  status?: number;
+  constructor(message: string, status?: number) {
+    super(message);
+    this.name = "AiRequestError";
+    this.status = status;
+  }
+}
+
+const getAxiosStatus = (error: unknown): number | undefined => {
+  if (axios.isAxiosError(error)) {
+    return error.response?.status;
+  }
+  return (error as AxiosError | undefined)?.response?.status;
+};
 import { type ApiResponse } from "@/features/halaqah/api/halaqahService";
 import { type GlobalResponseWithPagination } from "@/types/api/global-response";
 import {
@@ -166,6 +183,24 @@ export const setoranService = {
     }
   },
 
+  // GET /setoran/santri/:id?page=1&limit=1 (lightweight latest setoran lookup)
+  getLatestSetoranBySantri: async (
+    santriId: number,
+  ): Promise<SetoranRecord | null> => {
+    try {
+      const response = await axiosClient.get<GlobalResponseWithPagination<SetoranRecord[]>>(
+        `/setoran/santri/${santriId}`,
+        { params: { page: 1, limit: 1 } },
+      );
+      const items = response.data?.data || [];
+      return items[0] ?? null;
+    } catch (error: unknown) {
+      throw new Error(
+        getErrorMessage(error, "Gagal mengambil setoran terakhir santri"),
+      );
+    }
+  },
+
   // GET /setoran/santri/:id/laporan
   getLaporanHafalan: async (
     santriId: number,
@@ -240,7 +275,60 @@ export const setoranService = {
       );
       return response.data;
     } catch (error: unknown) {
-      throw new Error(getErrorMessage(error, "Gagal memverifikasi audio AI"));
+      throw new AiRequestError(
+        getErrorMessage(error, "Gagal memverifikasi audio AI"),
+        getAxiosStatus(error),
+      );
+    }
+  },
+
+  // POST /setoran/ai/transcribe (Gemini fallback)
+  aiTranscribe: async (
+    audioBase64: string,
+    mimeType: string,
+  ): Promise<ApiResponse<{ text: string }>> => {
+    try {
+      const response = await axiosClient.post<ApiResponse<{ text: string }>>(
+        "/setoran/ai/transcribe",
+        {
+          audio_base64: audioBase64,
+          mime_type: mimeType || "audio/webm",
+        },
+      );
+      return response.data;
+    } catch (error: unknown) {
+      throw new AiRequestError(
+        getErrorMessage(error, "Gagal mentranskripsi audio dengan AI cadangan"),
+        getAxiosStatus(error),
+      );
+    }
+  },
+
+  // POST /setoran/ai/match (Gemini candidate disambiguation)
+  aiMatch: async (
+    text: string,
+    candidates: Array<{ index: number; text: string; surah: string; ayah: number }>,
+  ): Promise<ApiResponse<{ bestIndex: number }>> => {
+    try {
+      const safeCandidates = candidates.slice(0, 20).map((c) => ({
+        index: c.index,
+        text: c.text.slice(0, 2000),
+        surah: c.surah.slice(0, 100),
+        ayah: c.ayah,
+      }));
+      const response = await axiosClient.post<ApiResponse<{ bestIndex: number }>>(
+        "/setoran/ai/match",
+        {
+          text: text.slice(0, 2000),
+          candidates: safeCandidates,
+        },
+      );
+      return response.data;
+    } catch (error: unknown) {
+      throw new AiRequestError(
+        getErrorMessage(error, "Gagal memilih kandidat ayat terbaik"),
+        getAxiosStatus(error),
+      );
     }
   },
 };

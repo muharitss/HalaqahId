@@ -51,14 +51,120 @@ export function parseScopedDraft(
   }
 }
 
+export interface AiHandoffData {
+  surahStartId: number;
+  surahStartName: string;
+  ayatMulai: number;
+  surahEndId: number;
+  surahEndName: string;
+  ayatSelesai: number;
+  juz: number | null;
+  santriId?: number;
+  catatan?: string;
+}
+
+const isValidSurahId = (n: number): boolean =>
+  Number.isInteger(n) && n >= 1 && n <= 114;
+
+const isValidPositiveInt = (n: number): boolean =>
+  Number.isInteger(n) && n >= 1;
+
+export function parseAiHandoffParams(search: string): AiHandoffData | null {
+  if (!search) return null;
+  const params = new URLSearchParams(search);
+
+  const surahStartId = Number(params.get("surahId"));
+  const rawAyatStart = params.get("ayatMulai") ?? params.get("ayat");
+  const ayatMulai = Number(rawAyatStart);
+
+  if (!isValidSurahId(surahStartId) || !rawAyatStart || !isValidPositiveInt(ayatMulai)) {
+    return null;
+  }
+
+  const rawSurahEnd = Number(params.get("surahAkhirId"));
+  const surahEndId = isValidSurahId(rawSurahEnd) ? rawSurahEnd : surahStartId;
+
+  const rawAyatEnd = params.get("ayatSelesai");
+  const parsedAyatEnd = rawAyatEnd !== null ? Number(rawAyatEnd) : ayatMulai;
+  let ayatSelesai = isValidPositiveInt(parsedAyatEnd) ? parsedAyatEnd : ayatMulai;
+
+  if (surahEndId === surahStartId && ayatSelesai < ayatMulai) {
+    ayatSelesai = ayatMulai;
+  }
+
+  const rawSantri = Number(params.get("santriId"));
+  const santriId = isValidPositiveInt(rawSantri) ? rawSantri : undefined;
+
+  const rawCatatan = params.get("catatan")?.trim();
+  const catatan = rawCatatan ? rawCatatan.slice(0, 300) : undefined;
+
+  const surahStartName = surahNumberToName(surahStartId);
+  const surahEndName = surahNumberToName(surahEndId);
+  const juz = findJuzBySurahAndAyah(surahStartName, ayatMulai) ?? null;
+
+  return {
+    surahStartId,
+    surahStartName,
+    ayatMulai,
+    surahEndId,
+    surahEndName,
+    ayatSelesai,
+    juz,
+    ...(santriId !== undefined ? { santriId } : {}),
+    ...(catatan ? { catatan } : {}),
+  };
+}
+
 export function useDraftManager(
   form: any,
   setMushafSelection: (s: MushafSelection | null) => void,
   scope?: DraftScope,
-  setRubrikScores?: (scores: Record<number, number>) => void
+  setRubrikScores?: (scores: Record<number, number>) => void,
+  onAiHandoffApplied?: (data: AiHandoffData) => void
 ) {
-  // Restore draft dari sessionStorage
+  // Restore draft dari sessionStorage (Tahfidz AI query params selalu diprioritaskan)
   useEffect(() => {
+    const aiHandoff = parseAiHandoffParams(window.location.search);
+    if (aiHandoff) {
+      // Clear stale draft/mushaf selection so AI handoff always takes precedence
+      sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+      sessionStorage.removeItem(MUSHAF_SELECTION_KEY);
+      setMushafSelection(null);
+
+      if (aiHandoff.santriId !== undefined) {
+        form.setValue("id_santri", aiHandoff.santriId);
+      }
+      form.setValue("surat_mulai", aiHandoff.surahStartName);
+      form.setValue("surat_selesai", aiHandoff.surahEndName);
+      form.setValue("ayat_mulai", aiHandoff.ayatMulai);
+      form.setValue("ayat_selesai", aiHandoff.ayatSelesai);
+      if (aiHandoff.juz) {
+        form.setValue("juz", aiHandoff.juz);
+      }
+      if (aiHandoff.catatan) {
+        form.setValue("keterangan", aiHandoff.catatan);
+      }
+      form.trigger([
+        "id_santri",
+        "juz",
+        "surat_mulai",
+        "surat_selesai",
+        "ayat_mulai",
+        "ayat_selesai",
+        "keterangan",
+      ]);
+      onAiHandoffApplied?.(aiHandoff);
+
+      return () => {
+        const nextPath = window.location.pathname;
+        const isGoingToMushaf = nextPath.endsWith("/setoran/mushaf");
+        if (!isGoingToMushaf) {
+          sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+          sessionStorage.removeItem(MUSHAF_SELECTION_KEY);
+        }
+      };
+    }
+
     const draft = parseScopedDraft(sessionStorage.getItem(DRAFT_STORAGE_KEY), scope);
     if (draft) {
       Object.entries(draft).forEach(([key, val]) => {
@@ -104,29 +210,6 @@ export function useDraftManager(
         }
       } catch (err) {
         console.error("Gagal memulihkan mushaf selection:", err);
-      }
-    } else {
-      // Support pre-filling from Tahfidz AI (?surahId=2&ayat=255)
-      const params = new URLSearchParams(window.location.search);
-      const surahIdParam = Number(params.get("surahId"));
-      const ayatParam = Number(params.get("ayat"));
-      if (
-        Number.isInteger(surahIdParam) &&
-        surahIdParam >= 1 &&
-        surahIdParam <= 114 &&
-        Number.isInteger(ayatParam) &&
-        ayatParam >= 1
-      ) {
-        const surahName = surahNumberToName(surahIdParam);
-        form.setValue("surat_mulai", surahName);
-        form.setValue("surat_selesai", surahName);
-        form.setValue("ayat_mulai", ayatParam);
-        form.setValue("ayat_selesai", ayatParam);
-        const calculatedJuz = findJuzBySurahAndAyah(surahName, ayatParam);
-        if (calculatedJuz) {
-          form.setValue("juz", calculatedJuz);
-        }
-        form.trigger(["juz", "surat_mulai", "surat_selesai", "ayat_mulai", "ayat_selesai"]);
       }
     }
 

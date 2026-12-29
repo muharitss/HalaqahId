@@ -12,7 +12,8 @@ import { sekolahService, type KategoriSetoranResponse } from "@/features/sekolah
 import { useSmartSetoranMode } from "../../../hooks/useSmartSetoranMode";
 import { useFormInit } from "../hooks/useFormInit";
 import { useDynamicSchema } from "../hooks/useDynamicSchema";
-import { useDraftManager, wrapScopedDraft } from "../hooks/useDraftManager";
+import { useDraftManager, wrapScopedDraft, parseAiHandoffParams } from "../hooks/useDraftManager";
+import { Button } from "@/components/ui/button";
 import { buildPayload } from "../hooks/usePayloadBuilder";
 import { findJuzBySurahAndAyah } from "../utils/findJuz";
 import { TEMP_STORAGE_KEY, DRAFT_STORAGE_KEY, MUSHAF_SELECTION_KEY } from "../constants/form.constants";
@@ -78,9 +79,16 @@ export function SetoranForm({
     },
   });
 
+  const initialAiHandoff = useMemo(
+    () => (typeof window !== "undefined" ? parseAiHandoffParams(window.location.search) : null),
+    []
+  );
+  const [aiHandoffPreserved, setAiHandoffPreserved] = useState(Boolean(initialAiHandoff));
+
   const isRestoringDraft = useRef(
     typeof window !== "undefined"
       ? !!(
+          initialAiHandoff ||
           sessionStorage.getItem(DRAFT_STORAGE_KEY) ||
           sessionStorage.getItem(MUSHAF_SELECTION_KEY)
         )
@@ -90,6 +98,35 @@ export function SetoranForm({
   const prevMode = useRef<import("../../../hooks/useSmartSetoranMode").FormMode>("idle");
 
   useDraftManager(form, setMushafSelection, draftScope, setRubrikScores);
+
+  const applyExistingSetoranData = () => {
+    if (!smartMode.existingData) return;
+    const data = smartMode.existingData;
+    const suratParts = (data.surat || "").split(" - ");
+    const suratMulai = suratParts[0]?.trim() || "";
+    const suratSelesai = suratParts[1]?.trim() || suratMulai;
+    const ayatParts = (data.ayat || "1-1").split("-");
+
+    form.setValue("id_kategori", data.id_kategori);
+    form.setValue("juz", data.juz || 1);
+    form.setValue("surat_mulai", suratMulai);
+    form.setValue("surat_selesai", suratSelesai);
+    form.setValue("ayat_mulai", data.start_ayat || parseInt(ayatParts[0]) || 1);
+    form.setValue("ayat_selesai", data.end_ayat || parseInt(ayatParts[1]) || 1);
+    form.setValue("taqwim", data.taqwim ?? undefined);
+    form.setValue("keterangan", data.keterangan || "");
+    if (data.custom_values) form.setValue("custom_values", data.custom_values as any);
+    if (data.nilai_kriteria && Array.isArray(data.nilai_kriteria)) {
+      const loaded: Record<number, number> = {};
+      for (const nk of data.nilai_kriteria) {
+        loaded[nk.id_kriteria] = nk.nilai;
+      }
+      setRubrikScores(loaded);
+      form.setValue("nilai_kriteria", loaded);
+    }
+    form.trigger();
+    setAiHandoffPreserved(false);
+  };
 
   // Auto juz
   const watchSuratMulai = form.watch("surat_mulai");
@@ -381,6 +418,34 @@ export function SetoranForm({
               sesiName={selectedSesiName}
               onDismiss={() => setBannerDismissed(true)}
             />
+          )}
+        {!smartMode.isChecking &&
+          !smartMode.checkError &&
+          smartMode.mode === "edit" &&
+          aiHandoffPreserved && (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-800/60 dark:bg-amber-950/40 dark:text-amber-200">
+              <span>Rentang dan catatan dari Tahfidz AI sedang dipertahankan.</span>
+              <div className="flex items-center gap-2 shrink-0">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs bg-background"
+                  onClick={applyExistingSetoranData}
+                >
+                  Muat Data Setoran Sebelumnya
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-7 text-xs"
+                  onClick={() => setAiHandoffPreserved(false)}
+                >
+                  Tutup
+                </Button>
+              </div>
+            </div>
           )}
 
         {/* Mushaf Toolbar */}
