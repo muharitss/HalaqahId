@@ -21,12 +21,12 @@ export function LogoutDialog({ open, onOpenChange, onConfirm }: LogoutDialogProp
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-destructive/10 text-destructive mb-2">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-destructive/10 text-destructive border border-destructive/20 mb-2">
             <LogOut className="h-5 w-5" />
           </div>
           <AlertDialogTitle>Konfirmasi Keluar</AlertDialogTitle>
           <AlertDialogDescription>
-            Apakah Anda yakin ingin mengakhiri sesi administrasi SIAKAD Ma'had saat ini?
+            Apakah Anda yakin ingin mengakhiri sesi HalaqahId pada perangkat ini?
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

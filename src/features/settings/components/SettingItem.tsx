@@ -10,6 +10,8 @@ export interface SettingItemProps {
   onClick?: () => void;
   action?: React.ReactNode;
   actionLabel?: string;
+  meta?: string;
+  stackedActionOnMobile?: boolean;
   destructive?: boolean;
 }
 
@@ -21,28 +23,39 @@ export function SettingItem({
   onClick,
   action,
   actionLabel,
+  meta,
+  stackedActionOnMobile = false,
   destructive = false,
 }: SettingItemProps) {
   const isClickable = Boolean(onClick) && !action;
+  const trailingLabel = meta ?? actionLabel;
 
   const content = (
-    <div className="flex items-center justify-between p-4 gap-4 w-full">
+    <div
+      className={cn(
+        "flex w-full gap-3.5 p-4 sm:px-5",
+        stackedActionOnMobile && action
+          ? "flex-col items-stretch sm:flex-row sm:items-center sm:justify-between"
+          : "items-center justify-between gap-4"
+      )}
+    >
       <div className="flex items-center gap-3.5 min-w-0 flex-1">
-        {/* Ikon monokrom standar shadcn */}
         <div
           className={cn(
-            "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground",
-            destructive && "bg-destructive/10 text-destructive"
+            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-colors",
+            destructive
+              ? "bg-destructive/10 text-destructive border-destructive/20"
+              : "bg-muted text-muted-foreground border-transparent group-hover:bg-background group-hover:border-border group-hover:text-foreground"
           )}
         >
           {icon}
         </div>
 
         <div className="flex flex-col min-w-0 flex-1 text-left">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span
               className={cn(
-                "text-sm font-medium leading-none",
+                "text-sm font-medium leading-tight",
                 destructive ? "text-destructive" : "text-foreground"
               )}
             >
@@ -51,7 +64,7 @@ export function SettingItem({
             {badge}
           </div>
           {description && (
-            <p className="text-xs text-muted-foreground truncate w-full mt-1">
+            <p className="text-xs text-muted-foreground line-clamp-2 sm:truncate w-full mt-0.5 leading-relaxed">
               {description}
             </p>
           )}
@@ -59,15 +72,21 @@ export function SettingItem({
       </div>
 
       {action ? (
-        <div className="shrink-0" onClick={(e) => e.stopPropagation()}>
+        <div
+          className={cn(
+            "shrink-0",
+            stackedActionOnMobile && "w-full sm:w-auto"
+          )}
+          onClick={(e) => e.stopPropagation()}
+        >
           {action}
         </div>
       ) : onClick ? (
         <div className="flex items-center gap-1.5 text-muted-foreground shrink-0">
-          {actionLabel && (
-            <span className="text-xs hidden sm:inline">{actionLabel}</span>
+          {trailingLabel && (
+            <span className="text-xs hidden sm:inline">{trailingLabel}</span>
           )}
-          <ChevronRight className="h-4 w-4" />
+          <ChevronRight className="h-4 w-4 text-muted-foreground/70 transition-colors group-hover:text-foreground" />
         </div>
       ) : null}
     </div>
@@ -78,7 +97,7 @@ export function SettingItem({
       <button
         type="button"
         onClick={onClick}
-        className="w-full text-left transition-colors hover:bg-muted/50 cursor-pointer block focus-visible:outline-none"
+        className="group w-full text-left transition-colors hover:bg-muted/50 cursor-pointer block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
       >
         {content}
       </button>

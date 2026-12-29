@@ -1,157 +1,124 @@
 import {
-  Bot,
-  Languages,
+  ClipboardCheck,
+  GraduationCap,
   Layers,
   Sliders,
   Target,
-  GraduationCap,
-  ClipboardCheck,
-  CalendarClock,
-  FileCheck2,
 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
-import { SettingItem } from "./SettingItem";
+import { Badge } from "@/components/ui/badge";
+import { SettingItem, type SettingItemProps } from "./SettingItem";
+import { SettingsSectionCard } from "./SettingsSectionCard";
 import { useTerminology } from "@/hooks/useTerminology";
 import { useFeature } from "@/lib/hooks/useFeature";
+import { matchesSettingsSearch } from "../utils/settings-hub.utils";
 
 interface KurikulumSectionProps {
   isKepala: boolean;
-  canManageTerminology?: boolean;
   searchQuery: string;
   onNavigate: (path: string) => void;
 }
 
+interface FilterableSettingItem extends SettingItemProps {
+  id: string;
+  keywords: string;
+  visible: boolean;
+}
+
 export function KurikulumSection({
   isKepala,
-  canManageTerminology = false,
   searchQuery,
   onNavigate,
 }: KurikulumSectionProps) {
   const labelSantri = useTerminology("SANTRI");
-  const labelMuhafiz = useTerminology("MUHAFIZ");
-  const labelHalaqah = useTerminology("HALAQAH");
 
   const isTargetEnabled = useFeature("TARGET");
   const isUjianEnabled = useFeature("UJIAN");
   const isRubrikEnabled = useFeature("RUBRIK");
 
-  const q = searchQuery.toLowerCase().trim();
+  if (!isKepala) return null;
 
-  const items = [
-    {
-      id: "tahfidz-ai",
-      icon: <Bot className="h-4 w-4" />,
-      title: "Tahfidz AI",
-      description: `Asisten virtual hafalan ${labelSantri.toLowerCase()}`,
-      onClick: () =>
-        onNavigate(
-          isKepala ? "/kepala-muhafidz/tahfidzai" : "/muhafidz/tahfidzai",
-        ),
-      keywords: `tahfidz ai bot asisten virtual kecerdasan buatan koreksi makhraj tajwid ${labelSantri.toLowerCase()}`,
-      visible: true,
-    },
-    {
-      id: "terminologi-lembaga",
-      icon: <Languages className="h-4 w-4" />,
-      title: "Terminologi Lembaga",
-      description: `Kustomisasi sebutan istilah ${labelSantri.toLowerCase()}, ${labelHalaqah.toLowerCase()}, ${labelMuhafiz.toLowerCase()}`,
-      onClick: () => onNavigate("/kepala-muhafidz/settings/terminology"),
-      keywords: `terminologi lembaga glosarium istilah santri santriwati ustadz muhafiz halaqah kobong asrama hujrah ${labelSantri.toLowerCase()} ${labelHalaqah.toLowerCase()} ${labelMuhafiz.toLowerCase()}`,
-      visible: canManageTerminology,
-    },
+  const activeBadge = (
+    <Badge
+      variant="outline"
+      className="text-[11px] font-medium px-2 py-0 border-transparent bg-sidebar-accent text-sidebar-accent-foreground"
+    >
+      Aktif
+    </Badge>
+  );
+
+  const items: FilterableSettingItem[] = [
     {
       id: "kategori-setoran",
       icon: <Layers className="h-4 w-4" />,
       title: "Kategori Setoran",
-      description: "Kelola kategori kustom setoran Al-Quran",
+      description:
+        "Kelola kategori kustom setoran (Ziyadah, Murajaah, Tahsin, Bin-Nazhar)",
       onClick: () => onNavigate("/kepala-muhafidz/settings/kategori"),
       keywords:
         "kategori setoran al-quran ziyadah murajaah bin-nazhar bil-ghaib tahsin jenis hafalan",
-      visible: isKepala,
-    },
-    {
-      id: "izin-santri",
-      icon: <FileCheck2 className="h-4 w-4" />,
-      title: `Izin ${labelSantri}`,
-      description: `Kelola izin ${labelSantri.toLowerCase()}`,
-      onClick: () => onNavigate("/kepala-muhafidz/izin"),
-      keywords: `izin ${labelSantri.toLowerCase()} perizinan pulang sakit dispensasi`,
-      visible: isKepala,
-    },
-    {
-      id: "kelola-sesi",
-      icon: <CalendarClock className="h-4 w-4" />,
-      title: "Kelola Sesi",
-      description: "Kelola sesi halaqah quran ",
-      onClick: () => onNavigate("/kepala-muhafidz/sesi"),
-      keywords: "waktu dilaksanakannya halaqah rutin",
-      visible: isKepala,
+      visible: true,
     },
     {
       id: "form-setoran",
       icon: <Sliders className="h-4 w-4" />,
       title: "Form Setoran",
-      description: "Atur kolom kustom untuk form setoran",
+      description:
+        "Atur kolom kustom dan kriteria tambahan pada form input setoran",
       onClick: () => onNavigate("/kepala-muhafidz/settings/form-setoran"),
       keywords:
         "form setoran kolom kustom input nilai mutqin catatan ustadz kriteria centang",
-      visible: isKepala,
+      visible: true,
     },
     {
       id: "rubrik-penilaian",
       icon: <ClipboardCheck className="h-4 w-4" />,
       title: "Rubrik Penilaian",
-      description: "Kelola template kriteria & bobot penilaian terstandar",
+      description:
+        "Template kriteria dan bobot penilaian tajwid serta kelancaran terstandar",
+      badge: activeBadge,
       onClick: () => onNavigate("/kepala-muhafidz/settings/rubrik"),
       keywords:
         "rubrik penilaian template kriteria bobot tajwid kelancaran standar nilai scoring",
-      visible: isKepala && isRubrikEnabled,
+      visible: isRubrikEnabled,
     },
     {
       id: "target-setoran",
       icon: <Target className="h-4 w-4" />,
       title: "Target Setoran",
-      description: `Atur target hafalan fleksibel untuk ${labelSantri.toLowerCase()}`,
+      description: `Atur target hafalan fleksibel dan jadwal hari aktif halaqah ${labelSantri.toLowerCase()}`,
+      badge: activeBadge,
       onClick: () => onNavigate("/kepala-muhafidz/settings/target"),
       keywords: `target setoran fleksibel santri semester tahunan juz halaman mutqin akselerasi ikhtibar ${labelSantri.toLowerCase()}`,
-      visible: isKepala && isTargetEnabled,
+      visible: isTargetEnabled,
     },
     {
       id: "pengaturan-ujian",
       icon: <GraduationCap className="h-4 w-4" />,
       title: "Pengaturan Ujian",
-      description: "Kelola kriteria dan rumus kelulusan ujian",
+      description:
+        "Templat jadwal, kriteria kelulusan, dan rumus penilaian ujian tahfidz",
+      badge: activeBadge,
       onClick: () => onNavigate("/kepala-muhafidz/settings/ujian"),
       keywords:
         "pengaturan ujian kriteria kelulusan rumus nilai ikhtibar tasmi akreditasi tahfidz bobot munaqasyah",
-      visible: isKepala && isUjianEnabled,
+      visible: isUjianEnabled,
     },
-  ].filter((item) => {
-    if (!item.visible) return false;
-    if (!q) return true;
-    return (
-      item.title.toLowerCase().includes(q) ||
-      item.description.toLowerCase().includes(q) ||
-      item.keywords.toLowerCase().includes(q)
-    );
-  });
+  ];
 
-  if (items.length === 0) return null;
+  const visibleItems = items.filter(
+    (item) => item.visible && matchesSettingsSearch(item, searchQuery)
+  );
+
+  if (visibleItems.length === 0) return null;
 
   return (
-    <div>
-      <div className="flex items-center justify-between px-1">
-        <h3 className="text-sm font-semibold text-foreground pb-2">
-          Kurikulum & Operasional Ma'had
-        </h3>
-      </div>
-      <Card className="p-0">
-        <CardContent className="p-0 divide-y">
-          {items.map((item) => (
-            <SettingItem key={item.id} {...item} />
-          ))}
-        </CardContent>
-      </Card>
-    </div>
+    <SettingsSectionCard
+      title="Kurikulum & Standar Penilaian"
+      count={visibleItems.length}
+    >
+      {visibleItems.map(({ id, keywords: _kw, visible: _v, ...itemProps }) => (
+        <SettingItem key={id} {...itemProps} />
+      ))}
+    </SettingsSectionCard>
   );
 }

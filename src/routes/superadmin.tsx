@@ -20,6 +20,9 @@ const KelolaAuditLogPage = lazy(() =>
 const SuperadminSettingsPage = lazy(() =>
   import("@/features/settings/pages/SuperadminSettingsPage")
 );
+const SettingsPage = lazy(() =>
+  import("@/features/settings/pages/index")
+);
 const InfoPage = lazy(() =>
   import("@/features/settings/pages/InfoPage")
 );
@@ -81,6 +84,10 @@ export const superadminRoutes: RouteObject[] = [
   { path: "/superadmin/profil", element: <ProfilPage /> },
   {
     path: "/superadmin/settings",
+    element: <SettingsPage />,
+  },
+  {
+    path: "/superadmin/settings/platform",
     element: (
       <PlatformSuperadminGuard>
         <SuperadminSettingsPage />

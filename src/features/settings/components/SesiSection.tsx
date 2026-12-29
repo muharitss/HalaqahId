@@ -1,39 +1,46 @@
-import { ArrowLeft, LogOut, Undo2 } from "lucide-react";
+import { ArrowLeft, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { SettingItem } from "./SettingItem";
+import { SettingItem, type SettingItemProps } from "./SettingItem";
+import { SettingsSectionCard } from "./SettingsSectionCard";
+import { matchesSettingsSearch } from "../utils/settings-hub.utils";
 
 interface SesiSectionProps {
   isImpersonating: boolean;
+  backLabel?: string;
   searchQuery: string;
   onBackToSuperadmin: () => void;
   onLogoutClick: () => void;
 }
 
+interface FilterableSettingItem extends SettingItemProps {
+  id: string;
+  keywords: string;
+  visible: boolean;
+}
+
 export function SesiSection({
   isImpersonating,
+  backLabel = "Kembali ke Admin",
   searchQuery,
   onBackToSuperadmin,
   onLogoutClick,
 }: SesiSectionProps) {
-  const q = searchQuery.toLowerCase().trim();
-
-  const items = [
+  const items: FilterableSettingItem[] = [
     {
       id: "back-admin",
       icon: <ArrowLeft className="h-4 w-4" />,
-      title: "Kembali ke Admin",
+      title: backLabel,
       description: "Keluar dari mode impersonasi",
       keywords:
-        "kembali ke admin impersonasi sesi switch user keluar mode penyamaran",
+        "kembali ke admin superadmin impersonasi sesi switch user keluar mode penyamaran",
       action: (
         <Button
+          type="button"
           size="sm"
           variant="outline"
           onClick={onBackToSuperadmin}
           className="cursor-pointer"
         >
-          <Undo2 className="h-4 w-4 mr-1.5" />
           Kembali
         </Button>
       ),
@@ -41,49 +48,38 @@ export function SesiSection({
     },
     {
       id: "logout",
-      icon: <LogOut className="h-4 w-4 text-destructive" />,
+      icon: <LogOut className="h-4 w-4" />,
       title: "Keluar Aplikasi",
-      description: "Akhiri sesi Anda sekarang",
+      description: "Akhiri sesi pada perangkat ini",
       keywords:
         "keluar aplikasi logout log-out keluar sistem akhiri sesi sign out",
       destructive: true,
       action: (
         <Button
+          type="button"
           size="sm"
           variant="destructive"
           onClick={onLogoutClick}
           className="cursor-pointer"
         >
-          <LogOut className="h-4 w-4 mr-1.5" />
           Keluar
         </Button>
       ),
       visible: true,
     },
-  ].filter((item) => {
-    if (!item.visible) return false;
-    if (!q) return true;
-    return (
-      item.title.toLowerCase().includes(q) ||
-      item.description.toLowerCase().includes(q) ||
-      item.keywords.toLowerCase().includes(q)
-    );
-  });
+  ];
 
-  if (items.length === 0) return null;
+  const visibleItems = items.filter(
+    (item) => item.visible && matchesSettingsSearch(item, searchQuery)
+  );
+
+  if (visibleItems.length === 0) return null;
 
   return (
-    <div className="space-y-2">
-      <h3 className="text-sm font-semibold text-foreground px-1">
-        Sesi & Akses
-      </h3>
-      <Card className="p-0">
-        <CardContent className="p-0 divide-y">
-          {items.map((item) => (
-            <SettingItem key={item.id} {...item} />
-          ))}
-        </CardContent>
-      </Card>
-    </div>
+    <SettingsSectionCard title="Sesi & Akses">
+      {visibleItems.map(({ id, keywords: _kw, visible: _v, ...itemProps }) => (
+        <SettingItem key={id} {...itemProps} />
+      ))}
+    </SettingsSectionCard>
   );
 }

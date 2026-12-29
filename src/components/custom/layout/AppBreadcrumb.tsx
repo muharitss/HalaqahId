@@ -49,6 +49,10 @@ export function AppBreadcrumb({ items, className }: AppBreadcrumbProps) {
 
     // Sub-halaman
     settings: "Pengaturan",
+    platform: "Konfigurasi Platform",
+    subscription: "Langganan & Kuota",
+    developer: "Portal Developer",
+    privacy: "Privasi & UU PDP",
     info: "Informasi & SOP",
     trash: "Tempat Sampah",
     kategori: "Kategori Setoran",

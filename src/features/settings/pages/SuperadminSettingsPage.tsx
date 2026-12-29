@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import {
   Loader2,
   ChevronLeft,
@@ -23,7 +24,27 @@ import {
   TestimonialsCard,
 } from "../modules";
 
+const ALLOWED_SUPERADMIN_TABS = new Set([
+  "platform",
+  "integrasi",
+  "seo",
+  "redirects",
+  "landing",
+  "testimoni",
+  "keamanan",
+]);
+
 export default function SuperadminSettingsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get("tab") ?? "platform";
+  const activeTab = ALLOWED_SUPERADMIN_TABS.has(rawTab) ? rawTab : "platform";
+
+  const handleTabChange = (nextTab: string) => {
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.set("tab", nextTab);
+    setSearchParams(nextParams, { replace: true });
+  };
+
   const {
     navigate,
     loading,
@@ -84,7 +105,8 @@ export default function SuperadminSettingsPage() {
             type="button"
             variant="outline"
             size="icon"
-            onClick={() => navigate("/superadmin")}
+            onClick={() => navigate("/superadmin/settings")}
+            aria-label="Kembali ke Pengaturan"
             className="rounded-full h-9 w-9 shrink-0"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -114,7 +136,7 @@ export default function SuperadminSettingsPage() {
       </div>
 
       {/* TABS CONTAINER */}
-      <Tabs defaultValue="platform" className="w-full">
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
         <TabsList className="flex w-full overflow-x-auto sm:grid sm:grid-cols-7 mb-8 h-auto sm:h-11 p-1 bg-muted/50 rounded-lg">
           <TabsTrigger value="platform" className="shrink-0 flex items-center gap-1.5 text-[11px] font-bold">
             <Settings size={14} />
