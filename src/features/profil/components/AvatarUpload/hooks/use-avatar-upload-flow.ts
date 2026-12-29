@@ -39,6 +39,9 @@ export function useAvatarUploadFlow({
       setSelectedImageSrc(reader.result as string);
       setIsCropOpen(true);
     };
+    reader.onerror = () => {
+      toast.error("Gagal membaca berkas gambar");
+    };
     reader.readAsDataURL(file);
   };
 

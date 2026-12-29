@@ -140,6 +140,8 @@ export interface AuthResponse {
       }>;
       has_halaqah?: boolean;
       is_verified?: boolean;
+      foto_url?: string | null;
+      avatarUrl?: string;
       roles?: string[];
       permissions?: string[];
       isImpersonating?: boolean;

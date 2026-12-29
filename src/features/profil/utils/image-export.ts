@@ -35,7 +35,15 @@ export async function exportCroppedCanvasToFile(
     throw new Error("Gagal menginisialisasi konteks render canvas");
   }
 
+  if (!img.naturalWidth || !img.naturalHeight) {
+    throw new Error("Dimensi gambar tidak valid");
+  }
+
   const scaleFactor = outputSize / modalSize;
+
+  // Fill white background so transparent PNGs do not render black in JPEG output
+  exportCtx.fillStyle = "#ffffff";
+  exportCtx.fillRect(0, 0, outputSize, outputSize);
 
   exportCtx.save();
   exportCtx.translate(

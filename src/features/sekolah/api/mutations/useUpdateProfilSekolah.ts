@@ -16,6 +16,7 @@ export function useUpdateProfilSekolah() {
       queryClient.setQueryData(getProfilSekolahQueryKey(schoolId), res.data ?? null);
       queryClient.invalidateQueries({ queryKey: ["profil-sekolah"] });
       queryClient.invalidateQueries({ queryKey: ["sekolah-list"] });
+      void useAuthStore.getState().fetchUserSchools();
     },
     onError: (error: unknown) => {
       toast.error(error instanceof Error ? error.message : "Gagal memperbarui profil sekolah");

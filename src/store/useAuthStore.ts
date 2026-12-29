@@ -327,6 +327,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
               extractTenantIdFromToken(latestToken) ??
               null,
             tenant_slug: userData.tenant_slug ?? parsedData.tenant_slug ?? null,
+            foto_url:
+              userData.foto_url !== undefined
+                ? userData.foto_url
+                : parsedData.foto_url ?? null,
+            foto:
+              userData.foto_url !== undefined
+                ? userData.foto_url
+                : parsedData.foto ?? null,
+            avatarUrl:
+              userData.foto_url !== undefined
+                ? userData.foto_url ?? undefined
+                : parsedData.avatarUrl,
             token: latestToken,
             refresh_token: latestRefreshToken,
             name: userData.name || "User",

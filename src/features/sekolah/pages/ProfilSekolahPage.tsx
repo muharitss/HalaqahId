@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/dialog";
 import { Term } from "@/components/ui/Term";
 import { useTerminology } from "@/hooks/useTerminology";
+import { useAuthStore } from "@/store/useAuthStore";
+import { Role } from "@/types/domain/enums";
 
 export default function ProfilSekolahPage() {
   const {
@@ -34,16 +36,29 @@ export default function ProfilSekolahPage() {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const navigate = useNavigate();
   const labelSekolah = useTerminology("SEKOLAH");
+  const userRole = useAuthStore((s) => s.user?.role);
+  const canEditSchool = userRole === Role.ADMIN || userRole === Role.SUPERADMIN;
 
   if (!hasSchool) {
     return (
-      <Alert>
-        <Info className="h-4 w-4" />
-        <AlertTitle>Tidak Ada Afiliasi {labelSekolah}</AlertTitle>
-        <AlertDescription>
-          Akun Anda saat ini belum terhubung ke {labelSekolah.toLowerCase()} tertentu.
-        </AlertDescription>
-      </Alert>
+      <div className="space-y-4">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => navigate("/kepala-muhafidz/settings")}
+          className="gap-1.5"
+        >
+          <ChevronLeft className="h-4 w-4" />
+          Kembali ke Pengaturan
+        </Button>
+        <Alert>
+          <Info className="h-4 w-4" />
+          <AlertTitle>Tidak Ada Afiliasi {labelSekolah}</AlertTitle>
+          <AlertDescription>
+            Akun Anda saat ini belum terhubung ke {labelSekolah.toLowerCase()} tertentu.
+          </AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -106,38 +121,40 @@ export default function ProfilSekolahPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-            <DialogTrigger asChild>
-              <Button size="sm" className="shadow-sm">
-                <Edit className="w-4 h-4 mr-2" />
-                Edit Profil
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[500px]">
-              <DialogHeader>
-                <DialogTitle>Edit Profil <Term code="SEKOLAH" /></DialogTitle>
-                <DialogDescription>
-                  Ubah informasi nama dan alamat {labelSekolah.toLowerCase()} Anda di sini.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="py-4 max-h-[70vh] overflow-y-auto pr-2">
-                <ProfilSekolahForm
-                  sekolah={sekolah}
-                  saving={saving}
-                  onSubmit={updateProfile}
-                  onSuccess={() => setIsEditOpen(false)}
-                />
-              </div>
-            </DialogContent>
-          </Dialog>
-        </div>
+        {canEditSchool && (
+          <div className="flex items-center gap-2">
+            <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
+              <DialogTrigger asChild>
+                <Button size="sm" className="shadow-sm">
+                  <Edit className="w-4 h-4 mr-2" />
+                  Edit Profil
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[500px]">
+                <DialogHeader>
+                  <DialogTitle>Edit Profil <Term code="SEKOLAH" /></DialogTitle>
+                  <DialogDescription>
+                    Ubah informasi nama dan alamat {labelSekolah.toLowerCase()} Anda di sini.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="py-4 max-h-[70vh] overflow-y-auto pr-2">
+                  <ProfilSekolahForm
+                    sekolah={sekolah}
+                    saving={saving}
+                    onSubmit={updateProfile}
+                    onSuccess={() => setIsEditOpen(false)}
+                  />
+                </div>
+              </DialogContent>
+            </Dialog>
+          </div>
+        )}
       </div>
 
       <div className="mt-6">
         <ProfilSekolahInfo
           sekolah={sekolah}
-          onRotateDisplayToken={rotateDisplayToken}
+          onRotateDisplayToken={canEditSchool ? rotateDisplayToken : undefined}
           rotatingToken={rotatingToken}
         />
       </div>

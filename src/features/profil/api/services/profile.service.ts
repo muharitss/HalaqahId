@@ -9,26 +9,13 @@ import type {
   AvatarUploadResponse,
 } from "../../types";
 
-function isLegacyEndpointMissing(error: unknown): boolean {
-  const status = (error as { response?: { status?: number } })?.response?.status;
-  return status === 404 || status === 405;
-}
-
 export const profileService = {
   /**
    * Mengambil data profil user yang sedang login sesuai API backend (/api/profil).
    */
   getProfile: async (): Promise<UserProfileData> => {
     try {
-      // 1. Panggil endpoint resmi backend /api/profil
-      let res;
-      try {
-        res = await axiosClient.get("/profil");
-      } catch (err) {
-        if (!isLegacyEndpointMissing(err)) throw err;
-        // Fallback hanya jika backend versi lama tidak memiliki endpoint /profil
-        res = await axiosClient.get("/halaqah/auth/me");
-      }
+      const res = await axiosClient.get("/profil");
 
       const raw = res.data?.data || res.data;
       const profile = raw?.profile || {};
@@ -40,9 +27,9 @@ export const profileService = {
         name: user.name || profile.nama_lengkap || raw.name || "",
         email: user.email || raw.email || "",
         role: user.role || raw.role,
-        foto: profile.foto_url || user.foto || raw.foto || null,
-        foto_url: profile.foto_url || user.foto_url || raw.foto_url || null,
-        avatarUrl: profile.foto_url || user.avatarUrl || raw.avatarUrl || null,
+        foto: profile.foto_url ?? user.foto ?? raw.foto ?? null,
+        foto_url: profile.foto_url ?? user.foto_url ?? raw.foto_url ?? null,
+        avatarUrl: profile.foto_url ?? user.avatarUrl ?? raw.avatarUrl ?? null,
         bio: profile.bio ?? user.bio ?? null,
         nomor_telepon: profile.no_telepon ?? user.nomor_telepon ?? raw.nomor_telepon ?? null,
         spesialisasi: profile.spesialisasi ?? user.spesialisasi ?? null,
@@ -64,7 +51,7 @@ export const profileService = {
    */
   updateProfile: async (
     payload: UpdateProfilePayload
-  ): Promise<UserProfileData> => {
+  ): Promise<Partial<UserProfileData>> => {
     try {
       const body: Record<string, unknown> = {};
       const nama = payload.nama_lengkap ?? payload.name;
@@ -74,45 +61,48 @@ export const profileService = {
       if (payload.bio !== undefined) body.bio = payload.bio;
       if (payload.spesialisasi !== undefined) body.spesialisasi = payload.spesialisasi;
       if (payload.no_ijazah !== undefined) body.no_ijazah = payload.no_ijazah;
-      const foto = payload.foto_url ?? payload.foto;
+      const foto =
+        payload.foto_url !== undefined
+          ? payload.foto_url
+          : payload.foto !== undefined
+          ? payload.foto
+          : undefined;
       if (foto !== undefined) body.foto_url = foto;
 
-      let res;
-      try {
-        res = await axiosClient.put("/profil", body);
-      } catch (err) {
-        if (!isLegacyEndpointMissing(err)) throw err;
-        // Fallback hanya jika backend versi lama tidak memiliki endpoint /profil
-        res = await axiosClient.patch("/halaqah/auth/me", {
-          ...body,
-          ...(body.nama_lengkap !== undefined ? { name: body.nama_lengkap } : {}),
-          ...(body.no_telepon !== undefined ? { nomor_telepon: body.no_telepon } : {}),
-        });
-      }
-
+      const res = await axiosClient.put("/profil", body);
       const raw = res.data?.data || res.data;
       const profile = raw?.profile || raw;
 
-      return {
-        id_user: raw.id_user || profile.id_user,
-        nama_lengkap: profile.nama_lengkap || payload.nama_lengkap || payload.name || "",
-        name: profile.nama_lengkap || payload.name || payload.nama_lengkap || "",
-        email: raw.email || "",
-        role: raw.role,
-        foto: profile.foto_url || payload.foto || null,
-        foto_url: profile.foto_url || payload.foto_url || payload.foto || null,
-        avatarUrl: profile.foto_url || payload.foto_url || null,
-        bio: profile.bio ?? payload.bio ?? null,
-        nomor_telepon: profile.no_telepon ?? payload.no_telepon ?? payload.nomor_telepon ?? null,
-        spesialisasi: profile.spesialisasi ?? payload.spesialisasi ?? null,
-        no_ijazah: profile.no_ijazah ?? payload.no_ijazah ?? null,
-        id_sekolah: raw.id_sekolah,
-        id_tenant: raw.id_tenant,
-        is_verified: raw.is_verified,
-        has_halaqah: raw.has_halaqah,
-        id_halaqah: raw.id_halaqah,
-        halaqah: raw.halaqah,
-      };
+      const updated: Partial<UserProfileData> = {};
+      if (raw.id_user !== undefined || profile.id_user !== undefined) {
+        updated.id_user = raw.id_user ?? profile.id_user;
+      }
+      if (profile.nama_lengkap !== undefined) {
+        updated.nama_lengkap = profile.nama_lengkap ?? "";
+        updated.name = profile.nama_lengkap ?? "";
+      }
+      if (raw.email !== undefined) updated.email = raw.email;
+      if (raw.role !== undefined) updated.role = raw.role;
+      if (profile.foto_url !== undefined) {
+        updated.foto = profile.foto_url;
+        updated.foto_url = profile.foto_url;
+        updated.avatarUrl = profile.foto_url;
+      }
+      if (profile.bio !== undefined) updated.bio = profile.bio;
+      if (profile.no_telepon !== undefined) {
+        updated.no_telepon = profile.no_telepon;
+        updated.nomor_telepon = profile.no_telepon;
+      }
+      if (profile.spesialisasi !== undefined) updated.spesialisasi = profile.spesialisasi;
+      if (profile.no_ijazah !== undefined) updated.no_ijazah = profile.no_ijazah;
+      if (raw.id_sekolah !== undefined) updated.id_sekolah = raw.id_sekolah;
+      if (raw.id_tenant !== undefined) updated.id_tenant = raw.id_tenant;
+      if (raw.is_verified !== undefined) updated.is_verified = raw.is_verified;
+      if (raw.has_halaqah !== undefined) updated.has_halaqah = raw.has_halaqah;
+      if (raw.id_halaqah !== undefined) updated.id_halaqah = raw.id_halaqah;
+      if (raw.halaqah !== undefined) updated.halaqah = raw.halaqah;
+
+      return updated;
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error, "Gagal memperbarui profil"));
     }

@@ -9,12 +9,15 @@ interface PersonalProfileFieldsProps {
   name: string;
   onNameChange: (value: string) => void;
   initialName: string;
+  nameError?: string;
   nomorTelepon: string;
   onNomorTeleponChange: (value: string) => void;
   initialPhone: string;
+  phoneError?: string;
   bio: string;
   onBioChange: (value: string) => void;
   initialBio: string;
+  bioError?: string;
 }
 
 export function PersonalProfileFields({
@@ -23,12 +26,15 @@ export function PersonalProfileFields({
   name,
   onNameChange,
   initialName,
+  nameError,
   nomorTelepon,
   onNomorTeleponChange,
   initialPhone,
+  phoneError,
   bio,
   onBioChange,
   initialBio,
+  bioError,
 }: PersonalProfileFieldsProps) {
   return (
     <div className="space-y-5">
@@ -42,16 +48,20 @@ export function PersonalProfileFields({
           Nama Lengkap
         </Label>
         {isEditing ? (
-          <Input
-            id="profil-nama-lengkap"
-            value={name}
-            onChange={(e) => onNameChange(e.target.value)}
-            placeholder="Masukkan nama lengkap Anda"
-            minLength={2}
-            required
-            className="h-10"
-            autoFocus
-          />
+          <>
+            <Input
+              id="profil-nama-lengkap"
+              value={name}
+              onChange={(e) => onNameChange(e.target.value)}
+              placeholder="Masukkan nama lengkap Anda"
+              minLength={2}
+              maxLength={120}
+              required
+              className="h-10"
+              autoFocus
+            />
+            {nameError && <p className="text-[11px] text-destructive">{nameError}</p>}
+          </>
         ) : (
           <div className="flex items-center gap-2 py-2 px-3 rounded-lg bg-muted/30 text-sm">
             <span className="font-medium text-foreground">
@@ -85,14 +95,18 @@ export function PersonalProfileFields({
           Nomor Telepon / WhatsApp
         </Label>
         {isEditing ? (
-          <Input
-            id="profil-telepon"
-            value={nomorTelepon}
-            onChange={(e) => onNomorTeleponChange(e.target.value)}
-            placeholder="Contoh: 08123456789"
-            type="tel"
-            className="h-10"
-          />
+          <>
+            <Input
+              id="profil-telepon"
+              value={nomorTelepon}
+              onChange={(e) => onNomorTeleponChange(e.target.value)}
+              placeholder="Contoh: 08123456789"
+              type="tel"
+              maxLength={20}
+              className="h-10"
+            />
+            {phoneError && <p className="text-[11px] text-destructive">{phoneError}</p>}
+          </>
         ) : (
           <div className="flex items-center gap-2 py-2 px-3 rounded-lg bg-muted/30 text-sm">
             <span className={initialPhone ? "font-medium" : "text-muted-foreground italic"}>
@@ -112,14 +126,25 @@ export function PersonalProfileFields({
           Bio / Catatan Pribadi
         </Label>
         {isEditing ? (
-          <Textarea
-            id="profil-bio"
-            value={bio}
-            onChange={(e) => onBioChange(e.target.value)}
-            placeholder="Tuliskan bio singkat atau visi dakwah Al-Qur'an Anda..."
-            rows={3}
-            className="resize-none"
-          />
+          <>
+            <Textarea
+              id="profil-bio"
+              value={bio}
+              onChange={(e) => onBioChange(e.target.value)}
+              placeholder="Tuliskan bio singkat atau visi dakwah Al-Qur'an Anda..."
+              rows={3}
+              maxLength={500}
+              className="resize-none"
+            />
+            <div className="flex items-center justify-between gap-2">
+              {bioError ? (
+                <p className="text-[11px] text-destructive">{bioError}</p>
+              ) : (
+                <span />
+              )}
+              <span className="text-[11px] text-muted-foreground">{bio.length}/500</span>
+            </div>
+          </>
         ) : (
           <div className="py-2.5 px-3 rounded-lg bg-muted/30 text-sm min-h-10.5">
             <span className={initialBio ? "text-foreground leading-relaxed" : "text-muted-foreground italic"}>

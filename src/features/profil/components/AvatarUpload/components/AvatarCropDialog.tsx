@@ -45,7 +45,14 @@ export function AvatarCropDialog({
   } = useImageCrop({ isOpen, imageSrc, canvasSize: 300 });
 
   return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+    <Dialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!isUploading) {
+          onOpenChange(open);
+        }
+      }}
+    >
       <DialogContent className="sm:max-w-110 p-6">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg">
@@ -69,7 +76,7 @@ export function AvatarCropDialog({
               className="w-75 h-75 touch-none"
             />
             {/* Circular Mask */}
-            <div className="pointer-events-none absolute inset-0 rounded-full border-2 border-primary/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)] m-4" />
+            <div className="pointer-events-none absolute inset-0 rounded-full border-2 border-primary/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]" />
           </div>
 
           {/* Controls: Zoom Slider & Rotate */}

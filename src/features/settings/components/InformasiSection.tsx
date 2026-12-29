@@ -11,7 +11,7 @@ interface InformasiSectionProps {
   basePath: string;
   searchQuery: string;
   onNavigate: (path: string) => void;
-  onCopyLink: () => Promise<void>;
+  onCopyLink: () => Promise<boolean>;
 }
 
 export function InformasiSection({
@@ -30,7 +30,8 @@ export function InformasiSection({
   const isPortalWaliEnabled = useFeature("PORTAL_WALI");
 
   const handleCopy = async () => {
-    await onCopyLink();
+    const copied = await onCopyLink();
+    if (!copied) return;
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2500);
   };

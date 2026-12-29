@@ -6,14 +6,13 @@ import type { UserProfileData } from "../../types";
 
 export function useUserProfileQuery() {
   const authUser = useAuthStore((s) => s.user);
+  const userId = authUser?.id_user ?? null;
 
   return useQuery<UserProfileData>({
-    queryKey: PROFILE_QUERY_KEYS.current(),
-    queryFn: async () => {
-      const data = await profileService.getProfile();
-      return data;
-    },
-    initialData: authUser
+    queryKey: PROFILE_QUERY_KEYS.current(userId),
+    queryFn: () => profileService.getProfile(),
+    enabled: Boolean(userId),
+    placeholderData: authUser
       ? {
           id_user: authUser.id_user,
           nama_lengkap: authUser.name || "",

@@ -17,8 +17,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { useIsMobile } from "@/utils/use-mobile";
 import { isKepalaRole, Role } from "@/types/domain/enums";
-import { useQuery } from "@tanstack/react-query";
-import { sekolahService } from "@/features/sekolah/api/services/sekolahService";
+import { useProfilSekolahQuery } from "@/features/sekolah/api/queries/useProfilSekolahQuery";
 import { useTenant } from "@/store/tenant-context";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { DEFAULT_BRAND_NAME } from "@/utils/brand-theme";
@@ -36,14 +35,7 @@ export default function DashboardLayout() {
   const isMobile = useIsMobile();
   const navigate = useNavigate();
 
-  const { data: sekolah } = useQuery({
-    queryKey: ["profil-sekolah"],
-    queryFn: async () => {
-      const res = await sekolahService.getProfile();
-      return res.data ?? null;
-    },
-    enabled: !!user?.id_sekolah,
-  });
+  const { data: sekolah } = useProfilSekolahQuery();
 
   const handleAvatarClick = () => {
     let targetPath = "/muhafidz/settings";
@@ -105,9 +97,9 @@ export default function DashboardLayout() {
                     alt={sekolah.nama_sekolah}
                     className="max-h-full max-w-full object-contain"
                   />
-                ) : user?.avatarUrl ? (
+                ) : user?.foto_url || user?.foto || user?.avatarUrl ? (
                   <img
-                    src={user.avatarUrl}
+                    src={user.foto_url || user.foto || user.avatarUrl || undefined}
                     alt={user.name}
                     className="h-full w-full object-cover"
                   />

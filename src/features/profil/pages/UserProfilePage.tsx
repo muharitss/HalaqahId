@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, UserCircle2, KeyRound } from "lucide-react";
+import { ChevronLeft, UserCircle2, KeyRound, AlertCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { isKepalaRole } from "@/types/domain/enums";
 import { useProfilMuhafiz } from "../hooks/useProfilMuhafiz";
 import { AvatarCard } from "../components/AvatarCard";
@@ -16,6 +17,10 @@ export function UserProfilePage() {
   const {
     user,
     isLoadingProfile,
+    isError,
+    error,
+    refetch,
+    isImpersonating,
     isEditingProfil,
     isSubmittingProfil,
     setIsEditingProfil,
@@ -48,6 +53,16 @@ export function UserProfilePage() {
       ? "/kepala-muhafidz/settings"
       : "/muhafidz/settings";
 
+  const showHalaqahCard =
+    user.role === "MUHAFIZ" ||
+    user.role === "KOORDINATOR_TAHFIZ" ||
+    Boolean(user.has_halaqah);
+
+  const errorMessage =
+    error instanceof Error
+      ? error.message
+      : "Gagal memuat data profil terbaru dari server.";
+
   return (
     <div className="w-full space-y-6 pb-12">
       {/* Header */}
@@ -72,6 +87,28 @@ export function UserProfilePage() {
           </div>
         </div>
       </div>
+
+      {isError && (
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 w-full">
+            <div>
+              <AlertTitle>Gagal Memuat Profil Terbaru</AlertTitle>
+              <AlertDescription>{errorMessage}</AlertDescription>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void refetch()}
+              className="gap-1.5 shrink-0"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Coba Lagi
+            </Button>
+          </div>
+        </Alert>
+      )}
 
       {/* 1. Avatar Card with Integrated AvatarUpload */}
       <AvatarCard
@@ -118,7 +155,7 @@ export function UserProfilePage() {
           />
 
           {/* Info Halaqah Card (Read-Only) */}
-          <InfoHalaqahCard user={user} />
+          {showHalaqahCard && <InfoHalaqahCard user={user} />}
         </TabsContent>
 
         {/* TAB 2: Keamanan */}
@@ -126,6 +163,7 @@ export function UserProfilePage() {
           <GantiPasswordForm
             isExpanded={isEditingPassword}
             isSubmitting={isSubmittingPassword}
+            isImpersonating={isImpersonating}
             onToggle={() => setIsEditingPassword((v) => !v)}
             onCancel={handleCancelEditPassword}
             onSave={handleGantiPassword}

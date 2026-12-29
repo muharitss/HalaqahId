@@ -7,9 +7,11 @@ interface MuhafizProfileFieldsProps {
   spesialisasi: string;
   onSpesialisasiChange: (value: string) => void;
   initialSpesialisasi: string;
+  spesialisasiError?: string;
   noIjazah: string;
   onNoIjazahChange: (value: string) => void;
   initialNoIjazah: string;
+  noIjazahError?: string;
 }
 
 export function MuhafizProfileFields({
@@ -17,9 +19,11 @@ export function MuhafizProfileFields({
   spesialisasi,
   onSpesialisasiChange,
   initialSpesialisasi,
+  spesialisasiError,
   noIjazah,
   onNoIjazahChange,
   initialNoIjazah,
+  noIjazahError,
 }: MuhafizProfileFieldsProps) {
   return (
     <div className="pt-2 border-t space-y-4">
@@ -37,13 +41,19 @@ export function MuhafizProfileFields({
           Spesialisasi / Keahlian
         </Label>
         {isEditing ? (
-          <Input
-            id="profil-spesialisasi"
-            value={spesialisasi}
-            onChange={(e) => onSpesialisasiChange(e.target.value)}
-            placeholder="Contoh: Tahfidz 30 Juz, Tahsin Jazariyah, Qira'at"
-            className="h-10"
-          />
+          <>
+            <Input
+              id="profil-spesialisasi"
+              value={spesialisasi}
+              onChange={(e) => onSpesialisasiChange(e.target.value)}
+              placeholder="Contoh: Tahfidz 30 Juz, Tahsin Jazariyah, Qira'at"
+              maxLength={150}
+              className="h-10"
+            />
+            {spesialisasiError && (
+              <p className="text-[11px] text-destructive">{spesialisasiError}</p>
+            )}
+          </>
         ) : (
           <div className="flex items-center gap-2 py-2 px-3 rounded-lg bg-muted/30 text-sm">
             <span className={initialSpesialisasi ? "font-medium" : "text-muted-foreground italic"}>
@@ -63,13 +73,19 @@ export function MuhafizProfileFields({
           Nomor Ijazah / Sanad Tahfidz
         </Label>
         {isEditing ? (
-          <Input
-            id="profil-no-ijazah"
-            value={noIjazah}
-            onChange={(e) => onNoIjazahChange(e.target.value)}
-            placeholder="Contoh: SANAD-TAHFIDZ-2024-001"
-            className="h-10"
-          />
+          <>
+            <Input
+              id="profil-no-ijazah"
+              value={noIjazah}
+              onChange={(e) => onNoIjazahChange(e.target.value)}
+              placeholder="Contoh: SANAD-TAHFIDZ-2024-001"
+              maxLength={100}
+              className="h-10"
+            />
+            {noIjazahError && (
+              <p className="text-[11px] text-destructive">{noIjazahError}</p>
+            )}
+          </>
         ) : (
           <div className="flex items-center gap-2 py-2 px-3 rounded-lg bg-muted/30 text-sm">
             <span className={initialNoIjazah ? "font-medium" : "text-muted-foreground italic"}>

@@ -18,6 +18,8 @@ interface ImageUploadFieldProps {
   folder?: string;
   /** Accepted file types */
   accept?: string;
+  /** Optional callback to notify parent when upload starts/ends */
+  onUploadingChange?: (isUploading: boolean) => void;
 }
 
 type UploadStatus = "idle" | "uploading" | "success" | "error";
@@ -29,6 +31,7 @@ export const ImageUploadField = ({
   description,
   folder,
   accept = "image/png,image/jpeg,image/webp,image/svg+xml",
+  onUploadingChange,
 }: ImageUploadFieldProps) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [status, setStatus] = useState<UploadStatus>("idle");
@@ -42,6 +45,7 @@ export const ImageUploadField = ({
 
   const handleFile = async (file: File) => {
     setStatus("uploading");
+    onUploadingChange?.(true);
     setErrorMsg("");
 
     let localUrl: string | null = null;
@@ -60,6 +64,7 @@ export const ImageUploadField = ({
       setStatus("error");
       setPreview(value); // revert preview
     } finally {
+      onUploadingChange?.(false);
       if (localUrl) {
         URL.revokeObjectURL(localUrl);
       }
@@ -109,7 +114,7 @@ export const ImageUploadField = ({
           <div className="relative group flex items-center justify-center p-4 min-h-[120px] w-full bg-white rounded-xl shadow-inner border border-muted/10">
             <img
               src={preview}
-              alt="Preview logo"
+              alt={label}
               className="max-h-28 max-w-full object-contain"
             />
             {/* Overlay on hover */}
@@ -147,7 +152,7 @@ export const ImageUploadField = ({
             {status === "success" && (
               <div className="absolute top-2 right-2 bg-green-500/90 text-white rounded-full px-2 py-1 flex items-center gap-1.5 text-xs font-medium shadow-md">
                 <CheckCircle2 className="w-3 h-3" />
-                Tersimpan
+                Siap disimpan
               </div>
             )}
           </div>

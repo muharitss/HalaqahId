@@ -30,6 +30,9 @@ interface ProfilSekolahFormProps {
 
 export const ProfilSekolahForm = ({ sekolah, onSubmit, saving, onSuccess }: ProfilSekolahFormProps) => {
   const [activeTab, setActiveTab] = useState<ProfilSekolahTab>("identitas");
+  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+  const [isUploadingPimpinan, setIsUploadingPimpinan] = useState(false);
+  const isUploadingAny = isUploadingLogo || isUploadingPimpinan;
 
   const form = useForm<ProfilSekolahFormValues>({
     resolver: zodResolver(profilSekolahSchema),
@@ -37,10 +40,13 @@ export const ProfilSekolahForm = ({ sekolah, onSubmit, saving, onSuccess }: Prof
   });
 
   useEffect(() => {
-    form.reset(buildProfilSekolahDefaultValues(sekolah));
+    if (!form.formState.isDirty) {
+      form.reset(buildProfilSekolahDefaultValues(sekolah));
+    }
   }, [sekolah, form]);
 
   const handleSubmit = async (values: ProfilSekolahFormValues) => {
+    if (isUploadingAny) return;
     const payload = normalizeProfilSekolahPayload(values);
     const success = await onSubmit(payload);
     if (success && onSuccess) {
@@ -121,6 +127,7 @@ export const ProfilSekolahForm = ({ sekolah, onSubmit, saving, onSuccess }: Prof
                     value={field.value ?? ""}
                     onChange={field.onChange}
                     folder="halaqahid/logos"
+                    onUploadingChange={setIsUploadingLogo}
                   />
                 </FormControl>
                 <FormMessage />
@@ -213,6 +220,7 @@ export const ProfilSekolahForm = ({ sekolah, onSubmit, saving, onSuccess }: Prof
                     value={field.value ?? ""}
                     onChange={field.onChange}
                     folder="halaqahid/pimpinan"
+                    onUploadingChange={setIsUploadingPimpinan}
                   />
                 </FormControl>
                 <FormMessage />
@@ -282,10 +290,10 @@ export const ProfilSekolahForm = ({ sekolah, onSubmit, saving, onSuccess }: Prof
         </Tabs>
 
         <div className="flex justify-end pt-2">
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving || isUploadingAny}>
             {saving && <span className="w-4 h-4 mr-2 border-2 border-t-transparent border-white rounded-full animate-spin"></span>}
             {!saving && <Save className="w-4 h-4 mr-2" />}
-            Simpan Perubahan
+            {isUploadingAny ? "Mengunggah gambar..." : "Simpan Perubahan"}
           </Button>
         </div>
       </form>

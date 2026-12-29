@@ -1,11 +1,21 @@
 import { z } from "zod";
 
 export const profileFormSchema = z.object({
-  name: z.string().min(2, "Nama minimal 2 karakter"),
-  nama_lengkap: z.string().min(2, "Nama lengkap minimal 2 karakter").optional(),
+  name: z
+    .string()
+    .trim()
+    .min(2, "Nama minimal 2 karakter")
+    .max(120, "Nama maksimal 120 karakter"),
+  nama_lengkap: z
+    .string()
+    .trim()
+    .min(2, "Nama lengkap minimal 2 karakter")
+    .max(120, "Nama lengkap maksimal 120 karakter")
+    .optional(),
   nomor_telepon: z
     .string()
-    .regex(/^([0-9+\-\s]{8,20})?$/, "Format nomor telepon tidak valid")
+    .trim()
+    .regex(/^([0-9+\-\s()]{8,20})?$/, "Format nomor telepon tidak valid (8-20 karakter)")
     .optional()
     .or(z.literal("")),
   bio: z.string().max(500, "Bio maksimal 500 karakter").optional().or(z.literal("")),

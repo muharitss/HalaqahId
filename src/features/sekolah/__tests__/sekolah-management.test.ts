@@ -3,6 +3,7 @@ import axiosClient from "@/lib/axiosClient";
 import { sekolahService } from "../api/services/sekolahService";
 import {
   buildPublicDisplayUrl,
+  buildPublicPortalUrl,
   profilSekolahSchema,
   getFirstErrorTab,
   buildProfilSekolahDefaultValues,
@@ -58,6 +59,15 @@ describe("Sekolah Management Utils & Service", () => {
     });
   });
 
+  describe("buildPublicPortalUrl", () => {
+    it("builds valid /:slug/portal URL without exposing display token", () => {
+      expect(buildPublicPortalUrl("https://app.halaqah.id/", "al ikhlas")).toBe(
+        "https://app.halaqah.id/al%20ikhlas/portal"
+      );
+      expect(buildPublicPortalUrl("https://app.halaqah.id", null)).toBeNull();
+    });
+  });
+
   describe("profilSekolahSchema", () => {
     it("accepts a valid profile payload including misi", () => {
       const parsed = profilSekolahSchema.safeParse({
@@ -90,6 +100,19 @@ describe("Sekolah Management Utils & Service", () => {
           nama_sekolah: "Sekolah A",
           email: "a@b.id",
           logo_url: "javascript:alert(1)",
+        }).success
+      ).toBe(false);
+      expect(
+        profilSekolahSchema.safeParse({
+          nama_sekolah: "Sekolah A",
+          email: "a@b.id",
+          logo_url: "https://cdn.example.com/logo.svg",
+        }).success
+      ).toBe(false);
+      expect(
+        profilSekolahSchema.safeParse({
+          nama_sekolah: "A".repeat(151),
+          email: "a@b.id",
         }).success
       ).toBe(false);
     });

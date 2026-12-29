@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Role } from "@/types/domain/enums";
 import { Separator } from "@/components/ui/separator";
@@ -13,61 +13,6 @@ import {
   SettingsEmptyState,
   LogoutDialog,
 } from "../components";
-
-const SETTINGS_SEARCH_KEYWORDS = [
-  "profil",
-  "saya",
-  "akun",
-  "pribadi",
-  "tahfidz",
-  "ai",
-  "bot",
-  "virtual",
-  "sekolah",
-  "lembaga",
-  "branding",
-  "tema",
-  "warna",
-  "logo",
-  "favicon",
-  "white-label",
-  "terminologi",
-  "glosarium",
-  "istilah",
-  "santri",
-  "halaqah",
-  "muhafiz",
-  "kategori",
-  "setoran",
-  "form",
-  "kolom",
-  "target",
-  "hafalan",
-  "ujian",
-  "pengaturan",
-  "kelulusan",
-  "rumus",
-  "info",
-  "sop",
-  "pedoman",
-  "peraturan",
-  "salin",
-  "link",
-  "portal",
-  "publik",
-  "wali",
-  "tempat",
-  "sampah",
-  "trash",
-  "recycle",
-  "admin",
-  "kembali",
-  "impersonasi",
-  "keluar",
-  "logout",
-  "aplikasi",
-  "sesi",
-];
 
 export default function SettingsPage() {
   const {
@@ -84,6 +29,13 @@ export default function SettingsPage() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [isLogoutOpen, setIsLogoutOpen] = useState(false);
+  const [hasVisibleResults, setHasVisibleResults] = useState(true);
+  const sectionsRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!sectionsRef.current) return;
+    setHasVisibleResults(sectionsRef.current.children.length > 0);
+  }, [searchQuery, user?.role, isKepala, isImpersonating]);
 
   if (isLoading && !user) {
     return (
@@ -108,11 +60,7 @@ export default function SettingsPage() {
     }
   };
 
-  const q = searchQuery.toLowerCase().trim();
-  const hasMatch =
-    !q ||
-    SETTINGS_SEARCH_KEYWORDS.some((kw) => kw.includes(q) || q.includes(kw)) ||
-    (user?.name?.toLowerCase().includes(q) ?? false);
+  const isSearching = searchQuery.trim() !== "";
 
   return (
     <div className="w-full space-y-6">
@@ -126,43 +74,43 @@ export default function SettingsPage() {
 
       <Separator />
 
-      {/* Tampilan Kosong jika pencarian tidak ditemukan */}
-      {!hasMatch && searchQuery.trim() !== "" ? (
+      {/* Seksi-seksi Pengaturan Modular */}
+      <div ref={sectionsRef} className="space-y-4">
+        <AkunSection
+          user={user}
+          isKepala={isKepala}
+          searchQuery={searchQuery}
+          onNavigate={navigate}
+        />
+
+        <KurikulumSection
+          isKepala={isKepala}
+          canManageTerminology={
+            user?.role === Role.SUPERADMIN || user?.role === Role.ADMIN
+          }
+          searchQuery={searchQuery}
+          onNavigate={navigate}
+        />
+
+        <InformasiSection
+          isKepala={isKepala}
+          basePath={basePath}
+          searchQuery={searchQuery}
+          onNavigate={navigate}
+          onCopyLink={handleCopyDisplayLink}
+        />
+
+        <SesiSection
+          isImpersonating={isImpersonating}
+          searchQuery={searchQuery}
+          onBackToSuperadmin={handleBackToSuperadmin}
+          onLogoutClick={() => setIsLogoutOpen(true)}
+        />
+      </div>
+
+      {/* Tampilan Kosong berdasarkan hasil render section yang benar-benar visible */}
+      {isSearching && !hasVisibleResults && (
         <SettingsEmptyState onReset={() => setSearchQuery("")} />
-      ) : (
-        /* Seksi-seksi Pengaturan Modular */
-        <div className="space-y-4">
-          <AkunSection
-            user={user}
-            isKepala={isKepala}
-            searchQuery={searchQuery}
-            onNavigate={navigate}
-          />
-
-          <KurikulumSection
-            isKepala={isKepala}
-            canManageTerminology={
-              user?.role === Role.SUPERADMIN || user?.role === Role.ADMIN
-            }
-            searchQuery={searchQuery}
-            onNavigate={navigate}
-          />
-
-          <InformasiSection
-            isKepala={isKepala}
-            basePath={basePath}
-            searchQuery={searchQuery}
-            onNavigate={navigate}
-            onCopyLink={handleCopyDisplayLink}
-          />
-
-          <SesiSection
-            isImpersonating={isImpersonating}
-            searchQuery={searchQuery}
-            onBackToSuperadmin={handleBackToSuperadmin}
-            onLogoutClick={() => setIsLogoutOpen(true)}
-          />
-        </div>
       )}
 
       {/* Modal Dialog Konfirmasi Logout */}

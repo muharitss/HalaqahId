@@ -30,7 +30,7 @@ export function useImageCrop({
   const renderCanvas = useCallback(() => {
     const canvas = canvasRef.current;
     const img = imageElementRef.current;
-    if (!canvas || !img || !img.complete) return;
+    if (!canvas || !img || !img.complete || !img.naturalWidth || !img.naturalHeight) return;
 
     const ctx = canvas.getContext("2d");
     if (!ctx) return;

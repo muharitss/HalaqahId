@@ -26,21 +26,28 @@ const VALID_JENIS_SET = new Set<string>(VALID_JENIS_LEMBAGA);
 
 export const profilSekolahSchema = z.object({
   // Identitas
-  nama_sekolah: z.string().trim().min(3, "Nama sekolah minimal 3 karakter"),
-  nama_singkat: z.string().optional(),
+  nama_sekolah: z
+    .string()
+    .trim()
+    .min(3, "Nama sekolah minimal 3 karakter")
+    .max(150, "Nama sekolah maksimal 150 karakter"),
+  nama_singkat: z.string().max(60, "Nama singkat maksimal 60 karakter").optional(),
   email: z
     .string()
     .trim()
     .min(1, "Email sekolah wajib diisi")
+    .max(254, "Email maksimal 254 karakter")
     .email("Format email tidak valid"),
   no_telepon: z
     .string()
+    .max(30, "Nomor telepon maksimal 30 karakter")
     .optional()
     .refine((val) => !val?.trim() || PHONE_REGEX.test(val.trim()), {
       message: "Format nomor telepon tidak valid",
     }),
   whatsapp: z
     .string()
+    .max(30, "Nomor WhatsApp maksimal 30 karakter")
     .optional()
     .refine((val) => !val?.trim() || PHONE_REGEX.test(val.trim()), {
       message: "Format nomor WhatsApp tidak valid",
@@ -48,32 +55,54 @@ export const profilSekolahSchema = z.object({
   logo_url: z
     .string()
     .optional()
-    .refine((val) => !val?.trim() || HTTP_URL_REGEX.test(val.trim()), {
-      message: "Format URL harus diawali http:// atau https://",
-    }),
+    .refine(
+      (val) => {
+        const trimmed = val?.trim();
+        if (!trimmed) return true;
+        return (
+          HTTP_URL_REGEX.test(trimmed) &&
+          !trimmed.toLowerCase().includes("image/svg") &&
+          !/\.svg(?:$|[?#])/i.test(trimmed)
+        );
+      },
+      {
+        message: "Format URL harus diawali http:// atau https:// dan bukan SVG",
+      }
+    ),
   // Lokasi
-  alamat: z.string().optional(),
-  kelurahan: z.string().optional(),
-  kecamatan: z.string().optional(),
-  kota: z.string().optional(),
-  provinsi: z.string().optional(),
-  kode_pos: z.string().optional(),
-  negara: z.string().optional(),
+  alamat: z.string().max(500, "Alamat maksimal 500 karakter").optional(),
+  kelurahan: z.string().max(100, "Kelurahan maksimal 100 karakter").optional(),
+  kecamatan: z.string().max(100, "Kecamatan maksimal 100 karakter").optional(),
+  kota: z.string().max(100, "Kota maksimal 100 karakter").optional(),
+  provinsi: z.string().max(100, "Provinsi maksimal 100 karakter").optional(),
+  kode_pos: z.string().max(20, "Kode pos maksimal 20 karakter").optional(),
+  negara: z.string().max(100, "Negara maksimal 100 karakter").optional(),
   // Kepemimpinan
-  kepala_sekolah: z.string().optional(),
-  jabatan_kepala: z.string().optional(),
+  kepala_sekolah: z.string().max(120, "Nama kepala sekolah maksimal 120 karakter").optional(),
+  jabatan_kepala: z.string().max(100, "Jabatan maksimal 100 karakter").optional(),
   foto_kepala_url: z
     .string()
     .optional()
-    .refine((val) => !val?.trim() || HTTP_URL_REGEX.test(val.trim()), {
-      message: "Format URL harus diawali http:// atau https://",
-    }),
+    .refine(
+      (val) => {
+        const trimmed = val?.trim();
+        if (!trimmed) return true;
+        return (
+          HTTP_URL_REGEX.test(trimmed) &&
+          !trimmed.toLowerCase().includes("image/svg") &&
+          !/\.svg(?:$|[?#])/i.test(trimmed)
+        );
+      },
+      {
+        message: "Format URL harus diawali http:// atau https:// dan bukan SVG",
+      }
+    ),
   // Profil lembaga
   jenis_lembaga: z.enum([...VALID_JENIS_LEMBAGA, ""]).optional(),
-  jenjang: z.string().optional(),
-  deskripsi: z.string().optional(),
-  visi: z.string().optional(),
-  misi: z.string().optional(),
+  jenjang: z.string().max(100, "Jenjang maksimal 100 karakter").optional(),
+  deskripsi: z.string().max(1500, "Deskripsi maksimal 1500 karakter").optional(),
+  visi: z.string().max(1000, "Visi maksimal 1000 karakter").optional(),
+  misi: z.string().max(2000, "Misi maksimal 2000 karakter").optional(),
 });
 
 export type ProfilSekolahFormValues = z.infer<typeof profilSekolahSchema>;
@@ -185,6 +214,18 @@ export function buildPublicDisplayUrl(
     return null;
   }
   return `${cleanOrigin}/display/${encodeURIComponent(cleanSlug)}?token=${encodeURIComponent(cleanToken)}`;
+}
+
+export function buildPublicPortalUrl(
+  origin: string,
+  slug?: string | null
+): string | null {
+  const cleanOrigin = origin.trim().replace(/\/+$/, "");
+  const cleanSlug = slug?.trim();
+  if (!cleanOrigin || !cleanSlug) {
+    return null;
+  }
+  return `${cleanOrigin}/${encodeURIComponent(cleanSlug)}/portal`;
 }
 
 export interface CreateSekolahFormInput {

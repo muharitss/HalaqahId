@@ -35,6 +35,7 @@ export function EditProfilForm({
     setSpesialisasi,
     noIjazah,
     setNoIjazah,
+    errors,
     isMuhafizOrKoordinator,
     handleSubmit,
     handleStartEdit,
@@ -43,7 +44,7 @@ export function EditProfilForm({
     initialBio,
     initialSpesialisasi,
     initialNoIjazah,
-  } = useEditProfilForm({ user, onSave, onEdit });
+  } = useEditProfilForm({ user, isEditing, onSave, onEdit });
 
   return (
     <div className="rounded-2xl border bg-card shadow-sm overflow-hidden transition-all duration-300">
@@ -63,12 +64,15 @@ export function EditProfilForm({
           name={name}
           onNameChange={setName}
           initialName={initialName}
+          nameError={errors.name}
           nomorTelepon={nomorTelepon}
           onNomorTeleponChange={setNomorTelepon}
           initialPhone={initialPhone}
+          phoneError={errors.nomor_telepon}
           bio={bio}
           onBioChange={setBio}
           initialBio={initialBio}
+          bioError={errors.bio}
         />
 
         {isMuhafizOrKoordinator && (
@@ -77,9 +81,11 @@ export function EditProfilForm({
             spesialisasi={spesialisasi}
             onSpesialisasiChange={setSpesialisasi}
             initialSpesialisasi={initialSpesialisasi}
+            spesialisasiError={errors.spesialisasi}
             noIjazah={noIjazah}
             onNoIjazahChange={setNoIjazah}
             initialNoIjazah={initialNoIjazah}
+            noIjazahError={errors.no_ijazah}
           />
         )}
 

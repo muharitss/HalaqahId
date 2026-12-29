@@ -1,26 +1,53 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/features/auth/components/auth-provider";
 import {
-  useUserProfile,
-  useUpdateUserProfile,
-  useUploadAvatar,
-  useGantiPassword,
-} from "./useUserProfile";
-import type { ProfilFormValues, GantiPasswordFormValues, UserProfileData } from "../types";
+  useUserProfileQuery,
+  useUpdateUserProfileMutation,
+  useUploadAvatarMutation,
+  useGantiPasswordMutation,
+} from "../api";
+import type {
+  ProfilFormValues,
+  GantiPasswordFormValues,
+  UpdateProfilePayload,
+  UserProfileData,
+} from "../types";
+
+export function buildUpdateProfilePayload(
+  values: ProfilFormValues
+): UpdateProfilePayload {
+  const payload: UpdateProfilePayload = {
+    name: values.name,
+    nama_lengkap: values.nama_lengkap || values.name,
+    nomor_telepon: values.nomor_telepon || null,
+    bio: values.bio || null,
+  };
+  if (values.spesialisasi !== undefined) {
+    payload.spesialisasi = values.spesialisasi || null;
+  }
+  if (values.no_ijazah !== undefined) {
+    payload.no_ijazah = values.no_ijazah || null;
+  }
+  return payload;
+}
 
 export function useProfilMuhafiz() {
-  const { user: authUser, refreshUser } = useAuth();
-  const { data: profileData, isLoading: isLoadingProfile, refetch } = useUserProfile();
+  const { user: authUser, isImpersonating } = useAuth();
+  const {
+    data: profileData,
+    isLoading: isLoadingProfile,
+    isError,
+    error,
+    refetch,
+  } = useUserProfileQuery();
 
-  const updateProfileMutation = useUpdateUserProfile();
-  const uploadAvatarMutation = useUploadAvatar();
-  const gantiPasswordMutation = useGantiPassword();
-
-  // Sinkronisasi user data saat hook dimuat
-  useEffect(() => {
-    refreshUser();
-  }, [refreshUser]);
+  const updateProfileMutation = useUpdateUserProfileMutation();
+  const removeAvatarMutation = useUpdateUserProfileMutation({
+    successMessage: "Foto profil berhasil dihapus!",
+  });
+  const uploadAvatarMutation = useUploadAvatarMutation();
+  const gantiPasswordMutation = useGantiPasswordMutation();
 
   // Merge profile data with auth user fallback
   const user: UserProfileData | null = profileData
@@ -30,8 +57,8 @@ export function useProfilMuhafiz() {
         name: profileData.name || profileData.nama_lengkap || authUser?.name || "",
         email: profileData.email || authUser?.email || "",
         role: profileData.role || authUser?.role || "MUHAFIZ",
-        foto: profileData.foto || profileData.foto_url || profileData.avatarUrl || authUser?.avatarUrl || null,
-        foto_url: profileData.foto_url || profileData.foto || profileData.avatarUrl || authUser?.avatarUrl || null,
+        foto: profileData.foto ?? profileData.foto_url ?? profileData.avatarUrl ?? authUser?.foto_url ?? authUser?.avatarUrl ?? null,
+        foto_url: profileData.foto_url ?? profileData.foto ?? profileData.avatarUrl ?? authUser?.foto_url ?? authUser?.avatarUrl ?? null,
         bio: profileData.bio ?? authUser?.bio ?? null,
         nomor_telepon: profileData.nomor_telepon ?? authUser?.nomor_telepon ?? null,
         spesialisasi: profileData.spesialisasi ?? authUser?.spesialisasi ?? null,
@@ -77,14 +104,7 @@ export function useProfilMuhafiz() {
     if (!user?.id_user) return;
 
     try {
-      await updateProfileMutation.mutateAsync({
-        name: values.name,
-        nama_lengkap: values.nama_lengkap || values.name,
-        nomor_telepon: values.nomor_telepon || null,
-        bio: values.bio || null,
-        spesialisasi: values.spesialisasi || null,
-        no_ijazah: values.no_ijazah || null,
-      });
+      await updateProfileMutation.mutateAsync(buildUpdateProfilePayload(values));
       setIsEditingProfil(false);
     } catch {
       // Error handled by mutation toast
@@ -98,16 +118,14 @@ export function useProfilMuhafiz() {
   // ── Actions: Avatar ──────────────────────────────────────────────────────
   const handleUploadAvatar = async (file: File) => {
     await uploadAvatarMutation.mutateAsync(file);
-    await refetch();
   };
 
   const handleRemoveAvatar = async () => {
     try {
-      await updateProfileMutation.mutateAsync({
+      await removeAvatarMutation.mutateAsync({
         foto: null,
         foto_url: null,
       });
-      await refetch();
     } catch {
       // Error handled by mutation toast
     }
@@ -139,6 +157,10 @@ export function useProfilMuhafiz() {
   return {
     user,
     isLoadingProfile,
+    isError,
+    error,
+    refetch,
+    isImpersonating,
 
     // Profil state & actions
     isEditingProfil,

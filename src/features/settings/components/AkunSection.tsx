@@ -1,9 +1,10 @@
 import { Building2, Palette, Shield } from "lucide-react";
 import { Role } from "@/types/domain/enums";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent } from "@/components/ui/card";
 import { SettingItem } from "./SettingItem";
 import { useTerminology } from "@/hooks/useTerminology";
+import { getInitials } from "@/features/profil/utils/format-initials";
 import type { AuthUser } from "@/types/domain/auth";
 
 interface AkunSectionProps {
@@ -11,13 +12,6 @@ interface AkunSectionProps {
   isKepala: boolean;
   searchQuery: string;
   onNavigate: (path: string) => void;
-}
-
-function getInitials(name?: string) {
-  if (!name) return "US";
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
 export function AkunSection({
@@ -28,12 +22,20 @@ export function AkunSection({
 }: AkunSectionProps) {
   const labelSekolah = useTerminology("SEKOLAH");
   const q = searchQuery.toLowerCase().trim();
+  const avatarUrl = user?.foto_url || user?.foto || user?.avatarUrl || undefined;
+  const isAdminOrSuperadmin =
+    user?.role === Role.SUPERADMIN || user?.role === Role.ADMIN;
 
   const items = [
     {
       id: "profil-saya",
       icon: (
         <Avatar className="h-8 w-8">
+          <AvatarImage
+            src={avatarUrl}
+            alt={user?.name || "Profil"}
+            className="object-cover"
+          />
           <AvatarFallback className="text-xs font-bold">
             {getInitials(user?.name)}
           </AvatarFallback>
@@ -74,7 +76,7 @@ export function AkunSection({
             : "/kepala-muhafidz/settings/brand"
         ),
       keywords: "branding tema warna logo favicon white-label tampilan aplikasi",
-      visible: user?.role === Role.SUPERADMIN || user?.role === Role.ADMIN,
+      visible: isAdminOrSuperadmin,
     },
     {
       id: "kelola-roles",
@@ -83,7 +85,7 @@ export function AkunSection({
       description: "Atur peran pengguna dan konfigurasi matriks permissions",
       onClick: () => onNavigate("/kepala-muhafidz/settings/roles"),
       keywords: "role permissions izin hak akses pengguna custom role matriks",
-      visible: isKepala,
+      visible: isAdminOrSuperadmin,
     },
   ].filter((item) => {
     if (!item.visible) return false;

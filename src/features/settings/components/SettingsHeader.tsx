@@ -6,9 +6,7 @@ interface SettingsHeaderProps {
   searchQuery: string;
   onSearchChange: (value: string) => void;
   onClearSearch: () => void;
-  onNavigateHome?: () => void;
   onAuditLogClick: () => void;
-  version?: string;
 }
 
 export function SettingsHeader({
