@@ -287,3 +287,135 @@ export function validateCreateSekolahForm(
     },
   };
 }
+
+// ── Redesign Helpers (Inline Profil Sekolah) ──
+
+export const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export const SCHOOL_TIMEZONE_OPTIONS = [
+  { value: "Asia/Jakarta", label: "Asia/Jakarta — WIB (UTC+07:00)" },
+  { value: "Asia/Makassar", label: "Asia/Makassar — WITA (UTC+08:00)" },
+  { value: "Asia/Jayapura", label: "Asia/Jayapura — WIT (UTC+09:00)" },
+  { value: "Asia/Kuala_Lumpur", label: "Asia/Kuala Lumpur — MYT (UTC+08:00)" },
+  { value: "Asia/Singapore", label: "Asia/Singapore — SGT (UTC+08:00)" },
+  { value: "Asia/Riyadh", label: "Asia/Riyadh — AST (UTC+03:00)" },
+] as const;
+
+export const JENJANG_SUGGESTIONS = [
+  "PAUD/TK",
+  "SD/MI",
+  "SMP/MTs",
+  "SMA/MA",
+  "Umum/Non-Formal",
+] as const;
+
+export const profilSekolahRedesignSchema = profilSekolahSchema.extend({
+  timezone: z.string().trim().min(1, "Zona waktu wajib dipilih"),
+  default_mushaf_id: z.string().optional(),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .optional()
+    .refine(
+      (val) =>
+        !val || (val.length >= 3 && val.length <= 63 && SLUG_PATTERN.test(val)),
+      {
+        message: "Slug 3–63 karakter (huruf kecil, angka, dan tanda hubung)",
+      }
+    ),
+});
+
+export type ProfilSekolahRedesignValues = z.infer<
+  typeof profilSekolahRedesignSchema
+>;
+
+export interface SekolahCompletenessResult {
+  percentage: number;
+  filledCount: number;
+  totalCount: number;
+  missingLabels: string[];
+}
+
+export function calculateSekolahCompleteness(
+  sekolah: Partial<Sekolah>
+): SekolahCompletenessResult {
+  const checks: { label: string; ok: boolean }[] = [
+    { label: "Logo lembaga", ok: Boolean(sekolah.logo_url?.trim()) },
+    {
+      label: "Kontak resmi",
+      ok: Boolean(
+        sekolah.email?.trim() &&
+          (sekolah.no_telepon?.trim() || sekolah.whatsapp?.trim())
+      ),
+    },
+    {
+      label: "Alamat lengkap",
+      ok: Boolean(
+        sekolah.alamat?.trim() &&
+          sekolah.kota?.trim() &&
+          sekolah.provinsi?.trim()
+      ),
+    },
+    {
+      label: "Data pimpinan",
+      ok: Boolean(
+        sekolah.kepala_sekolah?.trim() && sekolah.jabatan_kepala?.trim()
+      ),
+    },
+    {
+      label: "Visi, misi, atau deskripsi",
+      ok: Boolean(
+        sekolah.deskripsi?.trim() ||
+          sekolah.visi?.trim() ||
+          sekolah.misi?.trim()
+      ),
+    },
+    {
+      label: "Default Mushaf & Zona Waktu",
+      ok: Boolean(
+        sekolah.slug?.trim() &&
+          sekolah.timezone?.trim() &&
+          sekolah.default_mushaf_id
+      ),
+    },
+  ];
+
+  const filledCount = checks.filter((c) => c.ok).length;
+  const totalCount = checks.length;
+  return {
+    percentage: Math.round((filledCount / totalCount) * 100),
+    filledCount,
+    totalCount,
+    missingLabels: checks.filter((c) => !c.ok).map((c) => c.label),
+  };
+}
+
+export function formatSekolahAddress(values: {
+  alamat?: string | null;
+  kelurahan?: string | null;
+  kecamatan?: string | null;
+  kota?: string | null;
+  provinsi?: string | null;
+  kode_pos?: string | null;
+  negara?: string | null;
+}): string {
+  const parts: string[] = [];
+  if (values.alamat?.trim()) parts.push(values.alamat.trim());
+  if (values.kelurahan?.trim()) parts.push(`Kel. ${values.kelurahan.trim()}`);
+  if (values.kecamatan?.trim()) parts.push(`Kec. ${values.kecamatan.trim()}`);
+  if (values.kota?.trim()) parts.push(values.kota.trim());
+  const provZip = [values.provinsi?.trim(), values.kode_pos?.trim()]
+    .filter(Boolean)
+    .join(" ");
+  if (provZip) parts.push(provZip);
+  if (values.negara?.trim()) parts.push(values.negara.trim());
+  return parts.join(", ");
+}
+
+export function maskDisplayToken(token?: string | null): string {
+  if (!token) return "Belum tersedia";
+  const clean = token.trim();
+  if (clean.length <= 8) return "••••••••";
+  return `••••••••••••••••${clean.slice(-8)}`;
+}

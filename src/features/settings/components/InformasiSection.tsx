@@ -95,8 +95,8 @@ export function InformasiSection({
 
   return (
     <div className="space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1">
-        3. Informasi & Eksternal
+      <h3 className="text-sm font-semibold text-foreground px-1">
+        Informasi & Publik
       </h3>
       <Card className="p-0">
         <CardContent className="p-0 divide-y">

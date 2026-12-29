@@ -1,6 +1,10 @@
 export { SettingItem } from "./SettingItem";
 export { SettingsHeader } from "./SettingsHeader";
 export { SettingsEmptyState } from "./SettingsEmptyState";
+export { SettingsSummaryStrip } from "./SettingsSummaryStrip";
+export { SettingsDetailLayout } from "./SettingsDetailLayout";
+export type { SettingsNavItem, SettingsRelatedLink } from "./SettingsDetailLayout";
+export { UnsavedChangesBar } from "./UnsavedChangesBar";
 export { LogoutDialog } from "./LogoutDialog";
 export { AkunSection } from "./AkunSection";
 export { KurikulumSection } from "./KurikulumSection";

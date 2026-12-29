@@ -141,8 +141,8 @@ export function KurikulumSection({
   return (
     <div>
       <div className="flex items-center justify-between px-1">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground pb-2">
-          2. Fitur Tambahan & Kurikulum Ma'had
+        <h3 className="text-sm font-semibold text-foreground pb-2">
+          Kurikulum & Operasional Ma'had
         </h3>
       </div>
       <Card className="p-0">

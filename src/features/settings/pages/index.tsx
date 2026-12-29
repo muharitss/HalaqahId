@@ -6,6 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { useSettingsPage } from "../hooks/useSettingsPage";
 import {
   SettingsHeader,
+  SettingsSummaryStrip,
   AkunSection,
   KurikulumSection,
   InformasiSection,
@@ -73,6 +74,14 @@ export default function SettingsPage() {
       />
 
       <Separator />
+
+      {!isSearching && user && (
+        <SettingsSummaryStrip
+          user={user}
+          isKepala={isKepala}
+          onNavigate={navigate}
+        />
+      )}
 
       {/* Seksi-seksi Pengaturan Modular */}
       <div ref={sectionsRef} className="space-y-4">

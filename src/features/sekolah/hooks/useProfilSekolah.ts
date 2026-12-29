@@ -24,6 +24,20 @@ export const useProfilSekolah = () => {
     }
   };
 
+  const updateProfileWithError = async (
+    data: UpdateSekolahRequest
+  ): Promise<{ ok: true } | { ok: false; error: string }> => {
+    try {
+      await updateMutation.mutateAsync(data);
+      return { ok: true };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "Gagal memperbarui profil sekolah",
+      };
+    }
+  };
+
   const rotateDisplayToken = async () => {
     try {
       await rotateMutation.mutateAsync();
@@ -42,6 +56,7 @@ export const useProfilSekolah = () => {
     saving: updateMutation.isPending,
     rotatingToken: rotateMutation.isPending,
     updateProfile,
+    updateProfileWithError,
     rotateDisplayToken,
     refetch: fetchProfile,
   };

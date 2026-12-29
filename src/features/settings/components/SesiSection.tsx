@@ -74,8 +74,8 @@ export function SesiSection({
 
   return (
     <div className="space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1">
-        4. Sesi & Akses Kendali
+      <h3 className="text-sm font-semibold text-foreground px-1">
+        Sesi & Akses
       </h3>
       <Card className="p-0">
         <CardContent className="p-0 divide-y">

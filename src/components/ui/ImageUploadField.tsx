@@ -92,6 +92,11 @@ export const ImageUploadField = ({
     setErrorMsg("");
   };
 
+  const allowsSvg = accept.toLowerCase().includes("svg");
+  const formatHint = allowsSvg
+    ? "PNG, JPG, WebP, SVG · Maks. 2 MB (otomatis dioptimalkan)"
+    : "PNG, JPG, WebP · Maks. 2 MB (SVG tidak didukung)";
+
   return (
     <div className="space-y-2">
       <p className="text-sm font-medium leading-none">{label}</p>
@@ -176,7 +181,7 @@ export const ImageUploadField = ({
                 {status === "uploading" ? "Mengupload ke Cloudinary..." : "Klik atau seret gambar ke sini"}
               </p>
               <p className="text-xs text-muted-foreground mt-1">
-                PNG, JPG, WebP, SVG · Maks. 2 MB (otomatis dioptimalkan)
+                {formatHint}
               </p>
             </div>
           </button>

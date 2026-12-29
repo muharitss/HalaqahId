@@ -126,6 +126,14 @@ export interface Sekolah {
   slug?: string | null;
   sop_config?: SOPConfig | null;
   form_setoran_config?: any;
+  default_mushaf_id?: number | null;
+  default_mushaf?: {
+    id_mushaf: number;
+    kode_mushaf: string;
+    nama_mushaf: string;
+    total_halaman: number;
+    baris_per_halaman: number;
+  } | null;
   created_at: string;
   updated_at: string;
   deleted_at?: string | null;
@@ -155,6 +163,9 @@ export interface UpdateSekolahRequest {
   provinsi?: string;
   kode_pos?: string;
   negara?: string;
+  timezone?: string;
+  default_mushaf_id?: number | null;
+  expected_updated_at?: string;
   kepala_sekolah?: string;
   jabatan_kepala?: string;
   foto_kepala_url?: string;
