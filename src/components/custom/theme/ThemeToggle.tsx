@@ -1,10 +1,10 @@
 import { Button } from "@/components/ui/button";
-import { resolveEffectiveTheme, useThemeStore } from "@/store/useThemeStore";
+import { useThemeStore } from "@/store/useThemeStore";
 
 export function ThemeToggle() {
-  const theme = useThemeStore((s) => s.theme);
+  const effectiveTheme = useThemeStore((s) => s.effectiveTheme);
   const setTheme = useThemeStore((s) => s.setTheme);
-  const isDark = resolveEffectiveTheme(theme) === "dark";
+  const isDark = effectiveTheme === "dark";
   const label = isDark ? "Ubah ke mode terang" : "Ubah ke mode gelap";
 
   return (

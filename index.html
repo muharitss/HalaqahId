@@ -35,6 +35,22 @@
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.json?v=2" />
     <meta name="theme-color" content="#ffffff" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("app-theme");
+          var pref = stored === "dark" || stored === "light" || stored === "system" ? stored : "system";
+          var isDark = pref === "dark" || (pref === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          var effective = isDark ? "dark" : "light";
+          var root = document.documentElement;
+          root.classList.remove("light", "dark");
+          root.classList.add(effective);
+          root.style.colorScheme = effective;
+          var meta = document.querySelector("meta[name='theme-color']");
+          if (meta) meta.setAttribute("content", isDark ? "#09090b" : "#ffffff");
+        } catch (e) {}
+      })();
+    </script>
 
     <!-- Structured Data (JSON-LD) -->
     <script type="application/ld+json">

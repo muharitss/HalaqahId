@@ -109,15 +109,15 @@ export function PreferensiSection({
           id: "tampilan-aplikasi",
           icon: <Sun className="h-4 w-4" />,
           title: "Tampilan Aplikasi",
-          description: "Mode terang atau gelap antarmuka",
+          description: "Mode terang, gelap, atau mengikuti tema perangkat",
           stackedActionOnMobile: true,
           action: (
             <ThemeSegmentedControl
-              options={["light", "dark"]}
+              options={["light", "dark", "system"]}
               fullWidthOnMobile
             />
           ),
-          keywords: "tampilan tema mode terang gelap dark light",
+          keywords: "tampilan tema mode terang gelap sistem dark light",
         },
         {
           id: "info-sop",
@@ -151,15 +151,15 @@ export function PreferensiSection({
           id: "tampilan-aplikasi",
           icon: <Sun className="h-4 w-4" />,
           title: "Tampilan Aplikasi",
-          description: "Mode terang atau gelap antarmuka",
+          description: "Mode terang, gelap, atau mengikuti tema perangkat",
           stackedActionOnMobile: true,
           action: (
             <ThemeSegmentedControl
-              options={["light", "dark"]}
+              options={["light", "dark", "system"]}
               fullWidthOnMobile
             />
           ),
-          keywords: "tampilan tema mode terang gelap dark light",
+          keywords: "tampilan tema mode terang gelap sistem dark light",
         },
         {
           id: "sinkronisasi-offline",

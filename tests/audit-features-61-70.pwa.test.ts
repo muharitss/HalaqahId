@@ -1,7 +1,12 @@
 import { describe, it, expect, vi } from "vitest";
 import fs from "fs";
 import path from "path";
-import { applyTheme, getSurfaceThemeColor } from "@/store/useThemeStore";
+import {
+  applyTheme,
+  getSurfaceThemeColor,
+  resolveEffectiveTheme,
+  useThemeStore,
+} from "@/store/useThemeStore";
 
 describe("Feature 69: PWA offline page & service worker", () => {
   it("public/offline.html and public/sw.js have valid markup/CSS and exclude authenticated bootstrap cache", () => {
@@ -78,5 +83,34 @@ describe("Feature 69: PWA offline page & service worker", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("defaults theme to system, resolves OS color scheme, and initializes pre-hydration theme", () => {
+    expect(useThemeStore.getState().theme).toBe("system");
+
+    vi.stubGlobal("window", {
+      matchMedia: () => ({ matches: true }),
+    });
+    try {
+      expect(resolveEffectiveTheme("system")).toBe("dark");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    vi.stubGlobal("window", {
+      matchMedia: () => ({ matches: false }),
+    });
+    try {
+      expect(resolveEffectiveTheme("system")).toBe("light");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
+    const indexHtml = fs.readFileSync(
+      path.resolve(__dirname, "../index.html"),
+      "utf8"
+    );
+    expect(indexHtml).toContain('localStorage.getItem("app-theme")');
+    expect(indexHtml).toContain("prefers-color-scheme: dark");
   });
 });

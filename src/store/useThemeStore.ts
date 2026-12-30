@@ -5,9 +5,11 @@ import {
 } from "@/utils/brand-theme";
 
 export type Theme = "dark" | "light" | "system";
+export type EffectiveTheme = "dark" | "light";
 
 interface ThemeState {
   theme: Theme;
+  effectiveTheme: EffectiveTheme;
   setTheme: (theme: Theme) => void;
 }
 
@@ -15,7 +17,7 @@ const storageKey = "app-theme";
 const VALID_THEMES = new Set<Theme>(["dark", "light", "system"]);
 
 function readStoredTheme(): Theme {
-  if (typeof window === "undefined") return "light";
+  if (typeof window === "undefined") return "system";
   try {
     const raw = window.localStorage.getItem(storageKey);
     if (raw && VALID_THEMES.has(raw as Theme)) {
@@ -24,7 +26,7 @@ function readStoredTheme(): Theme {
   } catch {
     // Ignore storage access errors (private browsing / restricted iframes)
   }
-  return "light";
+  return "system";
 }
 
 export function resolveEffectiveTheme(theme: Theme): "dark" | "light" {
@@ -72,16 +74,20 @@ export const applyTheme = (theme: Theme) => {
   syncThemeColorMeta(effective);
 };
 
+const initialTheme = readStoredTheme();
+
 export const useThemeStore = create<ThemeState>((set) => ({
-  theme: readStoredTheme(),
+  theme: initialTheme,
+  effectiveTheme: resolveEffectiveTheme(initialTheme),
   setTheme: (theme) => {
-    const safeTheme: Theme = VALID_THEMES.has(theme) ? theme : "light";
+    const safeTheme: Theme = VALID_THEMES.has(theme) ? theme : "system";
     try {
       window.localStorage.setItem(storageKey, safeTheme);
     } catch {
       // Ignore storage write errors
     }
-    set({ theme: safeTheme });
+    const effective = resolveEffectiveTheme(safeTheme);
+    set({ theme: safeTheme, effectiveTheme: effective });
     applyTheme(safeTheme);
   },
 }));
@@ -93,6 +99,9 @@ if (typeof window !== "undefined") {
     const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
     const handleChange = () => {
       if (useThemeStore.getState().theme === "system") {
+        useThemeStore.setState({
+          effectiveTheme: resolveEffectiveTheme("system"),
+        });
         applyTheme("system");
       }
     };

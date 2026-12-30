@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useAuthStore } from "@/store/useAuthStore";
-import { resolveEffectiveTheme, useThemeStore } from "@/store/useThemeStore";
+import { useThemeStore } from "@/store/useThemeStore";
 import type { AuthContextType } from "@/types/domain/auth";
 
 export const useAuth = (): AuthContextType => {
@@ -18,10 +18,10 @@ export const useAuth = (): AuthContextType => {
   const isKepala = useAuthStore((s) => s.isKepala);
   const switchSekolah = useAuthStore((s) => s.switchSekolah);
   const fetchUserSchools = useAuthStore((s) => s.fetchUserSchools);
-  const theme = useThemeStore((s) => s.theme);
+  const effectiveTheme = useThemeStore((s) => s.effectiveTheme);
   const setTheme = useThemeStore((s) => s.setTheme);
 
-  const isDarkMode = resolveEffectiveTheme(theme) === "dark";
+  const isDarkMode = effectiveTheme === "dark";
 
   return useMemo(
     () => ({
