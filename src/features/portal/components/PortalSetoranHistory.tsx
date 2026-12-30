@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { BookOpen, User, Calendar, ChevronLeft, ChevronRight, Award, MessageSquare } from "lucide-react";
+import { BookOpen, User, Calendar, ChevronLeft, ChevronRight, Award, MessageSquare, AlertCircle } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { surahNumberToName } from "@/utils/mushafUtils";
+import { MISTAKE_TYPE_LABEL } from "../utils/latihanUtils";
 import type { PortalSetoranResponse, PortalSetoranRecord } from "../types";
 
 interface PortalSetoranHistoryProps {
@@ -12,6 +13,7 @@ interface PortalSetoranHistoryProps {
   isLoading: boolean;
   page: number;
   onPageChange: (page: number) => void;
+  onPracticePage?: (page: number, surahId?: number) => void;
 }
 
 export function PortalSetoranHistory({
@@ -19,6 +21,7 @@ export function PortalSetoranHistory({
   isLoading,
   page,
   onPageChange,
+  onPracticePage,
 }: PortalSetoranHistoryProps) {
   const [expandedId, setExpandedId] = useState<number | null>(null);
 
@@ -157,9 +160,48 @@ export function PortalSetoranHistory({
                 </div>
 
                 {item.keterangan && (
-                  <div className="flex items-start gap-1.5 p-2 rounded-lg bg-slate-50 border border-slate-100 text-xs text-muted-foreground">
+                  <div className="flex items-start gap-1.5 p-2 rounded-lg bg-muted/40 border border-border/60 text-xs text-muted-foreground">
                     <MessageSquare className="h-3.5 w-3.5 text-muted-foreground shrink-0 mt-0.5" />
                     <span>Catatan: <span className="text-foreground">{item.keterangan}</span></span>
+                  </div>
+                )}
+
+                {item.kesalahan_ayat && item.kesalahan_ayat.length > 0 && (
+                  <div className="rounded-lg border border-amber-300/70 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/30 p-2.5 space-y-1.5">
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-300">
+                      <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                      <span>Catatan Perbaikan Ayat ({item.kesalahan_ayat.length})</span>
+                    </div>
+                    <div className="space-y-1">
+                      {item.kesalahan_ayat.map((err, idx) => {
+                        const surahName =
+                          err.ayat?.surah?.nama_latin ||
+                          (err.ayat?.id_surat ? surahNumberToName(err.ayat.id_surat) : "Ayat");
+                        const targetPage = err.ayat?.halaman ?? undefined;
+                        return (
+                          <div
+                            key={err.id_kesalahan ?? `${err.id_ayat_global}-${idx}`}
+                            className="flex flex-wrap items-center justify-between gap-2 text-xs"
+                          >
+                            <span className="text-amber-900/90 dark:text-amber-200/90">
+                              <strong>{surahName}{err.ayat?.nomor_ayat ? ` : ${err.ayat.nomor_ayat}` : ""}</strong>{" "}
+                              ({MISTAKE_TYPE_LABEL[err.jenis_kesalahan] || err.jenis_kesalahan})
+                              {err.catatan ? ` — ${err.catatan}` : ""}
+                            </span>
+                            {targetPage && onPracticePage && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 px-2 text-[11px] text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/40"
+                                onClick={() => onPracticePage(targetPage, err.ayat?.id_surat)}
+                              >
+                                Latih Hal. {targetPage}
+                              </Button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
 

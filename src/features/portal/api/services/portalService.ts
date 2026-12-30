@@ -19,6 +19,9 @@ import type {
   PortalRaporRecord,
   PortalIjazahRecord,
   PortalPengumumanRecord,
+  PortalLearningPlan,
+  PortalMutasyabihatPair,
+  PortalMushafPage,
 } from "../../types";
 
 export const PORTAL_TOKEN_KEY = "portal_token";
@@ -248,6 +251,61 @@ export const portalService = {
       return response.data.data || [];
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error, "Gagal memuat pengumuman santri"));
+    }
+  },
+
+  // 11. Rencana Belajar & Antrean Muraja'ah Santri
+  async getLearningPlan(): Promise<PortalLearningPlan> {
+    try {
+      const response = await portalClient.get<GlobalResponse<PortalLearningPlan>>(
+        "/portal/learning-plan"
+      );
+      if (!response.data.data) {
+        throw new Error("Data rencana belajar tidak ditemukan");
+      }
+      return response.data.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal memuat rencana belajar santri"));
+    }
+  },
+
+  // 12. Ayat Mutasyabihat Terkurasi Santri
+  async getMutasyabihat(q?: string): Promise<PortalMutasyabihatPair[]> {
+    try {
+      const trimmed = q?.trim();
+      const response = await portalClient.get<GlobalResponse<PortalMutasyabihatPair[]>>(
+        "/portal/mutasyabihat",
+        {
+          params: trimmed ? { q: trimmed } : undefined,
+        }
+      );
+      return response.data.data || [];
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal memuat daftar ayat mutasyabihat"));
+    }
+  },
+
+  // 13. Halaman Mushaf Terverifikasi (via portalClient terisolasi)
+  async getMushafPage(
+    page: number,
+    mushaf: string = "madinah-15"
+  ): Promise<PortalMushafPage> {
+    if (page < 1 || page > 604) {
+      throw new Error(`Nomor halaman mushaf tidak valid: ${page}. Harus antara 1–604.`);
+    }
+    try {
+      const response = await portalClient.get<{
+        success: boolean;
+        data: PortalMushafPage;
+      }>(`/quran/page/${page}`, {
+        params: { mushaf },
+      });
+      if (!response.data?.success || !response.data.data) {
+        throw new Error(`Gagal memuat halaman mushaf ${page}`);
+      }
+      return response.data.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, `Gagal memuat halaman mushaf ${page}`));
     }
   },
 };

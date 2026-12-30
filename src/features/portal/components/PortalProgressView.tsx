@@ -5,15 +5,21 @@ import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { surahNumberToName } from "@/utils/mushafUtils";
+import { Button } from "@/components/ui/button";
+import { surahNumberToName, SURAH_PAGE_START } from "@/utils/mushafUtils";
 import type { PortalProgressResponse } from "../types";
 
 interface PortalProgressViewProps {
   progress?: PortalProgressResponse;
   isLoading: boolean;
+  onPracticeSurah?: (surahId: number, page: number) => void;
 }
 
-export function PortalProgressView({ progress, isLoading }: PortalProgressViewProps) {
+export function PortalProgressView({
+  progress,
+  isLoading,
+  onPracticeSurah,
+}: PortalProgressViewProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
 
@@ -277,11 +283,25 @@ export function PortalProgressView({ progress, isLoading }: PortalProgressViewPr
                     </Badge>
                   </div>
 
-                  <div className="mt-3 pt-2 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground">
+                  <div className="mt-3 pt-2 border-t border-border/60 flex items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span>Ayat Terakhir: <strong className="text-foreground">{item.ayat_terakhir || "-"}</strong></span>
-                    {item.total_pengulangan > 0 && (
-                      <span>{item.total_pengulangan}x Setor</span>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {item.total_pengulangan > 0 && (
+                        <span>{item.total_pengulangan}x Setor</span>
+                      )}
+                      {onPracticeSurah && item.status !== "BELUM" && item.surat_ke > 0 && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-2 text-[11px] text-primary"
+                          onClick={() =>
+                            onPracticeSurah(item.surat_ke, SURAH_PAGE_START[item.surat_ke] || 1)
+                          }
+                        >
+                          Latih
+                        </Button>
+                      )}
+                    </div>
                   </div>
                 </div>
               );

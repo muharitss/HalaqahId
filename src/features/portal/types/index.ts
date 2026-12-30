@@ -62,13 +62,18 @@ export interface PortalSantriProfile {
     nama_sekolah: string;
     slug: string;
     logo_url?: string | null;
+    timezone?: string;
   } | null;
   target?: {
     id_target: number;
+    id_kategori?: number | null;
     nama_target: string;
     tipe: string;
     nilai_target: number;
     satuan: string;
+    hari_aktif?: string | null;
+    arah?: string | null;
+    deskripsi?: string | null;
     start_juz?: number | null;
     end_juz?: number | null;
   } | null;
@@ -123,6 +128,22 @@ export interface PortalSetoranKriteriaNilai {
   };
 }
 
+export interface PortalSetoranKesalahanItem {
+  id_kesalahan?: number;
+  id_ayat_global: number;
+  jenis_kesalahan: "LUPA" | "TAJWID" | "MAKHRAJ" | "HARAKAT" | "WAQAF" | string;
+  catatan?: string | null;
+  ayat?: {
+    id_ayat_global: number;
+    id_surat: number;
+    nomor_ayat: number;
+    halaman?: number | null;
+    surah?: {
+      nama_latin: string;
+    } | null;
+  } | null;
+}
+
 export interface PortalSetoranRecord {
   id_setoran: number;
   tanggal?: string;
@@ -150,6 +171,7 @@ export interface PortalSetoranRecord {
     name: string;
   } | null;
   nilai_kriteria?: PortalSetoranKriteriaNilai[];
+  kesalahan_ayat?: PortalSetoranKesalahanItem[];
 }
 
 export interface PortalPagination {
@@ -276,4 +298,175 @@ export interface PortalPengumumanRecord {
   is_pinned: boolean;
   created_at: string;
   creator?: { id_user: number; name: string } | null;
+}
+
+// ── Learning Hub & Self-Practice Types ──────────────────────────────────────
+
+export interface PortalMurajaahQueueItem {
+  id_surat: number;
+  nama_surat: string;
+  nama_arab: string | null;
+  status: string;
+  persentase: number;
+  ayat_terakhir: number | null;
+  jumlah_ayat: number | null;
+  total_pengulangan: number;
+  last_activity: string | null;
+  days_since_review: number | null;
+  srs_interval_days: number;
+  srs_ease_factor: number;
+  next_murajaah_due: string;
+  days_overdue: number;
+  due_status: "JATUH_TEMPO" | "SEGERA" | "TERJAGA";
+  priority: "HIGH" | "MEDIUM" | "LOW";
+  urgency_score: number;
+  mistake_count: number;
+  kesalahan_score: number;
+  start_page: number;
+  rekomendasi_porsi: string;
+}
+
+export interface PortalMurajaahSummary {
+  jatuh_tempo: number;
+  segera: number;
+  terjaga: number;
+  total_aktif: number;
+}
+
+export interface PortalActivityDay {
+  date: string;
+  count: number;
+  total_baris: number;
+  has_ziyadah: boolean;
+  has_murajaah: boolean;
+}
+
+export interface PortalConsistencySummary {
+  current_streak_days: number;
+  longest_streak_days: number;
+  active_days_last_7: number;
+  active_days_last_30: number;
+  total_setoran_7d: number;
+  total_baris_7d: number;
+  total_baris_30d: number;
+  setoran_hari_ini: number;
+  hari_aktif: number[] | null;
+}
+
+export interface PortalTargetProgress {
+  id_target: number;
+  nama_target: string;
+  tipe: string;
+  satuan: string;
+  arah: string;
+  nilai_target: number;
+  capaian: number;
+  persentase: number;
+  sisa: number;
+  status: "TERCAPAI" | "ON_TRACK" | "PERLU_KEJAR";
+  periode_label: string;
+  deskripsi: string | null;
+}
+
+export interface PortalFocusMistake {
+  id_kesalahan: number;
+  id_ayat_global: number;
+  id_surat: number;
+  nama_surat: string;
+  nomor_ayat: number;
+  halaman: number;
+  jenis_kesalahan: string;
+  catatan: string | null;
+  tanggal_setoran: string;
+  occurrence_count: number;
+}
+
+export interface PortalUpcomingUjian {
+  id_jadwal: number;
+  judul_jadwal: string;
+  tanggal_ujian: string;
+  days_until: number;
+  nama_template: string | null;
+  tipe_ujian: string | null;
+  jenis_ujian: string | null;
+}
+
+export interface PortalMilestone {
+  code: string;
+  title: string;
+  description: string;
+  achieved: boolean;
+  current: number;
+  target: number;
+}
+
+export interface PortalLearningPlan {
+  generated_at: string;
+  timezone: string;
+  murajaah_summary: PortalMurajaahSummary;
+  murajaah_queue: PortalMurajaahQueueItem[];
+  consistency: PortalConsistencySummary;
+  activity_heatmap: PortalActivityDay[];
+  target_progress: PortalTargetProgress | null;
+  focus_mistakes: PortalFocusMistake[];
+  upcoming_ujian: PortalUpcomingUjian[];
+  milestones: PortalMilestone[];
+}
+
+export interface PortalMutasyabihatPair {
+  id: string;
+  surah1: string;
+  surahId1: number;
+  ayat1: number;
+  text1: string;
+  surah2: string;
+  surahId2: number;
+  ayat2: number;
+  text2: string;
+  catatanPerbedaan: string;
+  is_in_hafalan: boolean;
+  source: "CURATED_OR_EXACT_MATCH";
+}
+
+export interface PortalMushafWord {
+  position: number;
+  text_uthmani: string;
+  text_uthmani_tajweed?: string;
+  line_number: number;
+  char_type_name: "word" | "end" | string;
+  verse_key: string;
+  surah_number: number;
+  ayah_number: number;
+}
+
+export interface PortalMushafPage {
+  page: number;
+  mushaf: string;
+  total_pages: number;
+  lines_per_page: number;
+  total_words: number;
+  words: PortalMushafWord[];
+}
+
+export type SelfPracticeRating = "LANCAR" | "RAGU" | "ULANG";
+export type LatihanMaskMode = "normal" | "sembunyi" | "awal_ayat" | "baris";
+export type LatihanSubMode = "mushaf" | "sambung-ayat" | "mutasyabihat";
+
+export interface SelfPracticeSession {
+  id: string;
+  mode: "mushaf" | "sambung-ayat";
+  page: number;
+  surah_id?: number;
+  surah_name?: string;
+  rating: SelfPracticeRating;
+  total_items?: number;
+  lancar_count?: number;
+  completed_at: string;
+}
+
+export interface PracticeLaunchTarget {
+  page: number;
+  surahId?: number;
+  mode?: LatihanSubMode;
+  nonce: number;
 }

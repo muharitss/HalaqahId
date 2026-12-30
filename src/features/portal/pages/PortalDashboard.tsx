@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import {
   BookOpen,
@@ -12,6 +12,8 @@ import {
   Megaphone,
   ShieldCheck,
   ScrollText,
+  GraduationCap,
+  Repeat,
 } from "lucide-react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -27,12 +29,27 @@ import {
   PortalSetoranHistory,
   PortalAbsensiView,
   PortalUjianView,
+  PortalLearningHub,
+  PortalLatihanMandiri,
 } from "../components";
+import type { LatihanSubMode, PracticeLaunchTarget, SelfPracticeSession } from "../types";
+import {
+  getPracticedSurahIdsToday,
+  getTodayPracticeStats,
+  loadPracticeSessions,
+  recordPracticeSession,
+} from "../utils/selfPracticeStorage";
 
 export function PortalDashboard() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("progress");
+  const [activeTab, setActiveTab] = useState("belajar");
+  const [practiceTarget, setPracticeTarget] = useState<PracticeLaunchTarget>({
+    page: 582,
+    mode: "mushaf",
+    nonce: 0,
+  });
+  const [practiceSessions, setPracticeSessions] = useState<SelfPracticeSession[]>([]);
 
   const {
     session,
@@ -58,7 +75,48 @@ export function PortalDashboard() {
     isLoadingIjazah,
     pengumuman = [],
     isLoadingPengumuman,
+    learningPlan,
+    isLoadingLearningPlan,
   } = usePortal();
+
+  const currentSantriName = santri?.nama_santri || session?.santri.nama_santri;
+  const currentNis = santri?.nomor_induk_santri || session?.santri.nomor_induk_santri;
+  const schoolSlug = slug || session?.sekolah.slug || "default";
+  const practiceScopeKey = `${schoolSlug}:${currentNis || session?.santri.id_santri || "anon"}`;
+
+  useEffect(() => {
+    setPracticeSessions(loadPracticeSessions(practiceScopeKey));
+  }, [practiceScopeKey]);
+
+  const practicedTodaySurahs = useMemo(
+    () => getPracticedSurahIdsToday(practiceSessions),
+    [practiceSessions]
+  );
+  const todayPracticeStats = useMemo(
+    () => getTodayPracticeStats(practiceSessions),
+    [practiceSessions]
+  );
+
+  const handleRecordPractice = (
+    entry: Omit<SelfPracticeSession, "id" | "completed_at">
+  ) => {
+    const updated = recordPracticeSession(practiceScopeKey, entry);
+    setPracticeSessions(updated);
+  };
+
+  const handleStartPractice = (target: {
+    page: number;
+    surahId?: number;
+    mode?: LatihanSubMode;
+  }) => {
+    setPracticeTarget((prev) => ({
+      page: target.page,
+      surahId: target.surahId,
+      mode: target.mode || "mushaf",
+      nonce: prev.nonce + 1,
+    }));
+    setActiveTab("latihan");
+  };
 
   // Guard: if unauthenticated, redirect to portal login
   useEffect(() => {
@@ -70,7 +128,7 @@ export function PortalDashboard() {
 
   if (isLoadingSession) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-muted/30 flex items-center justify-center p-4">
         <div className="space-y-3 w-full max-w-md text-center">
           <Skeleton className="h-10 w-10 rounded-full mx-auto" />
           <Skeleton className="h-6 w-48 mx-auto" />
@@ -80,8 +138,6 @@ export function PortalDashboard() {
     );
   }
 
-  const currentSantriName = santri?.nama_santri || session?.santri.nama_santri;
-  const currentNis = santri?.nomor_induk_santri || session?.santri.nomor_induk_santri;
   const halaqahName = santri?.halaqah?.name_halaqah || santri?.halaqah?.nama_halaqah;
   const targetHafalan = santri?.target?.nama_target;
   const waliName = session?.wali.nama_wali;
@@ -139,10 +195,26 @@ export function PortalDashboard() {
 
         {/* Tab Navigation & Content */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
-          <TabsList className="flex flex-wrap sm:grid sm:grid-cols-7 w-full h-auto p-1 bg-muted rounded-xl gap-1">
+          <TabsList className="flex w-full overflow-x-auto sm:flex-wrap h-auto p-1 bg-muted rounded-xl gap-1 justify-start">
+            <TabsTrigger
+              value="belajar"
+              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5 shrink-0"
+            >
+              <GraduationCap className="h-3.5 w-3.5" />
+              <span>Belajar</span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="latihan"
+              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5 shrink-0"
+            >
+              <Repeat className="h-3.5 w-3.5" />
+              <span>Latihan</span>
+            </TabsTrigger>
+
             <TabsTrigger
               value="progress"
-              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5"
+              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5 shrink-0"
             >
               <BookOpen className="h-3.5 w-3.5" />
               <span>Progress</span>
@@ -150,7 +222,7 @@ export function PortalDashboard() {
 
             <TabsTrigger
               value="setoran"
-              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5"
+              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5 shrink-0"
             >
               <History className="h-3.5 w-3.5" />
               <span>Setoran</span>
@@ -158,7 +230,7 @@ export function PortalDashboard() {
 
             <TabsTrigger
               value="absensi"
-              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5"
+              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5 shrink-0"
             >
               <CalendarCheck className="h-3.5 w-3.5" />
               <span>Absensi</span>
@@ -166,7 +238,7 @@ export function PortalDashboard() {
 
             <TabsTrigger
               value="ujian"
-              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5"
+              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5 shrink-0"
             >
               <Award className="h-3.5 w-3.5" />
               <span>Ujian</span>
@@ -174,7 +246,7 @@ export function PortalDashboard() {
 
             <TabsTrigger
               value="rapor"
-              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5"
+              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5 shrink-0"
             >
               <FileText className="h-3.5 w-3.5" />
               <span>Rapor</span>
@@ -182,7 +254,7 @@ export function PortalDashboard() {
 
             <TabsTrigger
               value="ijazah"
-              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5"
+              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5 shrink-0"
             >
               <ScrollText className="h-3.5 w-3.5" />
               <span>Ijazah</span>
@@ -190,17 +262,44 @@ export function PortalDashboard() {
 
             <TabsTrigger
               value="pengumuman"
-              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5"
+              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5 shrink-0"
             >
               <Megaphone className="h-3.5 w-3.5" />
               <span>Info</span>
             </TabsTrigger>
           </TabsList>
 
+          <TabsContent value="belajar" className="mt-0 focus-visible:outline-hidden">
+            <PortalLearningHub
+              learningPlan={learningPlan}
+              isLoading={isLoadingLearningPlan}
+              practicedTodaySurahs={practicedTodaySurahs}
+              todayPracticeStats={todayPracticeStats}
+              onStartPractice={handleStartPractice}
+            />
+          </TabsContent>
+
+          <TabsContent value="latihan" className="mt-0 focus-visible:outline-hidden">
+            <PortalLatihanMandiri
+              initialPage={practiceTarget.page}
+              initialSurahId={practiceTarget.surahId}
+              initialSubMode={practiceTarget.mode}
+              launchNonce={practiceTarget.nonce}
+              focusMistakes={learningPlan?.focus_mistakes || []}
+              murajaahQueue={learningPlan?.murajaah_queue || []}
+              progress={progress}
+              practiceSessions={practiceSessions}
+              onRecordSession={handleRecordPractice}
+            />
+          </TabsContent>
+
           <TabsContent value="progress" className="mt-0 focus-visible:outline-hidden">
             <PortalProgressView
               progress={progress}
               isLoading={isLoadingProgress}
+              onPracticeSurah={(surahId, page) =>
+                handleStartPractice({ page, surahId, mode: "mushaf" })
+              }
             />
           </TabsContent>
 
@@ -210,6 +309,9 @@ export function PortalDashboard() {
               isLoading={isLoadingSetoran}
               page={setoranPage}
               onPageChange={setSetoranPage}
+              onPracticePage={(page, surahId) =>
+                handleStartPractice({ page, surahId, mode: "mushaf" })
+              }
             />
           </TabsContent>
 

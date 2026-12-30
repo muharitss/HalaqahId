@@ -37,7 +37,7 @@ export function PortalLayout({
   const displaySekolah = session?.sekolah.nama_sekolah || "Pesantren / TPQ";
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col antialiased pb-[env(safe-area-inset-bottom)]">
+    <div className="min-h-screen bg-muted/30 text-foreground flex flex-col antialiased pb-[env(safe-area-inset-bottom)]">
       {/* Top Header */}
       <header className="sticky top-0 z-30 bg-background/95 backdrop-blur-sm border-b shadow-xs pt-[env(safe-area-inset-top)]">
         <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
@@ -58,7 +58,7 @@ export function PortalLayout({
                   {displaySekolah}
                 </span>
                 <Badge variant="secondary" className="text-[10px] uppercase font-semibold tracking-wider">
-                  Portal Wali
+                  Portal Santri &amp; Wali
                 </Badge>
               </div>
               {displayName && (

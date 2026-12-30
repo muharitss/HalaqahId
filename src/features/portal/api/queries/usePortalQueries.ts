@@ -13,6 +13,10 @@ export const portalQueryKeys = {
   rapor: () => [...portalQueryKeys.all, "rapor"] as const,
   ijazah: () => [...portalQueryKeys.all, "ijazah"] as const,
   pengumuman: () => [...portalQueryKeys.all, "pengumuman"] as const,
+  learningPlan: () => [...portalQueryKeys.all, "learning-plan"] as const,
+  mutasyabihat: (q?: string) => [...portalQueryKeys.all, "mutasyabihat", q || ""] as const,
+  mushafPage: (page: number, mushaf: string) =>
+    [...portalQueryKeys.all, "mushaf-page", mushaf, page] as const,
 };
 
 const hasPortalToken = (): boolean => {
@@ -96,5 +100,38 @@ export const usePortalPengumuman = (enabled: boolean = true) => {
     queryFn: () => portalService.getPengumuman(),
     enabled: enabled && hasPortalToken(),
     staleTime: 2 * 60 * 1000,
+  });
+};
+
+export const usePortalLearningPlan = (enabled: boolean = true) => {
+  return useQuery({
+    queryKey: portalQueryKeys.learningPlan(),
+    queryFn: () => portalService.getLearningPlan(),
+    enabled: enabled && hasPortalToken(),
+    staleTime: 2 * 60 * 1000,
+  });
+};
+
+export const usePortalMutasyabihat = (q?: string, enabled: boolean = true) => {
+  return useQuery({
+    queryKey: portalQueryKeys.mutasyabihat(q),
+    queryFn: () => portalService.getMutasyabihat(q),
+    enabled: enabled && hasPortalToken(),
+    staleTime: 5 * 60 * 1000,
+  });
+};
+
+export const usePortalMushafPage = (
+  page: number,
+  mushaf: string = "madinah-15",
+  enabled: boolean = true
+) => {
+  return useQuery({
+    queryKey: portalQueryKeys.mushafPage(page, mushaf),
+    queryFn: () => portalService.getMushafPage(page, mushaf),
+    enabled: enabled && page >= 1 && page <= 604,
+    staleTime: Infinity,
+    gcTime: 60 * 60 * 1000,
+    retry: 2,
   });
 };
