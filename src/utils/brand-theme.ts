@@ -3,7 +3,9 @@ import type { UpdateTenantBrandPayload } from "@/features/tenant/types";
 export const DEFAULT_BRAND_NAME = "Halaqah.id";
 export const DEFAULT_PRIMARY_COLOR = "#60a50e";
 export const DEFAULT_SECONDARY_PICKER_COLOR = "#10b981";
-export const DEFAULT_THEME_COLOR = "#0284c7";
+export const LIGHT_SURFACE_THEME_COLOR = "#ffffff";
+export const DARK_SURFACE_THEME_COLOR = "#09090b";
+export const DEFAULT_THEME_COLOR = LIGHT_SURFACE_THEME_COLOR;
 export const LEGACY_DEFAULT_SECONDARY_COLOR = "#fafafa";
 
 export const BRAND_TEXT_LIMITS = {

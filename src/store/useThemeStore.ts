@@ -1,4 +1,8 @@
 import { create } from "zustand";
+import {
+  DARK_SURFACE_THEME_COLOR,
+  LIGHT_SURFACE_THEME_COLOR,
+} from "@/utils/brand-theme";
 
 export type Theme = "dark" | "light" | "system";
 
@@ -33,11 +37,39 @@ export function resolveEffectiveTheme(theme: Theme): "dark" | "light" {
   return theme;
 }
 
+export function getSurfaceThemeColor(effective: "dark" | "light"): string {
+  return effective === "dark" ? DARK_SURFACE_THEME_COLOR : LIGHT_SURFACE_THEME_COLOR;
+}
+
+function syncThemeColorMeta(effective: "dark" | "light") {
+  const doc = window.document;
+  if (!doc || typeof doc.querySelectorAll !== "function") return;
+  const color = getSurfaceThemeColor(effective);
+  const metas = doc.querySelectorAll("meta[name='theme-color']");
+  if (metas.length === 0) {
+    if (doc.head && typeof doc.createElement === "function") {
+      const meta = doc.createElement("meta");
+      meta.setAttribute("name", "theme-color");
+      meta.setAttribute("content", color);
+      doc.head.appendChild(meta);
+    }
+    return;
+  }
+  metas.forEach((meta) => {
+    meta.setAttribute("content", color);
+  });
+}
+
 export const applyTheme = (theme: Theme) => {
   if (typeof window === "undefined") return;
+  const effective = resolveEffectiveTheme(theme);
   const root = window.document.documentElement;
   root.classList.remove("light", "dark");
-  root.classList.add(resolveEffectiveTheme(theme));
+  root.classList.add(effective);
+  if (root.style) {
+    root.style.colorScheme = effective;
+  }
+  syncThemeColorMeta(effective);
 };
 
 export const useThemeStore = create<ThemeState>((set) => ({

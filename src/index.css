@@ -196,6 +196,7 @@
     -moz-osx-font-smoothing: grayscale;
   }
   html {
+    background-color: var(--background);
     transition:
       color 0.3s ease,
       background-color 0.3s ease;

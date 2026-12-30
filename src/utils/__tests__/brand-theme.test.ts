@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
+  DARK_SURFACE_THEME_COLOR,
   DEFAULT_PRIMARY_COLOR,
+  DEFAULT_THEME_COLOR,
+  LIGHT_SURFACE_THEME_COLOR,
   getColorPickerValue,
   getContrastForeground,
   getSafeBrandUrl,
@@ -11,6 +14,14 @@ import {
 } from "../brand-theme";
 
 describe("brand-theme utilities", () => {
+  describe("theme color constants", () => {
+    it("defaults theme color to the light surface background", () => {
+      expect(LIGHT_SURFACE_THEME_COLOR).toBe("#ffffff");
+      expect(DARK_SURFACE_THEME_COLOR).toBe("#09090b");
+      expect(DEFAULT_THEME_COLOR).toBe("#ffffff");
+    });
+  });
+
   describe("normalizeHexColor", () => {
     it("normalizes 6-digit and 3-digit hex colors to lowercase #rrggbb", () => {
       expect(normalizeHexColor("#60A50E")).toBe("#60a50e");

@@ -1,6 +1,7 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import fs from "fs";
 import path from "path";
+import { applyTheme, getSurfaceThemeColor } from "@/store/useThemeStore";
 
 describe("Feature 69: PWA offline page & service worker", () => {
   it("public/offline.html and public/sw.js have valid markup/CSS and exclude authenticated bootstrap cache", () => {
@@ -20,5 +21,62 @@ describe("Feature 69: PWA offline page & service worker", () => {
     expect(swJs).not.toContain("/api/sync/bootstrap");
     expect(swJs).toContain("halaqahid-offline-cache-v3");
     expect(swJs).toContain("status: 503");
+  });
+
+  it("uses surface-blended theme-color in manifest, index.html, and applyTheme", () => {
+    const manifest = JSON.parse(
+      fs.readFileSync(path.resolve(__dirname, "../public/manifest.json"), "utf8")
+    ) as { theme_color?: string };
+    expect(manifest.theme_color).toBe("#ffffff");
+    expect(JSON.stringify(manifest)).not.toMatch(/#0284c7/i);
+
+    const indexHtml = fs.readFileSync(
+      path.resolve(__dirname, "../index.html"),
+      "utf8"
+    );
+    expect(indexHtml).toContain('<meta name="theme-color" content="#ffffff" />');
+    expect(indexHtml).not.toMatch(/#0284c7/i);
+
+    expect(getSurfaceThemeColor("light")).toBe("#ffffff");
+    expect(getSurfaceThemeColor("dark")).toBe("#09090b");
+
+    const classes = new Set<string>();
+    const style: { colorScheme?: string } = {};
+    let metaContent = "#0284c7";
+    const metaStub = {
+      setAttribute: (name: string, value: string) => {
+        if (name === "content") metaContent = value;
+      },
+    };
+    const docStub = {
+      documentElement: {
+        classList: {
+          remove: (...names: string[]) => names.forEach((n) => classes.delete(n)),
+          add: (...names: string[]) => names.forEach((n) => classes.add(n)),
+        },
+        style,
+      },
+      querySelectorAll: (selector: string) =>
+        selector === "meta[name='theme-color']" ? [metaStub] : [],
+      createElement: () => metaStub,
+      head: { appendChild: () => undefined },
+    };
+
+    vi.stubGlobal("window", { document: docStub });
+    try {
+      applyTheme("dark");
+      expect(classes.has("dark")).toBe(true);
+      expect(classes.has("light")).toBe(false);
+      expect(style.colorScheme).toBe("dark");
+      expect(metaContent).toBe("#09090b");
+
+      applyTheme("light");
+      expect(classes.has("light")).toBe(true);
+      expect(classes.has("dark")).toBe(false);
+      expect(style.colorScheme).toBe("light");
+      expect(metaContent).toBe("#ffffff");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

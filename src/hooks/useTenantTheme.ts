@@ -1,7 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useTenant } from "@/store/tenant-context";
 import {
-  DEFAULT_THEME_COLOR,
   LEGACY_DEFAULT_SECONDARY_COLOR,
   getContrastForeground,
   getSafeBrandUrl,
@@ -64,7 +63,6 @@ export function useTenantTheme() {
   const { brand } = useTenant();
   const originalTitleRef = useRef<string | null>(null);
   const didOverrideTitleRef = useRef(false);
-  const originalThemeColorRef = useRef<string | null>(null);
   const savedFaviconsRef = useRef<SavedLinkState[] | null>(null);
 
   // 1. Terapkan warna kustom + kontras foreground WCAG ke CSS variables
@@ -104,26 +102,7 @@ export function useTenantTheme() {
     };
   }, [brand?.warna_primer, brand?.warna_sekunder]);
 
-  // 2. Sinkronkan meta theme-color dengan warna primer tenant
-  useEffect(() => {
-    const meta = document.querySelector("meta[name='theme-color']") as HTMLMetaElement | null;
-    if (!meta) return;
-
-    if (originalThemeColorRef.current === null) {
-      originalThemeColorRef.current = meta.getAttribute("content") || DEFAULT_THEME_COLOR;
-    }
-
-    const primaryHex = normalizeHexColor(brand?.warna_primer);
-    meta.setAttribute("content", primaryHex || originalThemeColorRef.current || DEFAULT_THEME_COLOR);
-
-    return () => {
-      if (originalThemeColorRef.current !== null) {
-        meta.setAttribute("content", originalThemeColorRef.current);
-      }
-    };
-  }, [brand?.warna_primer]);
-
-  // 3. Terapkan nama aplikasi secara dinamis tanpa menimpa halaman publik/SEO
+  // 2. Terapkan nama aplikasi secara dinamis tanpa menimpa halaman publik/SEO
   useEffect(() => {
     const customTitle = brand?.nama_aplikasi?.trim();
 
@@ -148,7 +127,7 @@ export function useTenantTheme() {
     };
   }, [brand?.nama_aplikasi]);
 
-  // 4. Terapkan favicon kustom (update semua icon tags & pulihkan saat reset)
+  // 3. Terapkan favicon kustom (update semua icon tags & pulihkan saat reset)
   useEffect(() => {
     const safeFavicon = getSafeBrandUrl(brand?.favicon_url);
 

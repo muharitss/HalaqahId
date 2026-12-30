@@ -3,7 +3,6 @@ import { Helmet } from "react-helmet-async";
 import { usePublicSeoSettings } from "./usePublicSeoSettings";
 import { getSiteOrigin, isSafeAssetUrl, normalizeLandingPath } from "./seo-utils";
 import { useOptionalTenant } from "@/store/tenant-context";
-import { normalizeHexColor } from "@/utils/brand-theme";
 
 export interface SEOProps {
   title?: string;
@@ -77,9 +76,7 @@ export const SEO: React.FC<SEOProps> = ({
   const tenantCtx = useOptionalTenant();
   const brand = tenantCtx?.brand;
   const brandAppName = brand?.nama_aplikasi?.trim() || null;
-  const brandPrimary = normalizeHexColor(brand?.warna_primer);
   const effectiveSiteName = brandAppName || "Halaqah ID";
-  const effectiveThemeColor = themeColor || brandPrimary || "#0284c7";
 
   const resolvedTitle = title || settings?.seo_site_title || effectiveSiteName;
   const resolvedDescription =
@@ -142,7 +139,7 @@ export const SEO: React.FC<SEOProps> = ({
       <meta name="author" content={author} />
       <meta name="robots" content={robots} />
       <link rel="canonical" href={currentUrl} />
-      <meta name="theme-color" content={effectiveThemeColor} />
+      {themeColor && <meta name="theme-color" content={themeColor} />}
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
       {/* Open Graph Tags */}
