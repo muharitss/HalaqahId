@@ -3,6 +3,13 @@ import { StatusSantri, STATUS_SANTRI_LABELS } from './enums';
 
 export { StatusSantri, STATUS_SANTRI_LABELS };
 
+export type JenisKelamin = "LAKI_LAKI" | "PEREMPUAN";
+
+export const JENIS_KELAMIN_LABELS: Record<JenisKelamin, string> = {
+  LAKI_LAKI: "Laki-laki",
+  PEREMPUAN: "Perempuan",
+};
+
 export interface SantriLevelInfo {
   id_level: number;
   nama_level: string;
@@ -20,7 +27,7 @@ export interface Santri {
   nomor_induk_santri?: string | null;
   status?: StatusSantri;
   nomor_telepon?: string | null;
-  jenis_kelamin?: "L" | "P" | null;
+  jenis_kelamin?: JenisKelamin | null;
   tempat_lahir?: string | null;
   tanggal_lahir?: string | null;
   alamat?: string | null;
@@ -50,36 +57,4 @@ export interface Santri {
     is_primary_contact?: boolean;
     is_primary?: boolean;
   }>;
-}
-
-export interface CreateSantriRequest {
-  nama_santri: string;
-  nomor_induk_santri?: string | null;
-  status?: StatusSantri;
-  nomor_telepon?: string;
-  jenis_kelamin?: "L" | "P" | null;
-  tempat_lahir?: string | null;
-  tanggal_lahir?: string | null;
-  alamat?: string | null;
-  negara_asal?: string | null;
-  catatan_khusus?: string | null;
-  id_target?: number | null;
-  id_level?: number | null;
-  id_halaqah: number;
-}
-
-export interface UpdateSantriRequest {
-  nama_santri?: string;
-  nomor_induk_santri?: string | null;
-  status?: StatusSantri;
-  nomor_telepon?: string;
-  jenis_kelamin?: "L" | "P" | null;
-  tempat_lahir?: string | null;
-  tanggal_lahir?: string | null;
-  alamat?: string | null;
-  negara_asal?: string | null;
-  catatan_khusus?: string | null;
-  id_target?: number | null;
-  id_level?: number | null;
-  id_halaqah?: number;
 }

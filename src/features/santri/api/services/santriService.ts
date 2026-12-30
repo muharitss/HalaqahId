@@ -4,6 +4,8 @@ import {
   type Santri,
   type CreateSantriData,
   type UpdateSantriData,
+  type SantriListQueryParams,
+  type SantriPaginationMeta,
   type RiwayatHalaqahItem,
   type PindahHalaqahRequest,
   type RiwayatAkademikItem,
@@ -23,7 +25,46 @@ export const santriService = {
     }
   },
 
-  // 2. Get Santri List (Auto-Filter berdasarkan role, loops through pages if total > 100)
+  // 2a. Get Santri List Paginated with server-side filters
+  async getPaginated(
+    params: SantriListQueryParams
+  ): Promise<{ data: Santri[]; pagination: SantriPaginationMeta }> {
+    try {
+      const queryParams: Record<string, string | number> = {
+        page: params.page ?? 1,
+        limit: params.limit ?? 10,
+      };
+      if (params.search && params.search.trim()) {
+        queryParams.search = params.search.trim();
+      }
+      if (params.status && params.status !== "ALL") {
+        queryParams.status = params.status;
+      }
+      if (params.id_halaqah && params.id_halaqah !== "ALL") {
+        queryParams.id_halaqah = params.id_halaqah;
+      }
+      if (params.id_level && params.id_level !== "ALL") {
+        queryParams.id_level = params.id_level;
+      }
+      if (params.id_target && params.id_target !== "ALL") {
+        queryParams.id_target = params.id_target;
+      }
+
+      const response = await axiosClient.get("/santri", { params: queryParams });
+      const items: Santri[] = Array.isArray(response.data?.data) ? response.data.data : [];
+      const meta: SantriPaginationMeta = response.data?.pagination ?? {
+        page: Number(queryParams.page),
+        limit: Number(queryParams.limit),
+        total: items.length,
+        totalPages: 1,
+      };
+      return { data: items, pagination: meta };
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal mengambil data santri"));
+    }
+  },
+
+  // 2b. Get Santri List (Auto-Filter berdasarkan role, loops through pages if total > 100)
   async getAll(): Promise<Santri[]> {
     try {
       let page = 1;
@@ -77,7 +118,7 @@ export const santriService = {
       const data = response.data?.data || response.data;
 
       if (data && Array.isArray(data.santri)) {
-        return data.santri.map((s: any) => ({
+        return data.santri.map((s: Santri) => ({
           ...s,
           id_halaqah: s.id_halaqah ?? idHalaqah,
         }));

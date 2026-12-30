@@ -116,19 +116,4 @@ export const halaqahManagementService = {
     const res = await axiosClient.delete<GlobalResponse<null>>(`/halaqah/${idHalaqah}/muhafiz/${muhafizId}`);
     return res.data;
   },
-
-  // Create santri
-  createSantri: async (data: Parameters<typeof santriService.create>[0]) => {
-    return await santriService.create(data);
-  },
-
-  // Update santri
-  updateSantri: async (id: number, data: Parameters<typeof santriService.update>[1]) => {
-    return await santriService.update(id, data);
-  },
-
-  // Delete santri
-  deleteSantri: async (id: number) => {
-    return await santriService.delete(id);
-  }
 };

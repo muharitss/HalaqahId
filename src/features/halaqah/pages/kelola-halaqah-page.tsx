@@ -48,6 +48,12 @@ export function KelolaHalaqahPage() {
   const labelSantri = useTerminology("SANTRI");
   const labelHalaqah = useTerminology("HALAQAH");
 
+  // Memoize preselected halaqah object so SantriModal does not reset on parent re-renders
+  const preselectedSantri = useMemo(
+    () => (selectedHalaqah?.id_halaqah ? { id_halaqah: selectedHalaqah.id_halaqah } : null),
+    [selectedHalaqah?.id_halaqah]
+  );
+
   // Keep drawer santri fresh when halaqah-management refetches
   const liveDrawerSantri = useMemo(() => {
     if (!selectedSantri) return null;
@@ -125,7 +131,7 @@ export function KelolaHalaqahPage() {
       <SantriModal
         isOpen={isSantriModalOpen}
         onClose={() => setIsSantriModalOpen(false)}
-        selectedSantri={{ id_halaqah: selectedHalaqah?.id_halaqah }}
+        selectedSantri={preselectedSantri}
         onSave={handleSaveSantri}
         isAdmin={true}
         halaqahList={halaqahs}

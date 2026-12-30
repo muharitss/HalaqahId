@@ -1,5 +1,5 @@
-export type { Santri } from '@/types/domain/santri';
-export { StatusSantri, STATUS_SANTRI_LABELS } from '@/types/domain/santri';
+export type { Santri, JenisKelamin } from '@/types/domain/santri';
+export { StatusSantri, STATUS_SANTRI_LABELS, JENIS_KELAMIN_LABELS } from '@/types/domain/santri';
 export type { TargetSekolah } from '@/types/domain/target';
 export type {
   SantriWali,
@@ -46,8 +46,8 @@ export interface CreateSantriData {
   nama_santri: string;
   nomor_induk_santri?: string | null;
   status?: import('@/types/domain/santri').StatusSantri;
-  nomor_telepon?: string;
-  jenis_kelamin?: "L" | "P" | null;
+  nomor_telepon?: string | null;
+  jenis_kelamin?: import('@/types/domain/santri').JenisKelamin | null;
   tempat_lahir?: string | null;
   tanggal_lahir?: string | null;
   alamat?: string | null;
@@ -55,10 +55,35 @@ export interface CreateSantriData {
   catatan_khusus?: string | null;
   id_target?: number | null;
   id_level?: number | null;
-  id_halaqah: number;
+  id_halaqah?: number;
 }
 
 export type UpdateSantriData = Partial<CreateSantriData>;
+
+export interface SantriStatusSummary {
+  total: number;
+  aktif: number;
+  cuti: number;
+  lulus: number;
+}
+
+export interface SantriPaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  summary?: SantriStatusSummary;
+}
+
+export interface SantriListQueryParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  status?: string;
+  id_halaqah?: string;
+  id_level?: string;
+  id_target?: string;
+}
 
 export interface RiwayatHalaqahItem {
   id_riwayat: number;

@@ -2,7 +2,12 @@ import { useState, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { halaqahManagementService } from "@/features/halaqah/api/halaqahManagementService";
 import { type Halaqah, type Santri } from "@/features/halaqah/types";
-import type { SantriFormPayload } from "@/features/santri/modules/data-management/components/SantriModal";
+import {
+  santriService,
+  buildCreateSantriPayload,
+  type SantriFormPayload,
+} from "@/features/santri";
+import { getErrorMessage } from "@/utils/error";
 import { toast } from "sonner";
 
 export function useHalaqahManagement() {
@@ -48,6 +53,7 @@ export function useHalaqahManagement() {
 
   const invalidateAll = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ["halaqah-management"] });
+    queryClient.invalidateQueries({ queryKey: ["halaqah"] });
     queryClient.invalidateQueries({ queryKey: ["santri"] });
   }, [queryClient]);
 
@@ -76,30 +82,28 @@ export function useHalaqahManagement() {
 
   const saveSantriMutation = useMutation({
     mutationFn: async (formData: SantriFormPayload) => {
-      const payload = {
-        nama_santri: String(formData.nama_santri),
-        nomor_induk_santri:
-          formData.nomor_induk_santri !== undefined
-            ? formData.nomor_induk_santri
-            : (selectedSantri?.nomor_induk_santri ?? null),
-        status: formData.status !== undefined ? formData.status : (selectedSantri?.status ?? "AKTIF"),
-        nomor_telepon: formData.nomor_telepon ? String(formData.nomor_telepon) : "",
-        jenis_kelamin: formData.jenis_kelamin ?? null,
-        tempat_lahir: formData.tempat_lahir ?? null,
-        tanggal_lahir: formData.tanggal_lahir ?? null,
-        negara_asal: formData.negara_asal ?? null,
-        alamat: formData.alamat ?? null,
-        catatan_khusus: formData.catatan_khusus ?? null,
-        id_target: formData.id_target,
-        id_level: formData.id_level ?? null,
-        id_halaqah: formData.id_halaqah || selectedHalaqah?.id_halaqah || 0,
-      };
+      const payload = buildCreateSantriPayload(
+        selectedSantri?.id_santri
+          ? {
+              ...formData,
+              nomor_induk_santri:
+                formData.nomor_induk_santri !== undefined
+                  ? formData.nomor_induk_santri
+                  : (selectedSantri.nomor_induk_santri ?? null),
+              status:
+                formData.status !== undefined
+                  ? formData.status
+                  : (selectedSantri.status ?? "AKTIF"),
+            }
+          : formData,
+        selectedHalaqah?.id_halaqah
+      );
 
       if (selectedSantri?.id_santri) {
-        await halaqahManagementService.updateSantri(selectedSantri.id_santri, payload);
+        await santriService.update(selectedSantri.id_santri, payload);
         return "update";
       }
-      await halaqahManagementService.createSantri(payload);
+      await santriService.create(payload);
       return "create";
     },
     onSuccess: (type) => {
@@ -109,12 +113,12 @@ export function useHalaqahManagement() {
     },
     onError: (error) => {
       console.error("Error saving santri:", error);
-      toast.error("Gagal menyimpan data santri");
+      toast.error(getErrorMessage(error, "Gagal menyimpan data santri"));
     },
   });
 
   const deleteSantriMutation = useMutation({
-    mutationFn: (id: number) => halaqahManagementService.deleteSantri(id),
+    mutationFn: (id: number) => santriService.delete(id),
     onSuccess: () => {
       toast.success("Santri berhasil dihapus");
       setIsDeleteSantriOpen(false);
@@ -122,7 +126,7 @@ export function useHalaqahManagement() {
     },
     onError: (error) => {
       console.error("Error deleting santri:", error);
-      toast.error("Gagal menghapus santri");
+      toast.error(getErrorMessage(error, "Gagal menghapus santri"));
     },
   });
 

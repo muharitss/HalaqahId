@@ -21,6 +21,7 @@ export const useSantri = () => {
   const invalidateSantri = () => {
     queryClient.invalidateQueries({ queryKey: ["santri"] });
     queryClient.invalidateQueries({ queryKey: ["halaqah"] });
+    queryClient.invalidateQueries({ queryKey: ["halaqah-management"] });
   };
 
   const createMutation = useCreateSantri(invalidateSantri);

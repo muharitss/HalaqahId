@@ -49,7 +49,9 @@ import {
 import {
   type Santri,
   type UpdateSantriData,
+  type JenisKelamin,
   STATUS_SANTRI_LABELS,
+  JENIS_KELAMIN_LABELS,
   type StatusSantri,
 } from "../types";
 import { useUpdateSantri } from "../api";
@@ -98,6 +100,8 @@ function formatDateId(dateString?: string | null): string {
   }
 }
 
+const EMPTY_PROGRAMS: Array<{ id_program: number; nama_program: string }> = [];
+
 export function SantriDetailDrawer({
   isOpen,
   onClose,
@@ -126,7 +130,8 @@ export function SantriDetailDrawer({
   const [catatanKhusus, setCatatanKhusus] = useState("");
 
   const { data: targetList = [] as TargetSekolah[] } = useTargetList();
-  const { data: programList = [] } = useProgramList();
+  const { data: programListData } = useProgramList();
+  const programList = programListData ?? EMPTY_PROGRAMS;
   const activeProgramId = useMemo(() => {
     if (programId) return Number(programId);
     if (santri?.level?.id_program) return santri.level.id_program;
@@ -140,6 +145,7 @@ export function SantriDetailDrawer({
   const queryClient = useQueryClient();
   const updateMutation = useUpdateSantri(() => {
     queryClient.invalidateQueries({ queryKey: ["santri"] });
+    queryClient.invalidateQueries({ queryKey: ["halaqah"] });
     queryClient.invalidateQueries({ queryKey: ["halaqah-management"] });
     toast.success("Profil santri berhasil diperbarui");
     setIsEditing(false);
@@ -162,8 +168,6 @@ export function SantriDetailDrawer({
       setProgramId(
         santri.level?.id_program
           ? String(santri.level.id_program)
-          : programList[0]
-          ? String(programList[0].id_program)
           : ""
       );
       setLevelId(santri.id_level ? String(santri.id_level) : "__none__");
@@ -176,7 +180,15 @@ export function SantriDetailDrawer({
       setAlamat(santri.alamat ?? "");
       setCatatanKhusus(santri.catatan_khusus ?? "");
     }
-  }, [santri, isEditing, programList]);
+  }, [santri, isEditing]);
+
+  useEffect(() => {
+    if (isEditing && !programId && programList.length > 0) {
+      setProgramId(String(programList[0].id_program));
+    }
+  }, [isEditing, programId, programList]);
+
+  const todayIso = new Date().toISOString().slice(0, 10);
 
   if (!santri) return null;
 
@@ -226,10 +238,10 @@ export function SantriDetailDrawer({
       nama_santri: namaSantri.trim(),
       nomor_induk_santri: nis.trim() || null,
       status,
-      nomor_telepon: nomorTelepon.trim(),
+      nomor_telepon: nomorTelepon.trim() || null,
       id_target: targetId === "__none__" ? null : Number(targetId),
       id_level: levelId === "__none__" ? null : Number(levelId),
-      jenis_kelamin: jenisKelamin === "__none__" ? null : (jenisKelamin as "L" | "P"),
+      jenis_kelamin: jenisKelamin === "__none__" ? null : (jenisKelamin as JenisKelamin),
       tempat_lahir: tempatLahir.trim() || null,
       tanggal_lahir: tanggalLahir || null,
       negara_asal: negaraAsal.trim() || null,
@@ -390,8 +402,8 @@ export function SantriDetailDrawer({
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value="__none__">Belum diisi</SelectItem>
-                          <SelectItem value="L">Laki-laki</SelectItem>
-                          <SelectItem value="P">Perempuan</SelectItem>
+                          <SelectItem value="LAKI_LAKI">{JENIS_KELAMIN_LABELS.LAKI_LAKI}</SelectItem>
+                          <SelectItem value="PEREMPUAN">{JENIS_KELAMIN_LABELS.PEREMPUAN}</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>
@@ -423,6 +435,7 @@ export function SantriDetailDrawer({
                       <Input
                         id="edit-tanggal-lahir"
                         type="date"
+                        max={todayIso}
                         value={tanggalLahir}
                         onChange={(e) => setTanggalLahir(e.target.value)}
                         className="h-9"
@@ -635,10 +648,8 @@ export function SantriDetailDrawer({
                         <User className="h-3.5 w-3.5" /> Jenis Kelamin
                       </span>
                       <span className="font-medium text-foreground text-right">
-                        {santri.jenis_kelamin === "L"
-                          ? "Laki-laki"
-                          : santri.jenis_kelamin === "P"
-                          ? "Perempuan"
+                        {santri.jenis_kelamin
+                          ? JENIS_KELAMIN_LABELS[santri.jenis_kelamin] ?? "-"
                           : "-"}
                       </span>
                     </div>

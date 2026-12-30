@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,8 +25,14 @@ import { toast } from "sonner";
 import {
   type Santri,
   type StatusSantri,
+  type JenisKelamin,
   STATUS_SANTRI_LABELS,
+  JENIS_KELAMIN_LABELS,
 } from "@/features/santri/types";
+import {
+  santriFormSchema,
+  type SantriFormPayload,
+} from "@/features/santri/validation/santri.schema";
 import { type Halaqah } from "@/features/halaqah/api/halaqahService";
 import { useTargetList } from "@/features/settings";
 import { useProgramList, useProgramLevels } from "@/features/program/api/queries/useProgramQueries";
@@ -34,21 +40,30 @@ import { TIPE_TARGET_LABELS, SATUAN_TARGET_LABELS, type TargetSekolah } from "@/
 import { Term } from "@/components/ui/Term";
 import { useTerminology } from "@/hooks/useTerminology";
 
-export interface SantriFormPayload {
-  nama_santri: string;
-  nomor_induk_santri?: string | null;
-  status?: StatusSantri;
-  nomor_telepon?: string | null;
-  jenis_kelamin?: "L" | "P" | null;
-  tempat_lahir?: string | null;
-  tanggal_lahir?: string | null;
-  negara_asal?: string | null;
-  alamat?: string | null;
-  catatan_khusus?: string | null;
-  id_target: number | null;
-  id_level?: number | null;
-  id_halaqah: number | undefined;
+export type { SantriFormPayload };
+
+interface ProgramOption {
+  id_program: number;
+  nama_program: string;
 }
+
+interface LevelOption {
+  id_level: number;
+  nama_level: string;
+}
+
+const EMPTY_TARGETS: TargetSekolah[] = [];
+const EMPTY_PROGRAMS: ProgramOption[] = [];
+const EMPTY_LEVELS: LevelOption[] = [];
+
+const BIODATA_FIELDS = new Set([
+  "jenis_kelamin",
+  "tempat_lahir",
+  "tanggal_lahir",
+  "negara_asal",
+  "alamat",
+  "catatan_khusus",
+]);
 
 interface SantriModalProps {
   isOpen: boolean;
@@ -56,6 +71,7 @@ interface SantriModalProps {
   onSave: (data: SantriFormPayload) => void;
   selectedSantri: Partial<Santri> | null;
   isAdmin: boolean;
+  mustSelectHalaqah?: boolean;
   halaqahList: Halaqah[];
   isSubmitting: boolean;
   onPindahHalaqahClick?: (santri: Santri) => void;
@@ -68,6 +84,7 @@ export function SantriModal({
   selectedSantri,
   isSubmitting,
   isAdmin,
+  mustSelectHalaqah,
   halaqahList,
 }: SantriModalProps) {
   const [halaqahId, setHalaqahId] = useState<string>("");
@@ -85,15 +102,30 @@ export function SantriModal({
   const [negaraAsal, setNegaraAsal] = useState("");
   const [alamat, setAlamat] = useState("");
   const [catatanKhusus, setCatatanKhusus] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const { data: targetList = [] as TargetSekolah[], isLoading: isLoadingTargets } = useTargetList();
-  const { data: programList = [] } = useProgramList();
+  const { data: targetListData, isLoading: isLoadingTargets } = useTargetList();
+  const targetList = targetListData ?? EMPTY_TARGETS;
+  const { data: programListData } = useProgramList();
+  const programList: ProgramOption[] = programListData ?? EMPTY_PROGRAMS;
   const activeProgramId = programId ? Number(programId) : programList[0]?.id_program;
-  const { data: levelList = [] } = useProgramLevels(isOpen ? activeProgramId : undefined);
+  const { data: levelListData } = useProgramLevels(isOpen ? activeProgramId : undefined);
+  const levelList: LevelOption[] = levelListData ?? EMPTY_LEVELS;
   const labelSantri = useTerminology("SANTRI");
 
+  const prevOpenRef = useRef(false);
+  const prevSantriIdRef = useRef<number | undefined>(undefined);
+  const prevAutoHalaqahRef = useRef<number | undefined>(undefined);
+
+  const currentSantriId = selectedSantri?.id_santri;
+  const currentAutoHalaqahId = !currentSantriId ? selectedSantri?.id_halaqah : undefined;
+
   useEffect(() => {
-    if (isOpen) {
+    const justOpened = isOpen && !prevOpenRef.current;
+    const santriChanged = isOpen && currentSantriId !== prevSantriIdRef.current;
+    const autoHalaqahChanged = isOpen && currentAutoHalaqahId !== prevAutoHalaqahRef.current;
+
+    if (justOpened || santriChanged || autoHalaqahChanged) {
       setNamaSantri(selectedSantri?.nama_santri ?? "");
       setNomorIndukSantri(selectedSantri?.nomor_induk_santri ?? "");
       setStatus(selectedSantri?.status ?? "AKTIF");
@@ -104,8 +136,8 @@ export function SantriModal({
         selectedSantri?.level?.id_program
           ? String(selectedSantri.level.id_program)
           : programList[0]
-          ? String(programList[0].id_program)
-          : ""
+            ? String(programList[0].id_program)
+            : ""
       );
       setLevelId(selectedSantri?.id_level ? String(selectedSantri.id_level) : "__none__");
       setJenisKelamin(selectedSantri?.jenis_kelamin ?? "__none__");
@@ -126,35 +158,55 @@ export function SantriModal({
             selectedSantri?.catatan_khusus
         )
       );
+      setFieldErrors({});
     }
-  }, [isOpen, selectedSantri, programList]);
+
+    prevOpenRef.current = isOpen;
+    prevSantriIdRef.current = currentSantriId;
+    prevAutoHalaqahRef.current = currentAutoHalaqahId;
+  }, [isOpen, currentSantriId, currentAutoHalaqahId, selectedSantri, programList]);
+
+  useEffect(() => {
+    if (isOpen && !programId && programList.length > 0) {
+      setProgramId(String(programList[0].id_program));
+    }
+  }, [isOpen, programId, programList]);
 
   const isAutoHalaqah = !selectedSantri?.id_santri && Boolean(selectedSantri?.id_halaqah);
   const isEditing = Boolean(selectedSantri?.id_santri);
+  const requiresHalaqahSelect =
+    !isAutoHalaqah && (mustSelectHalaqah ?? (isAdmin || halaqahList.length > 1));
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  const clearFieldError = (field: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const parsedTargetId = targetId === "__none__" ? null : parseInt(targetId, 10);
     const parsedLevelId = levelId === "__none__" ? null : parseInt(levelId, 10);
-    const parsedHalaqahId = halaqahId ? parseInt(halaqahId, 10) : undefined;
+    const explicitHalaqahId = halaqahId ? parseInt(halaqahId, 10) : undefined;
+    const resolvedHalaqahId =
+      explicitHalaqahId && explicitHalaqahId > 0
+        ? explicitHalaqahId
+        : !requiresHalaqahSelect && !isAutoHalaqah && halaqahList.length === 1
+          ? halaqahList[0].id_halaqah
+          : undefined;
 
-    if (!namaSantri.trim()) {
-      toast.error(`Nama ${labelSantri.toLowerCase()} wajib diisi`);
-      return;
-    }
-
-    if (isAdmin && !isAutoHalaqah && (!parsedHalaqahId || parsedHalaqahId <= 0)) {
-      toast.error("Pilih halaqah terlebih dahulu");
-      return;
-    }
-
-    onSave({
-      nama_santri: namaSantri.trim(),
+    const rawCandidate = {
+      nama_santri: namaSantri,
       nomor_induk_santri: nomorIndukSantri.trim() || null,
       status,
-      nomor_telepon: nomorTelepon.trim(),
-      jenis_kelamin: jenisKelamin === "__none__" ? null : (jenisKelamin as "L" | "P"),
+      nomor_telepon: nomorTelepon.trim() || null,
+      jenis_kelamin:
+        jenisKelamin === "__none__" ? null : (jenisKelamin as JenisKelamin),
       tempat_lahir: tempatLahir.trim() || null,
       tanggal_lahir: tanggalLahir || null,
       negara_asal: negaraAsal.trim() || null,
@@ -162,7 +214,51 @@ export function SantriModal({
       catatan_khusus: catatanKhusus.trim() || null,
       id_target: parsedTargetId,
       id_level: parsedLevelId,
-      id_halaqah: parsedHalaqahId,
+      id_halaqah: resolvedHalaqahId,
+    };
+
+    const parsed = santriFormSchema.safeParse(rawCandidate);
+    const nextErrors: Record<string, string> = {};
+
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const key = String(issue.path[0] ?? "form");
+        if (!nextErrors[key]) {
+          nextErrors[key] = issue.message;
+        }
+      }
+    }
+
+    if (requiresHalaqahSelect && (!resolvedHalaqahId || resolvedHalaqahId <= 0)) {
+      nextErrors.id_halaqah = "Pilih halaqah terlebih dahulu";
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      if (Object.keys(nextErrors).some((key) => BIODATA_FIELDS.has(key))) {
+        setShowBiodata(true);
+      }
+      const firstMessage = Object.values(nextErrors)[0];
+      toast.error(firstMessage || `Periksa kembali data ${labelSantri.toLowerCase()}`);
+      return;
+    }
+
+    setFieldErrors({});
+    const valid = parsed.data!;
+    onSave({
+      nama_santri: valid.nama_santri,
+      nomor_induk_santri: valid.nomor_induk_santri || null,
+      status: valid.status,
+      nomor_telepon: valid.nomor_telepon || null,
+      jenis_kelamin: valid.jenis_kelamin ?? null,
+      tempat_lahir: valid.tempat_lahir || null,
+      tanggal_lahir: valid.tanggal_lahir || null,
+      negara_asal: valid.negara_asal || null,
+      alamat: valid.alamat || null,
+      catatan_khusus: valid.catatan_khusus || null,
+      id_target: valid.id_target ?? null,
+      id_level: valid.id_level ?? null,
+      id_halaqah: valid.id_halaqah,
     });
   };
 
@@ -188,16 +284,23 @@ export function SantriModal({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-2">
           <div className="grid gap-2">
             <Label htmlFor="nama_santri">Nama Lengkap *</Label>
             <Input
               id="nama_santri"
               value={namaSantri}
-              onChange={(e) => setNamaSantri(e.target.value)}
+              onChange={(e) => {
+                setNamaSantri(e.target.value);
+                clearFieldError("nama_santri");
+              }}
+              maxLength={150}
               required
               placeholder={`Masukkan nama lengkap ${labelSantri.toLowerCase()}`}
             />
+            {fieldErrors.nama_santri && (
+              <p className="text-xs text-destructive">{fieldErrors.nama_santri}</p>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -208,10 +311,17 @@ export function SantriModal({
               <Input
                 id="nomor_induk_santri"
                 value={nomorIndukSantri}
-                onChange={(e) => setNomorIndukSantri(e.target.value)}
+                onChange={(e) => {
+                  setNomorIndukSantri(e.target.value);
+                  clearFieldError("nomor_induk_santri");
+                }}
+                maxLength={50}
                 placeholder="Auto jika kosong"
                 className="font-mono"
               />
+              {fieldErrors.nomor_induk_santri && (
+                <p className="text-xs text-destructive">{fieldErrors.nomor_induk_santri}</p>
+              )}
             </div>
 
             <div className="grid gap-2">
@@ -237,19 +347,32 @@ export function SantriModal({
             <Input
               id="nomor_telepon"
               value={nomorTelepon}
-              onChange={(e) => setNomorTelepon(e.target.value)}
+              onChange={(e) => {
+                setNomorTelepon(e.target.value);
+                clearFieldError("nomor_telepon");
+              }}
+              maxLength={30}
               type="tel"
               placeholder="Contoh: 08123456789"
             />
+            {fieldErrors.nomor_telepon && (
+              <p className="text-xs text-destructive">{fieldErrors.nomor_telepon}</p>
+            )}
           </div>
 
           {/* Halaqah */}
-          {isAdmin && !isAutoHalaqah && (
+          {requiresHalaqahSelect && (
             <div className="grid gap-2">
               <Label htmlFor="id_halaqah">
                 Pilih <Term code="HALAQAH" /> *
               </Label>
-              <Select value={halaqahId} onValueChange={setHalaqahId}>
+              <Select
+                value={halaqahId}
+                onValueChange={(val) => {
+                  setHalaqahId(val);
+                  clearFieldError("id_halaqah");
+                }}
+              >
                 <SelectTrigger id="id_halaqah">
                   <SelectValue placeholder="Pilih halaqah" />
                 </SelectTrigger>
@@ -261,6 +384,9 @@ export function SantriModal({
                   ))}
                 </SelectContent>
               </Select>
+              {fieldErrors.id_halaqah && (
+                <p className="text-xs text-destructive">{fieldErrors.id_halaqah}</p>
+              )}
             </div>
           )}
 
@@ -295,7 +421,7 @@ export function SantriModal({
                     <SelectValue placeholder="Pilih program" />
                   </SelectTrigger>
                   <SelectContent>
-                    {programList.map((p: { id_program: number; nama_program: string }) => (
+                    {programList.map((p) => (
                       <SelectItem key={p.id_program} value={String(p.id_program)}>
                         {p.nama_program}
                       </SelectItem>
@@ -311,7 +437,7 @@ export function SantriModal({
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="__none__">Belum ditentukan</SelectItem>
-                    {levelList.map((lvl: { id_level: number; nama_level: string }) => (
+                    {levelList.map((lvl) => (
                       <SelectItem key={lvl.id_level} value={String(lvl.id_level)}>
                         {lvl.nama_level}
                       </SelectItem>
@@ -373,16 +499,25 @@ export function SantriModal({
               <div className="px-3.5 pb-3.5 pt-2 border-t grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="grid gap-1.5">
                   <Label htmlFor="create-jk" className="text-xs">Jenis Kelamin</Label>
-                  <Select value={jenisKelamin} onValueChange={setJenisKelamin}>
+                  <Select
+                    value={jenisKelamin}
+                    onValueChange={(val) => {
+                      setJenisKelamin(val);
+                      clearFieldError("jenis_kelamin");
+                    }}
+                  >
                     <SelectTrigger id="create-jk" className="h-9">
                       <SelectValue placeholder="Pilih" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__none__">Belum diisi</SelectItem>
-                      <SelectItem value="L">Laki-laki</SelectItem>
-                      <SelectItem value="P">Perempuan</SelectItem>
+                      <SelectItem value="LAKI_LAKI">{JENIS_KELAMIN_LABELS.LAKI_LAKI}</SelectItem>
+                      <SelectItem value="PEREMPUAN">{JENIS_KELAMIN_LABELS.PEREMPUAN}</SelectItem>
                     </SelectContent>
                   </Select>
+                  {fieldErrors.jenis_kelamin && (
+                    <p className="text-xs text-destructive">{fieldErrors.jenis_kelamin}</p>
+                  )}
                 </div>
 
                 <div className="grid gap-1.5">
@@ -411,10 +546,17 @@ export function SantriModal({
                   <Input
                     id="create-tanggal-lahir"
                     type="date"
+                    max={todayIso}
                     value={tanggalLahir}
-                    onChange={(e) => setTanggalLahir(e.target.value)}
+                    onChange={(e) => {
+                      setTanggalLahir(e.target.value);
+                      clearFieldError("tanggal_lahir");
+                    }}
                     className="h-9"
                   />
+                  {fieldErrors.tanggal_lahir && (
+                    <p className="text-xs text-destructive">{fieldErrors.tanggal_lahir}</p>
+                  )}
                 </div>
 
                 <div className="grid gap-1.5 sm:col-span-2">

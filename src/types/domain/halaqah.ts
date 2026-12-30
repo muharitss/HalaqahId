@@ -1,4 +1,5 @@
 import { JenisHalaqah, PeranMuhafiz } from './enums';
+import type { JenisKelamin } from './santri';
 
 export interface HalaqahMuhafizItem {
   id: number;
@@ -55,7 +56,7 @@ export interface Halaqah {
     nama_santri: string;
     nomor_telepon?: string | null;
     status?: string;
-    jenis_kelamin?: "L" | "P" | null;
+    jenis_kelamin?: JenisKelamin | null;
     tempat_lahir?: string | null;
     tanggal_lahir?: string | null;
     alamat?: string | null;

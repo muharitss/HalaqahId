@@ -21,13 +21,21 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { halaqahManagementService } from "@/features/halaqah/api/halaqahManagementService";
 import { type Halaqah } from "@/features/halaqah/types";
 import { useTargetList } from "@/features/settings";
-import { useSantri, SantriTable, SantriModal } from "../modules";
+import { usePermission } from "@/lib/hooks/usePermission";
+import { SantriTable, SantriModal } from "../modules";
 import type { SantriFormPayload } from "../modules/data-management/components/SantriModal";
-import type { Santri, CreateSantriData, UpdateSantriData } from "../types";
+import { buildCreateSantriPayload } from "../validation/santri.schema";
+import {
+  useSantriPaginated,
+  useCreateSantri,
+  useUpdateSantri,
+  useDeleteSantri,
+} from "../api";
+import type { Santri, UpdateSantriData } from "../types";
 import { useAuth } from "@/features/auth/components/auth-provider";
 import { isKepalaRole } from "@/types/domain/enums";
 import { useTour } from "@/hooks/useTour";
@@ -41,19 +49,14 @@ import { SantriDetailDrawer } from "../components/SantriDetailDrawer";
 import { PindahHalaqahDialog } from "../components/PindahHalaqahDialog";
 import { BatchNaikTahunModal } from "../components/BatchNaikTahunModal";
 
+const EMPTY_SANTRI_LIST: Santri[] = [];
+
 export function KelolaSantriPage() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const isAdmin = Boolean(user?.role && isKepalaRole(user.role));
+  const canCreateAll = usePermission("santri:create-all");
 
-  const {
-    santriList,
-    isLoading,
-    isSubmitting,
-    isDeleting,
-    createSantri,
-    updateSantri,
-    deleteSantri,
-  } = useSantri();
   const labelSantri = useTerminology("SANTRI");
   const labelHalaqah = useTerminology("HALAQAH");
 
@@ -72,10 +75,55 @@ export function KelolaSantriPage() {
 
   // Filters
   const [searchTerm, setSearchTerm] = useState("");
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [halaqahFilter, setHalaqahFilter] = useState<string>("ALL");
   const [levelFilter, setLevelFilter] = useState<string>("ALL");
   const [targetFilter, setTargetFilter] = useState<string>("ALL");
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const [showAll, setShowAll] = useState(false);
+
+  // Debounce search query before calling backend
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearchTerm(searchTerm.trim());
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchTerm]);
+
+  const pageLimit = showAll ? 100 : 10;
+
+  const { data: paginatedData, isLoading } = useSantriPaginated(
+    {
+      page: currentPage,
+      limit: pageLimit,
+      search: debouncedSearchTerm || undefined,
+      status: statusFilter,
+      id_halaqah: isAdmin ? halaqahFilter : undefined,
+      id_level: levelFilter,
+      id_target: targetFilter,
+    },
+    Boolean(user?.id_user)
+  );
+
+  const santriList = paginatedData?.data ?? EMPTY_SANTRI_LIST;
+  const paginationMeta = paginatedData?.pagination;
+  const totalCount = paginationMeta?.total ?? santriList.length;
+  const totalPages = Math.max(1, paginationMeta?.totalPages ?? 1);
+
+  const invalidateSantri = useCallback(() => {
+    queryClient.invalidateQueries({ queryKey: ["santri"] });
+    queryClient.invalidateQueries({ queryKey: ["halaqah"] });
+    queryClient.invalidateQueries({ queryKey: ["halaqah-management"] });
+  }, [queryClient]);
+
+  const createMutation = useCreateSantri();
+  const updateMutation = useUpdateSantri(invalidateSantri);
+  const deleteMutation = useDeleteSantri(invalidateSantri);
+  const isSubmitting = createMutation.isPending || updateMutation.isPending;
+  const isDeleting = deleteMutation.isPending;
 
   // Modals / Drawers
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -83,6 +131,7 @@ export function KelolaSantriPage() {
 
   const [isDetailOpen, setIsDetailOpen] = useState(false);
   const [detailSantriId, setDetailSantriId] = useState<number | null>(null);
+  const [detailSantriFallback, setDetailSantriFallback] = useState<Santri | null>(null);
   const [detailInitialTab, setDetailInitialTab] = useState<"profil" | "wali" | "riwayat" | "akademik">("profil");
 
   const [isPindahDialogOpen, setIsPindahDialogOpen] = useState(false);
@@ -92,30 +141,42 @@ export function KelolaSantriPage() {
 
   const [isBatchNaikTahunOpen, setIsBatchNaikTahunOpen] = useState(false);
   const [selectedSantriIds, setSelectedSantriIds] = useState<number[]>([]);
+  const [selectedSantriMap, setSelectedSantriMap] = useState<Record<number, Santri>>({});
+  const [knownLevels, setKnownLevels] = useState<Record<number, string>>({});
 
-  // Pagination
-  const [currentPage, setCurrentPage] = useState(1);
-  const [showAll, setShowAll] = useState(false);
-
-  const selectedSantriForDetail = useMemo(
-    () => (detailSantriId ? santriList.find((s) => s.id_santri === detailSantriId) ?? null : null),
-    [detailSantriId, santriList]
-  );
-
-  const levelOptions = useMemo(() => {
-    const map = new Map<number, string>();
-    santriList.forEach((s) => {
-      if (s.level?.id_level && s.level?.nama_level) {
-        map.set(s.level.id_level, s.level.nama_level);
-      }
+  useEffect(() => {
+    if (santriList.length === 0) return;
+    setKnownLevels((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      santriList.forEach((s) => {
+        if (s.level?.id_level && s.level?.nama_level && next[s.level.id_level] !== s.level.nama_level) {
+          next[s.level.id_level] = s.level.nama_level;
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
     });
-    return Array.from(map.entries()).map(([id_level, nama_level]) => ({
-      id_level,
-      nama_level,
-    }));
   }, [santriList]);
 
+  const selectedSantriForDetail = useMemo(() => {
+    if (!detailSantriId) return null;
+    return santriList.find((s) => s.id_santri === detailSantriId) ?? detailSantriFallback;
+  }, [detailSantriId, santriList, detailSantriFallback]);
+
+  const levelOptions = useMemo(
+    () =>
+      Object.entries(knownLevels).map(([id, nama_level]) => ({
+        id_level: Number(id),
+        nama_level,
+      })),
+    [knownLevels]
+  );
+
   const stats = useMemo(() => {
+    if (paginationMeta?.summary) {
+      return paginationMeta.summary;
+    }
     let aktif = 0;
     let cuti = 0;
     let lulus = 0;
@@ -125,8 +186,8 @@ export function KelolaSantriPage() {
       else if (st === "CUTI") cuti++;
       else if (st === "LULUS") lulus++;
     });
-    return { total: santriList.length, aktif, cuti, lulus };
-  }, [santriList]);
+    return { total: totalCount, aktif, cuti, lulus };
+  }, [paginationMeta?.summary, santriList, totalCount]);
 
   const steps: DriveStep[] = [
     {
@@ -177,7 +238,7 @@ export function KelolaSantriPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, statusFilter, halaqahFilter, levelFilter, targetFilter]);
+  }, [debouncedSearchTerm, statusFilter, halaqahFilter, levelFilter, targetFilter]);
 
   const hasActiveFilter =
     Boolean(searchTerm.trim()) ||
@@ -188,73 +249,71 @@ export function KelolaSantriPage() {
 
   const handleResetFilters = () => {
     setSearchTerm("");
+    setDebouncedSearchTerm("");
     setStatusFilter("ALL");
     setHalaqahFilter("ALL");
     setLevelFilter("ALL");
     setTargetFilter("ALL");
   };
 
-  const filteredSantri = useMemo(
-    () =>
-      santriList.filter((s: Santri) => {
-        const query = searchTerm.trim().toLowerCase();
-        const matchesSearch =
-          !query ||
-          s.nama_santri.toLowerCase().includes(query) ||
-          (s.nomor_induk_santri && s.nomor_induk_santri.toLowerCase().includes(query)) ||
-          (s.nomor_telepon && s.nomor_telepon.includes(query));
-        const matchesStatus = statusFilter === "ALL" || (s.status ?? "AKTIF") === statusFilter;
-        const matchesHalaqah =
-          !isAdmin || halaqahFilter === "ALL" || String(s.id_halaqah) === halaqahFilter;
-        const matchesLevel =
-          levelFilter === "ALL" ||
-          (levelFilter === "__none__" ? !s.id_level : String(s.id_level) === levelFilter);
-        const matchesTarget =
-          targetFilter === "ALL" ||
-          (targetFilter === "__none__" ? !s.id_target : String(s.id_target) === targetFilter);
-        return matchesSearch && matchesStatus && matchesHalaqah && matchesLevel && matchesTarget;
-      }),
-    [santriList, searchTerm, statusFilter, isAdmin, halaqahFilter, levelFilter, targetFilter]
+  const handleToggleSelect = useCallback(
+    (id: number) => {
+      setSelectedSantriIds((prev) => {
+        if (prev.includes(id)) {
+          setSelectedSantriMap((prevMap) => {
+            const next = { ...prevMap };
+            delete next[id];
+            return next;
+          });
+          return prev.filter((sid) => sid !== id);
+        }
+        const found = santriList.find((s) => s.id_santri === id);
+        if (found) {
+          setSelectedSantriMap((prevMap) => ({ ...prevMap, [id]: found }));
+        }
+        return [...prev, id];
+      });
+    },
+    [santriList]
   );
-
-  const totalPages = useMemo(
-    () => Math.max(1, Math.ceil(filteredSantri.length / 10)),
-    [filteredSantri.length]
-  );
-
-  const displayedSantri = useMemo(
-    () =>
-      showAll
-        ? filteredSantri
-        : filteredSantri.slice((currentPage - 1) * 10, currentPage * 10),
-    [filteredSantri, showAll, currentPage]
-  );
-
-  const handleToggleSelect = useCallback((id: number) => {
-    setSelectedSantriIds((prev) =>
-      prev.includes(id) ? prev.filter((sid) => sid !== id) : [...prev, id]
-    );
-  }, []);
 
   const handleToggleSelectAll = useCallback(() => {
-    const displayedIds = displayedSantri.map((s) => s.id_santri);
+    const displayedIds = santriList.map((s) => s.id_santri);
     const isAllDisplayedSelected =
       displayedIds.length > 0 && displayedIds.every((id) => selectedSantriIds.includes(id));
 
     if (isAllDisplayedSelected) {
       setSelectedSantriIds((prev) => prev.filter((id) => !displayedIds.includes(id)));
+      setSelectedSantriMap((prevMap) => {
+        const next = { ...prevMap };
+        displayedIds.forEach((id) => {
+          delete next[id];
+        });
+        return next;
+      });
     } else {
       setSelectedSantriIds((prev) => Array.from(new Set([...prev, ...displayedIds])));
+      setSelectedSantriMap((prevMap) => {
+        const next = { ...prevMap };
+        santriList.forEach((s) => {
+          next[s.id_santri] = s;
+        });
+        return next;
+      });
     }
-  }, [displayedSantri, selectedSantriIds]);
+  }, [santriList, selectedSantriIds]);
 
   const selectedSantriObjects = useMemo(
-    () => santriList.filter((s: Santri) => selectedSantriIds.includes(s.id_santri)),
-    [santriList, selectedSantriIds]
+    () =>
+      selectedSantriIds
+        .map((id) => santriList.find((s) => s.id_santri === id) ?? selectedSantriMap[id])
+        .filter((s): s is Santri => Boolean(s)),
+    [selectedSantriIds, santriList, selectedSantriMap]
   );
 
   const handleViewDetail = useCallback((santri: Santri, tab: "profil" | "wali" | "riwayat" | "akademik" = "profil") => {
     setDetailSantriId(santri.id_santri);
+    setDetailSantriFallback(santri);
     setDetailInitialTab(tab);
     setIsDetailOpen(true);
   }, []);
@@ -267,12 +326,18 @@ export function KelolaSantriPage() {
   const handleConfirmDelete = async () => {
     if (!deletingSantri) return;
     try {
-      await deleteSantri(deletingSantri.id_santri);
+      await deleteMutation.mutateAsync(deletingSantri.id_santri);
       toast.success(`${labelSantri} ${deletingSantri.nama_santri} berhasil dihapus`);
       setSelectedSantriIds((prev) => prev.filter((id) => id !== deletingSantri.id_santri));
+      setSelectedSantriMap((prevMap) => {
+        const next = { ...prevMap };
+        delete next[deletingSantri.id_santri];
+        return next;
+      });
       if (detailSantriId === deletingSantri.id_santri) {
         setIsDetailOpen(false);
         setDetailSantriId(null);
+        setDetailSantriFallback(null);
       }
       setDeletingSantri(null);
     } catch (err: unknown) {
@@ -281,27 +346,16 @@ export function KelolaSantriPage() {
   };
 
   const handleSave = async (data: SantriFormPayload) => {
-    const payload: CreateSantriData = {
-      nama_santri: data.nama_santri,
-      nomor_induk_santri: data.nomor_induk_santri || null,
-      status: data.status || "AKTIF",
-      nomor_telepon: data.nomor_telepon || "",
-      jenis_kelamin: data.jenis_kelamin ?? null,
-      tempat_lahir: data.tempat_lahir ?? null,
-      tanggal_lahir: data.tanggal_lahir ?? null,
-      negara_asal: data.negara_asal ?? null,
-      alamat: data.alamat ?? null,
-      catatan_khusus: data.catatan_khusus ?? null,
-      id_target: data.id_target,
-      id_level: data.id_level ?? null,
-      id_halaqah: data.id_halaqah || 0,
-    };
+    const payload = buildCreateSantriPayload(data);
     try {
       if (selectedSantri) {
-        await updateSantri(selectedSantri.id_santri, payload as UpdateSantriData);
+        await updateMutation.mutateAsync({
+          id: selectedSantri.id_santri,
+          data: payload as UpdateSantriData,
+        });
         toast.success(`Data ${labelSantri.toLowerCase()} berhasil diperbarui`);
       } else {
-        await createSantri(payload);
+        await createMutation.mutateAsync(payload);
         toast.success(`${labelSantri} baru berhasil ditambahkan`);
       }
       setIsModalOpen(false);
@@ -513,7 +567,10 @@ export function KelolaSantriPage() {
                 size="sm"
                 variant="ghost"
                 className="h-8 text-xs text-muted-foreground"
-                onClick={() => setSelectedSantriIds([])}
+                onClick={() => {
+                  setSelectedSantriIds([]);
+                  setSelectedSantriMap({});
+                }}
               >
                 Batal Pilih
               </Button>
@@ -523,7 +580,7 @@ export function KelolaSantriPage() {
 
         <div data-tour="kelola-santri-table">
           <SantriTable
-            data={displayedSantri}
+            data={santriList}
             searchTerm={searchTerm}
             hasActiveFilter={hasActiveFilter}
             onResetFilter={handleResetFilters}
@@ -541,18 +598,19 @@ export function KelolaSantriPage() {
         </div>
 
         {/* Pagination */}
-        {filteredSantri.length > 10 && (
+        {totalCount > 10 && (
           <div className="p-4 border-t flex flex-col sm:flex-row items-center justify-between gap-4 bg-muted/10">
             <div className="text-xs text-muted-foreground">
               {showAll ? (
                 <span>
-                  Menampilkan semua <strong>{filteredSantri.length}</strong> {labelSantri.toLowerCase()}
+                  Menampilkan <strong>{santriList.length}</strong> dari <strong>{totalCount}</strong>{" "}
+                  {labelSantri.toLowerCase()}
                 </span>
               ) : (
                 <span>
-                  Menampilkan <strong>{Math.min((currentPage - 1) * 10 + 1, filteredSantri.length)}</strong> -{" "}
-                  <strong>{Math.min(currentPage * 10, filteredSantri.length)}</strong> dari{" "}
-                  <strong>{filteredSantri.length}</strong> {labelSantri.toLowerCase()}
+                  Menampilkan <strong>{Math.min((currentPage - 1) * pageLimit + 1, totalCount)}</strong> -{" "}
+                  <strong>{Math.min(currentPage * pageLimit, totalCount)}</strong> dari{" "}
+                  <strong>{totalCount}</strong> {labelSantri.toLowerCase()}
                 </span>
               )}
             </div>
@@ -566,10 +624,10 @@ export function KelolaSantriPage() {
                   setCurrentPage(1);
                 }}
               >
-                {showAll ? "Batasi 10 per Halaman" : "Tampilkan Semua"}
+                {showAll ? "Batasi 10 per Halaman" : "Tampilkan hingga 100"}
               </Button>
 
-              {!showAll && totalPages > 1 && (
+              {totalPages > 1 && (
                 <div className="flex items-center gap-2 ml-2">
                   <Button
                     variant="outline"
@@ -609,6 +667,7 @@ export function KelolaSantriPage() {
         onSave={handleSave}
         selectedSantri={selectedSantri}
         isAdmin={isAdmin}
+        mustSelectHalaqah={canCreateAll || halaqahList.length > 1}
         halaqahList={halaqahList}
         isSubmitting={isSubmitting}
       />
@@ -619,6 +678,7 @@ export function KelolaSantriPage() {
         onClose={() => {
           setIsDetailOpen(false);
           setDetailSantriId(null);
+          setDetailSantriFallback(null);
         }}
         santri={selectedSantriForDetail}
         halaqahList={halaqahList}
@@ -675,6 +735,7 @@ export function KelolaSantriPage() {
           halaqahList={halaqahList}
           onSuccess={() => {
             setSelectedSantriIds([]);
+            setSelectedSantriMap({});
           }}
         />
       )}
