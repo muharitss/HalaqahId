@@ -38,7 +38,7 @@
     <script>
       (function () {
         try {
-          var stored = localStorage.getItem("app-theme");
+          var stored = localStorage.getItem("app-theme-v2");
           var pref = stored === "dark" || stored === "light" || stored === "system" ? stored : "system";
           var isDark = pref === "dark" || (pref === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
           var effective = isDark ? "dark" : "light";

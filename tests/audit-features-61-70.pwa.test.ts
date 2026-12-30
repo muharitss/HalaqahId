@@ -5,6 +5,7 @@ import {
   applyTheme,
   getSurfaceThemeColor,
   resolveEffectiveTheme,
+  syncSystemTheme,
   useThemeStore,
 } from "@/store/useThemeStore";
 
@@ -110,7 +111,55 @@ describe("Feature 69: PWA offline page & service worker", () => {
       path.resolve(__dirname, "../index.html"),
       "utf8"
     );
-    expect(indexHtml).toContain('localStorage.getItem("app-theme")');
+    expect(indexHtml).toContain('localStorage.getItem("app-theme-v2")');
     expect(indexHtml).toContain("prefers-color-scheme: dark");
+  });
+
+  it("syncSystemTheme updates effectiveTheme and DOM only when theme is system", () => {
+    let prefersDark = false;
+    const classes = new Set<string>();
+    let metaContent = "#ffffff";
+    const metaStub = {
+      setAttribute: (name: string, value: string) => {
+        if (name === "content") metaContent = value;
+      },
+    };
+    const docStub = {
+      documentElement: {
+        classList: {
+          remove: (...names: string[]) => names.forEach((n) => classes.delete(n)),
+          add: (...names: string[]) => names.forEach((n) => classes.add(n)),
+        },
+        style: {} as { colorScheme?: string },
+      },
+      querySelectorAll: (selector: string) =>
+        selector === "meta[name='theme-color']" ? [metaStub] : [],
+      createElement: () => metaStub,
+      head: { appendChild: () => undefined },
+    };
+
+    vi.stubGlobal("window", {
+      document: docStub,
+      matchMedia: () => ({ matches: prefersDark }),
+    });
+
+    try {
+      useThemeStore.setState({ theme: "system", effectiveTheme: "light" });
+      prefersDark = true;
+      syncSystemTheme();
+      expect(useThemeStore.getState().effectiveTheme).toBe("dark");
+      expect(classes.has("dark")).toBe(true);
+      expect(metaContent).toBe("#09090b");
+
+      useThemeStore.setState({ theme: "light", effectiveTheme: "light" });
+      prefersDark = true;
+      metaContent = "#ffffff";
+      syncSystemTheme();
+      expect(useThemeStore.getState().effectiveTheme).toBe("light");
+      expect(metaContent).toBe("#ffffff");
+    } finally {
+      useThemeStore.setState({ theme: "system", effectiveTheme: "light" });
+      vi.unstubAllGlobals();
+    }
   });
 });
