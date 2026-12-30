@@ -5,6 +5,7 @@ import { JuzDistributionChart } from "../components/JuzDistributionChart";
 import { KepalaMuhafidzKpiCards } from "../components/KepalaMuhafidzKpiCards";
 import { AlfaStudentsTableCard } from "../components/AlfaStudentsTableCard";
 import { RecentSetoranTimelineCard } from "../components/RecentSetoranTimelineCard";
+import { HalaqahPerformanceMatrixCard } from "../components/HalaqahPerformanceMatrixCard";
 import { LaporanChartSection } from "@/features/setoran/modules/laporan";
 import { useDashboardData } from "../hooks/useDashboardData";
 import { Trophy, BookOpen, AlertCircle, Building2, RefreshCw } from "lucide-react";
@@ -206,6 +207,9 @@ export function KepalaMuhafidzDashboard() {
           />
         </div>
       </div>
+
+      {/* ── ANALITIK KINERJA LINTAS HALAQAH & DETEKSI DINI ───────────────── */}
+      <HalaqahPerformanceMatrixCard schoolId={user?.id_sekolah} />
 
       {/* ── DETAIL DISTRIBUSI LAPORAN SECTION ───────────────────────────── */}
       {!loading && !isError && (
