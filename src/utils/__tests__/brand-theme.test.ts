@@ -6,6 +6,7 @@ import {
   getSafeBrandUrl,
   isSafeBrandUrl,
   normalizeHexColor,
+  resolveHeaderBrandLogo,
   validateTenantBrandPayload,
 } from "../brand-theme";
 
@@ -100,6 +101,79 @@ describe("brand-theme utilities", () => {
       expect(
         validateTenantBrandPayload({ copyright_text: "a".repeat(256) })
       ).toMatch(/255/);
+    });
+  });
+
+  describe("resolveHeaderBrandLogo", () => {
+    it("uses activeSekolah logo_url and nama_sekolah when userSchoolId matches and URL is valid", () => {
+      expect(
+        resolveHeaderBrandLogo({
+          userSchoolId: 7,
+          activeSekolah: {
+            id_sekolah: 7,
+            nama_sekolah: " Pesantren Al-Hikmah ",
+            logo_url: " https://cdn.example.com/school.png ",
+          },
+          brand: {
+            logo_url: "https://cdn.example.com/tenant.png",
+            nama_aplikasi: "Halaqah.id",
+          },
+        })
+      ).toEqual({
+        src: "https://cdn.example.com/school.png",
+        alt: "Pesantren Al-Hikmah",
+      });
+    });
+
+    it("falls back to brand logo when activeSekolah logo_url is null, empty, whitespace, or unsafe", () => {
+      const brand = {
+        logo_url: "https://cdn.example.com/tenant.png",
+        nama_aplikasi: "Portal Tenant",
+      };
+
+      for (const logo_url of [null, "", "   ", "javascript:alert(1)"]) {
+        expect(
+          resolveHeaderBrandLogo({
+            userSchoolId: 7,
+            activeSekolah: { id_sekolah: 7, nama_sekolah: "Sekolah A", logo_url },
+            brand,
+          })
+        ).toEqual({
+          src: "https://cdn.example.com/tenant.png",
+          alt: "Portal Tenant",
+        });
+      }
+    });
+
+    it("ignores activeSekolah when userSchoolId is null/undefined or mismatches", () => {
+      const activeSekolah = {
+        id_sekolah: 7,
+        nama_sekolah: "Sekolah A",
+        logo_url: "https://cdn.example.com/school.png",
+      };
+      const brand = {
+        logo_url: "https://cdn.example.com/tenant.png",
+        nama_aplikasi: "Halaqah.id",
+      };
+
+      for (const userSchoolId of [null, undefined, 8]) {
+        expect(
+          resolveHeaderBrandLogo({ userSchoolId, activeSekolah, brand })
+        ).toEqual({
+          src: "https://cdn.example.com/tenant.png",
+          alt: "Halaqah.id",
+        });
+      }
+    });
+
+    it("returns null src and default alt when neither school nor brand has a valid logo", () => {
+      expect(
+        resolveHeaderBrandLogo({
+          userSchoolId: 7,
+          activeSekolah: { id_sekolah: 7, nama_sekolah: "Sekolah A", logo_url: null },
+          brand: null,
+        })
+      ).toEqual({ src: null, alt: "Logo" });
     });
   });
 });

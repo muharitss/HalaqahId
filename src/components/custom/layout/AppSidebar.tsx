@@ -24,7 +24,7 @@ import { useAuth } from "@/features/auth/components/auth-provider";
 import { useExitImpersonation } from "@/features/auth/hooks/useExitImpersonation";
 import { getInitials } from "@/features/profil/utils/format-initials";
 import { useTenant } from "@/store/tenant-context";
-import { DEFAULT_BRAND_NAME } from "@/utils/brand-theme";
+import { DEFAULT_BRAND_NAME, resolveHeaderBrandLogo } from "@/utils/brand-theme";
 import { resolveTerminologyLabel } from "@/hooks/useTerminology";
 import {
   getNavigationGroups,
@@ -53,11 +53,16 @@ function formatRoleLabel(role?: Role): string {
 }
 
 export function AppSidebar() {
-  const { user, logout, isImpersonating } = useAuth();
+  const { user, activeSekolah, logout, isImpersonating } = useAuth();
   const handleBackToSuperadmin = useExitImpersonation();
   const { brand, terminology } = useTenant();
   const location = useLocation();
   const { isMobile, setOpenMobile, state, toggleSidebar } = useSidebar();
+  const headerLogo = resolveHeaderBrandLogo({
+    userSchoolId: user?.id_sekolah,
+    activeSekolah,
+    brand,
+  });
 
   const isPlatformSuperadmin = isPlatformSuperadminUser(user);
   const navGroups = useMemo(
@@ -101,8 +106,8 @@ export function AppSidebar() {
           )}
         >
           <BrandLogo
-            src={brand?.logo_url}
-            alt={brand?.nama_aplikasi || "Logo"}
+            src={headerLogo.src}
+            alt={headerLogo.alt}
             className="h-full w-full bg-background"
             fallback={
               <div className="flex h-full w-full items-center justify-center bg-primary text-primary-foreground">

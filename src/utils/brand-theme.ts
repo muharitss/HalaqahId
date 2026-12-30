@@ -91,6 +91,34 @@ export function getSafeBrandUrl(value?: string | null): string | null {
   return isSafeBrandUrl(trimmed) ? trimmed : null;
 }
 
+export function resolveHeaderBrandLogo(params: {
+  userSchoolId?: number | null;
+  activeSekolah?: {
+    id_sekolah: number;
+    nama_sekolah?: string | null;
+    logo_url?: string | null;
+  } | null;
+  brand?: {
+    logo_url?: string | null;
+    nama_aplikasi?: string | null;
+  } | null;
+}): { src: string | null; alt: string } {
+  const schoolLogo =
+    params.userSchoolId && params.activeSekolah?.id_sekolah === params.userSchoolId
+      ? getSafeBrandUrl(params.activeSekolah.logo_url)
+      : null;
+  if (schoolLogo) {
+    return {
+      src: schoolLogo,
+      alt: params.activeSekolah?.nama_sekolah?.trim() || params.brand?.nama_aplikasi || "Logo",
+    };
+  }
+  return {
+    src: getSafeBrandUrl(params.brand?.logo_url),
+    alt: params.brand?.nama_aplikasi || "Logo",
+  };
+}
+
 export function getColorPickerValue(
   value?: string | null,
   fallback: string = DEFAULT_PRIMARY_COLOR

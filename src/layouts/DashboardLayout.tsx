@@ -22,15 +22,20 @@ import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/ui/BrandLogo";
 import { useTenant } from "@/store/tenant-context";
-import { DEFAULT_BRAND_NAME } from "@/utils/brand-theme";
+import { DEFAULT_BRAND_NAME, resolveHeaderBrandLogo } from "@/utils/brand-theme";
 import { useIsMobile } from "@/utils/use-mobile";
 import { cn } from "@/lib/utils";
 
 export default function DashboardLayout() {
-  const { user, isImpersonating } = useAuth();
+  const { user, activeSekolah, isImpersonating } = useAuth();
   const exitImpersonation = useExitImpersonation();
   const { brand } = useTenant();
   const isMobile = useIsMobile();
+  const headerLogo = resolveHeaderBrandLogo({
+    userSchoolId: user?.id_sekolah,
+    activeSekolah,
+    brand,
+  });
 
   return (
     <SidebarProvider>
@@ -47,8 +52,8 @@ export default function DashboardLayout() {
             {isMobile ? (
               <>
                 <BrandLogo
-                  src={brand?.logo_url}
-                  alt={brand?.nama_aplikasi || "Logo"}
+                  src={headerLogo.src}
+                  alt={headerLogo.alt}
                   className="h-9 w-9 rounded-lg bg-background border shadow-xs shrink-0"
                   fallback={
                     <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
