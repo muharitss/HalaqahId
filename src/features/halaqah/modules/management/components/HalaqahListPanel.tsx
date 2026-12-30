@@ -1,5 +1,15 @@
 import { useState, useMemo, useEffect } from "react";
-import { Search, Users, UserCheck, MoreVertical, Edit2, Trash2, UserPlus, ChevronRight } from "lucide-react";
+import {
+  Search,
+  Users,
+  Clock,
+  MoreVertical,
+  Edit2,
+  Trash2,
+  UserPlus,
+  ChevronRight,
+  AlertCircle,
+} from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +24,6 @@ import {
 import { PermissionGate } from "@/components/ui/PermissionGate";
 import { Term } from "@/components/ui/Term";
 import { useTerminology } from "@/hooks/useTerminology";
-import { RoleBadge } from "@/features/halaqah/components";
 import type { Halaqah, Santri } from "@/features/halaqah/types";
 import { cn } from "@/lib/utils";
 
@@ -29,7 +38,38 @@ export interface HalaqahListPanelProps {
   onManageMuhafiz?: (halaqah: Halaqah) => void;
 }
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
+
+const JENIS_FILTERS = [
+  { value: "ALL", label: "Semua" },
+  { value: "TAHFIDZ", label: "Tahfidz" },
+  { value: "BACAAN", label: "Bacaan" },
+  { value: "INTENSIF", label: "Intensif" },
+] as const;
+
+export function getJenisLabel(jenis?: string): string {
+  switch (jenis) {
+    case "BACAAN":
+      return "Bacaan";
+    case "INTENSIF":
+      return "Intensif";
+    case "TAHFIDZ":
+    default:
+      return "Tahfidz";
+  }
+}
+
+export function getJenisBadgeClass(jenis?: string): string {
+  switch (jenis) {
+    case "BACAAN":
+      return "bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300 border-blue-200 dark:border-blue-900/50";
+    case "INTENSIF":
+      return "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 border-amber-200 dark:border-amber-900/50";
+    case "TAHFIDZ":
+    default:
+      return "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900/50";
+  }
+}
 
 export interface PrimaryMuhafizCandidate {
   id_user: number;
@@ -62,27 +102,29 @@ export function HalaqahListPanel({
   onAddSantri,
   onEdit,
   onDelete,
-  onManageMuhafiz,
 }: HalaqahListPanelProps) {
   const [searchTerm, setSearchTerm] = useState("");
+  const [jenisFilter, setJenisFilter] = useState<string>("ALL");
   const [currentPage, setCurrentPage] = useState(1);
   const labelHalaqah = useTerminology("HALAQAH");
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [halaqahs.length, searchTerm]);
+  }, [halaqahs.length, searchTerm, jenisFilter]);
 
   const filteredHalaqahs = useMemo(() => {
     const term = searchTerm.toLowerCase().trim();
-    if (!term) return halaqahs;
     return halaqahs.filter((h) => {
+      const matchesJenis = jenisFilter === "ALL" || (h.jenis || "TAHFIDZ") === jenisFilter;
+      if (!matchesJenis) return false;
+      if (!term) return true;
       const nameMatch = h.name_halaqah.toLowerCase().includes(term);
       const muhafizMatch =
         (h.muhafiz?.name || "").toLowerCase().includes(term) ||
         (h.muhafiz_list || []).some((m) => m.name.toLowerCase().includes(term));
       return nameMatch || muhafizMatch;
     });
-  }, [halaqahs, searchTerm]);
+  }, [halaqahs, searchTerm, jenisFilter]);
 
   const totalPages = Math.ceil(filteredHalaqahs.length / PAGE_SIZE);
   const displayedHalaqahs = filteredHalaqahs.slice(
@@ -98,8 +140,30 @@ export function HalaqahListPanel({
           placeholder={`Cari ${labelHalaqah.toLowerCase()} atau muhafiz...`}
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="pl-9 bg-card"
+          className="pl-9 h-9 bg-card text-xs sm:text-sm"
         />
+      </div>
+
+      {/* Jenis filter chips */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {JENIS_FILTERS.map((f) => {
+          const active = jenisFilter === f.value;
+          return (
+            <button
+              key={f.value}
+              type="button"
+              onClick={() => setJenisFilter(f.value)}
+              className={cn(
+                "px-2.5 py-1 rounded-md text-xs font-medium transition-colors border",
+                active
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-card text-muted-foreground border-border hover:bg-muted/50 hover:text-foreground"
+              )}
+            >
+              {f.label}
+            </button>
+          );
+        })}
       </div>
 
       <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
@@ -118,7 +182,10 @@ export function HalaqahListPanel({
           displayedHalaqahs.map((h) => {
             const isSelected = selectedHalaqahId === h.id_halaqah;
             const santriCount = santriMap[h.id_halaqah]?.length ?? h.total_santri ?? 0;
+            const sesiCount = h.sesi_halaqahs?.length ?? 0;
+            const activeTeam = (h.muhafiz_list || []).filter((m) => m.is_active !== false);
             const primaryMuhafiz = selectPrimaryMuhafiz(h.muhafiz_list, h.muhafiz);
+            const extraCount = Math.max(0, activeTeam.length - 1);
 
             return (
               <div
@@ -133,81 +200,83 @@ export function HalaqahListPanel({
                   }
                 }}
                 className={cn(
-                  "group relative p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-3",
+                  "group relative p-3 rounded-lg border text-left transition-all cursor-pointer flex items-start justify-between gap-2.5",
                   isSelected
-                    ? "bg-primary/5 border-primary shadow-xs ring-1 ring-primary/40"
+                    ? "bg-primary/5 border-primary ring-1 ring-primary/30"
                     : "bg-card hover:bg-muted/40 hover:border-muted-foreground/30 border-border"
                 )}
               >
-                <div
-                  className={cn(
-                    "h-10 w-10 rounded-lg flex items-center justify-center font-bold text-sm shrink-0 transition-colors",
-                    isSelected
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-primary/10 text-primary group-hover:bg-primary/20"
-                  )}
-                >
-                  {h.name_halaqah.charAt(0).toUpperCase()}
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
+                <div className="flex-1 min-w-0 space-y-1.5">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <h4 className="font-semibold text-sm truncate text-foreground">
                       {h.name_halaqah}
                     </h4>
-                    {isSelected && (
-                      <Badge variant="secondary" className="text-[10px] h-4.5 px-1.5 py-0 font-medium">
-                        Aktif
-                      </Badge>
+                    <Badge
+                      variant="outline"
+                      className={cn("text-[10px] px-1.5 py-0 font-medium", getJenisBadgeClass(h.jenis))}
+                    >
+                      {getJenisLabel(h.jenis)}
+                    </Badge>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground truncate">
+                    {primaryMuhafiz ? (
+                      <>
+                        <span className="truncate">{primaryMuhafiz.name}</span>
+                        {extraCount > 0 && (
+                          <span className="text-[10px] font-medium px-1.5 py-0 rounded bg-muted text-foreground shrink-0">
+                            +{extraCount}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-400 font-medium">
+                        <AlertCircle className="h-3 w-3 shrink-0" />
+                        Belum ada muhafiz
+                      </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1 truncate">
-                    <span className="flex items-center gap-1 shrink-0 font-medium">
-                      <Users className="h-3.5 w-3.5" />
-                      <span>{santriCount}</span>
+
+                  <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+                    <span className="inline-flex items-center gap-1">
+                      <Users className="h-3 w-3" />
+                      {santriCount} santri
                     </span>
-                    <span>•</span>
-                    <span className="truncate">
-                      {primaryMuhafiz ? primaryMuhafiz.name : "Tanpa Muhafiz"}
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="h-3 w-3" />
+                      {sesiCount} sesi
                     </span>
-                    {primaryMuhafiz?.peran && (
-                      <RoleBadge role={primaryMuhafiz.peran} />
-                    )}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-0.5 shrink-0">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                        className="h-7 w-7 text-muted-foreground hover:text-foreground"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <MoreVertical className="h-4 w-4" />
+                        <MoreVertical className="h-3.5 w-3.5" />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-48" onClick={(e) => e.stopPropagation()}>
+                    <DropdownMenuContent
+                      align="end"
+                      className="w-44"
+                      onClick={(e) => e.stopPropagation()}
+                    >
                       <DropdownMenuLabel>Aksi {labelHalaqah}</DropdownMenuLabel>
                       <DropdownMenuSeparator />
-                      {onManageMuhafiz && (
-                        <PermissionGate permission="halaqah.update">
-                          <DropdownMenuItem onClick={() => onManageMuhafiz(h)} className="cursor-pointer">
-                            <UserCheck className="mr-2 h-4 w-4" />
-                            <span>Kelola <Term code="MUHAFIZ" /></span>
-                          </DropdownMenuItem>
-                        </PermissionGate>
-                      )}
                       <PermissionGate permission="santri.create">
                         <DropdownMenuItem onClick={() => onAddSantri(h)} className="cursor-pointer">
-                          <UserPlus className="mr-2 h-4 w-4" />
+                          <UserPlus className="mr-2 h-3.5 w-3.5" />
                           <span>Tambah <Term code="SANTRI" /></span>
                         </DropdownMenuItem>
                       </PermissionGate>
                       <PermissionGate permission="halaqah.update">
                         <DropdownMenuItem onClick={() => onEdit(h)} className="cursor-pointer">
-                          <Edit2 className="mr-2 h-4 w-4" />
+                          <Edit2 className="mr-2 h-3.5 w-3.5" />
                           <span>Edit {labelHalaqah}</span>
                         </DropdownMenuItem>
                       </PermissionGate>
@@ -217,7 +286,7 @@ export function HalaqahListPanel({
                           onClick={() => onDelete(h)}
                           className="cursor-pointer text-destructive focus:text-destructive"
                         >
-                          <Trash2 className="mr-2 h-4 w-4" />
+                          <Trash2 className="mr-2 h-3.5 w-3.5" />
                           <span>Hapus {labelHalaqah}</span>
                         </DropdownMenuItem>
                       </PermissionGate>
@@ -227,7 +296,9 @@ export function HalaqahListPanel({
                   <ChevronRight
                     className={cn(
                       "h-4 w-4 transition-colors",
-                      isSelected ? "text-primary" : "text-muted-foreground/40 group-hover:text-muted-foreground"
+                      isSelected
+                        ? "text-primary"
+                        : "text-muted-foreground/40 group-hover:text-muted-foreground"
                     )}
                   />
                 </div>
@@ -235,9 +306,9 @@ export function HalaqahListPanel({
             );
           })
         ) : (
-          <div className="flex min-h-[160px] flex-col items-center justify-center rounded-xl border border-dashed p-6 text-center bg-card">
+          <div className="flex min-h-[140px] flex-col items-center justify-center rounded-lg border border-dashed p-6 text-center bg-card">
             <p className="text-xs text-muted-foreground">
-              Tidak ada {labelHalaqah.toLowerCase()} yang sesuai pencarian.
+              Tidak ada {labelHalaqah.toLowerCase()} yang sesuai filter.
             </p>
           </div>
         )}

@@ -1,18 +1,16 @@
-import { useState } from "react";
+import { useMemo } from "react";
 import { useHalaqahManagement, BuatHalaqah, DaftarHalaqah, EditHalaqah, DeleteHalaqah } from "../modules";
-import { HalaqahMuhafizManager } from "../components";
-import { SantriModal } from "@/features/santri";
+import { SantriModal, SantriDetailDrawer, PindahHalaqahDialog } from "@/features/santri";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertTriangle, ArrowRightLeft, Shield } from "lucide-react";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Term } from "@/components/ui/Term";
 import { useTerminology } from "@/hooks/useTerminology";
 import { PermissionGate } from "@/components/ui/PermissionGate";
@@ -27,31 +25,38 @@ export function KelolaHalaqahPage() {
     isEditHalaqahOpen,
     isDeleteHalaqahOpen,
     isSantriModalOpen,
+    isDetailDrawerOpen,
     isDeleteSantriOpen,
     isMoveSantriOpen,
-    isMuhafizModalOpen,
     isSubmitting,
     setSelectedHalaqah,
     setSelectedSantri,
     setIsEditHalaqahOpen,
     setIsDeleteHalaqahOpen,
     setIsSantriModalOpen,
+    setIsDetailDrawerOpen,
     setIsDeleteSantriOpen,
     setIsMoveSantriOpen,
-    setIsMuhafizModalOpen,
     fetchData,
+    invalidateAll,
     handleOpenEditSantri,
-    handleOpenManageMuhafiz,
     handleSaveSantri,
     handleDeleteSantriConfirm,
-    handleMoveSantriConfirm,
     handleHalaqahSuccess,
   } = useHalaqahManagement();
 
   const labelSantri = useTerminology("SANTRI");
   const labelHalaqah = useTerminology("HALAQAH");
 
-  const [targetHalaqahId, setTargetHalaqahId] = useState<string>("");
+  // Keep drawer santri fresh when halaqah-management refetches
+  const liveDrawerSantri = useMemo(() => {
+    if (!selectedSantri) return null;
+    for (const list of Object.values(santriMap)) {
+      const found = list.find((s) => s.id_santri === selectedSantri.id_santri);
+      if (found) return found;
+    }
+    return selectedSantri;
+  }, [selectedSantri, santriMap]);
 
   return (
     <div className="w-full space-y-6">
@@ -61,7 +66,7 @@ export function KelolaHalaqahPage() {
             Kelola <Term code="HALAQAH" />
           </h3>
           <p className="text-sm text-muted-foreground mt-1 mb-0">
-            Atur pembagian kelompok {labelHalaqah.toLowerCase()}, penugasan pengampu, dan anggota {labelSantri.toLowerCase()}.
+            Atur pembagian kelompok {labelHalaqah.toLowerCase()}, tim pengampu, jadwal sesi, dan anggota {labelSantri.toLowerCase()}.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -71,7 +76,7 @@ export function KelolaHalaqahPage() {
         </div>
       </div>
 
-      <DaftarHalaqah 
+      <DaftarHalaqah
         halaqahs={halaqahs}
         santriMap={santriMap}
         isLoading={isLoadingHalaqah}
@@ -82,131 +87,103 @@ export function KelolaHalaqahPage() {
           setSelectedSantri(null);
           setIsSantriModalOpen(true);
         }}
-        onEdit={(h) => { setSelectedHalaqah(h); setIsEditHalaqahOpen(true); }}
-        onDelete={(h) => { setSelectedHalaqah(h); setIsDeleteHalaqahOpen(true); }}
-        onMoveSantri={(s) => { setSelectedSantri(s); setTargetHalaqahId(""); setIsMoveSantriOpen(true); }}
+        onEdit={(h) => {
+          setSelectedHalaqah(h);
+          setIsEditHalaqahOpen(true);
+        }}
+        onDelete={(h) => {
+          setSelectedHalaqah(h);
+          setIsDeleteHalaqahOpen(true);
+        }}
+        onMoveSantri={(s) => {
+          setSelectedSantri(s);
+          setIsMoveSantriOpen(true);
+        }}
         onEditSantri={handleOpenEditSantri}
-        onDeleteSantri={(s) => { setSelectedSantri(s); setIsDeleteSantriOpen(true); }}
-        onManageMuhafiz={handleOpenManageMuhafiz}
+        onDeleteSantri={(s) => {
+          setSelectedSantri(s);
+          setIsDeleteSantriOpen(true);
+        }}
+        onRefresh={invalidateAll}
       />
 
-      <EditHalaqah 
+      <EditHalaqah
         isOpen={isEditHalaqahOpen}
         onClose={() => setIsEditHalaqahOpen(false)}
         halaqah={selectedHalaqah}
         onSuccess={handleHalaqahSuccess}
       />
 
-      <DeleteHalaqah 
+      <DeleteHalaqah
         isOpen={isDeleteHalaqahOpen}
         onClose={() => setIsDeleteHalaqahOpen(false)}
         halaqah={selectedHalaqah}
         onSuccess={handleHalaqahSuccess}
       />
 
+      {/* Create Santri Modal */}
       <SantriModal
         isOpen={isSantriModalOpen}
         onClose={() => setIsSantriModalOpen(false)}
-        selectedSantri={selectedSantri || { id_halaqah: selectedHalaqah?.id_halaqah }}
+        selectedSantri={{ id_halaqah: selectedHalaqah?.id_halaqah }}
         onSave={handleSaveSantri}
         isAdmin={true}
         halaqahList={halaqahs}
         isSubmitting={isSubmitting}
       />
 
-      <Dialog open={isDeleteSantriOpen} onOpenChange={(open) => !open && setIsDeleteSantriOpen(false)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600">
-              <AlertTriangle className="h-5 w-5" />
-              Hapus <Term code="SANTRI" />
-            </DialogTitle>
-            <DialogDescription className="pt-2">
-              Apakah Anda yakin ingin menghapus {labelSantri.toLowerCase()} <strong>{selectedSantri?.nama_santri}</strong>?
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="mt-4">
-            <Button variant="outline" onClick={() => setIsDeleteSantriOpen(false)} disabled={isSubmitting}>Batal</Button>
-            <Button variant="destructive" onClick={handleDeleteSantriConfirm} disabled={isSubmitting}>
-              {isSubmitting ? "Menghapus..." : `Hapus ${labelSantri}`}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={isMoveSantriOpen} onOpenChange={(open) => !open && setIsMoveSantriOpen(false)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <ArrowRightLeft className="h-5 w-5 text-primary" />
-              Pindah <Term code="HALAQAH" /> <Term code="SANTRI" />
-            </DialogTitle>
-            <DialogDescription className="pt-2">
-              Pilih {labelHalaqah.toLowerCase()} baru untuk <strong>{selectedSantri?.nama_santri}</strong>.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4">
-            <Select value={targetHalaqahId} onValueChange={setTargetHalaqahId}>
-              <SelectTrigger>
-                <SelectValue placeholder={`Pilih ${labelHalaqah.toLowerCase()} tujuan...`} />
-              </SelectTrigger>
-              <SelectContent>
-                {halaqahs.map((h) => (
-                  <SelectItem key={h.id_halaqah} value={h.id_halaqah.toString()} disabled={h.id_halaqah === selectedSantri?.id_halaqah}>
-                    {h.name_halaqah}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsMoveSantriOpen(false)} disabled={isSubmitting}>Batal</Button>
-            <Button onClick={() => handleMoveSantriConfirm(selectedSantri!.id_santri, parseInt(targetHalaqahId, 10))} disabled={!targetHalaqahId || isSubmitting}>
-              {isSubmitting ? "Menyimpan..." : "Pindah"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={isMuhafizModalOpen}
-        onOpenChange={(open) => {
-          setIsMuhafizModalOpen(open);
-          if (!open) fetchData();
+      {/* Unified Santri Detail Drawer */}
+      <SantriDetailDrawer
+        isOpen={isDetailDrawerOpen}
+        onClose={() => setIsDetailDrawerOpen(false)}
+        santri={liveDrawerSantri}
+        halaqahList={halaqahs}
+        onPindahHalaqahClick={(s) => {
+          setSelectedSantri(s);
+          setIsMoveSantriOpen(true);
         }}
+        onUpdated={() => {
+          invalidateAll();
+        }}
+      />
+
+      {/* Official Pindah Halaqah Dialog (records mutasi history & reason) */}
+      <PindahHalaqahDialog
+        isOpen={isMoveSantriOpen}
+        onClose={() => {
+          setIsMoveSantriOpen(false);
+        }}
+        santri={selectedSantri}
+        halaqahList={halaqahs}
+        onSuccess={() => {
+          invalidateAll();
+        }}
+      />
+
+      <AlertDialog
+        open={isDeleteSantriOpen}
+        onOpenChange={(open) => !open && setIsDeleteSantriOpen(false)}
       >
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Shield className="h-5 w-5 text-primary" />
-              Kelola <Term code="MUHAFIZ" />: {selectedHalaqah?.name_halaqah}
-            </DialogTitle>
-            <DialogDescription>
-              Atur tim muhafiz penanggung jawab (Utama, Pendamping, atau Pengganti).
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-2">
-            {selectedHalaqah && (
-              <HalaqahMuhafizManager
-                idHalaqah={selectedHalaqah.id_halaqah}
-                initialMuhafiz={selectedHalaqah.muhafiz_list}
-                fallbackMuhafiz={selectedHalaqah.muhafiz}
-              />
-            )}
-          </div>
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setIsMuhafizModalOpen(false);
-                fetchData();
-              }}
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus <Term code="SANTRI" />?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Apakah Anda yakin ingin menghapus {labelSantri.toLowerCase()}{" "}
+              <strong className="text-foreground">{selectedSantri?.nama_santri}</strong>?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isSubmitting}>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteSantriConfirm}
+              disabled={isSubmitting}
+              className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
             >
-              Tutup
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+              {isSubmitting ? "Menghapus..." : `Hapus ${labelSantri}`}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

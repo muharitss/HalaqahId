@@ -60,11 +60,14 @@ export const useSantri = () => {
     }
   };
 
-  const isLoading = isLoadingSantri || createMutation.isPending || updateMutation.isPending || deleteMutation.isPending || pindahMutation.isPending;
+  const isSubmitting = createMutation.isPending || updateMutation.isPending || pindahMutation.isPending;
+  const isDeleting = deleteMutation.isPending;
 
   return {
     santriList,
-    isLoading,
+    isLoading: isLoadingSantri,
+    isSubmitting,
+    isDeleting,
     error: error ? error.message : null,
     
     loadSantri,

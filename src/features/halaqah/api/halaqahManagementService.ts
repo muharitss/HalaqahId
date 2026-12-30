@@ -7,6 +7,7 @@ import type {
   HalaqahMuhafiz,
   AssignHalaqahMuhafizRequest,
   UpdateHalaqahMuhafizRequest,
+  JenisHalaqah,
 } from "@/types";
 
 export const halaqahManagementService = {
@@ -50,13 +51,13 @@ export const halaqahManagementService = {
     }
   },
 
-  createHalaqah: async (data: { name_halaqah: string; id_muhafiz: number; id_sesis?: number[] }): Promise<GlobalResponse<Halaqah>> => {
+  createHalaqah: async (data: { name_halaqah: string; id_muhafiz: number; jenis?: JenisHalaqah; id_sesis?: number[] }): Promise<GlobalResponse<Halaqah>> => {
     const res = await axiosClient.post<GlobalResponse<Halaqah>>("/halaqah", data);
     return res.data;
   },
 
   // Update halaqah
-  updateHalaqah: async (id: number, data: { name_halaqah?: string; id_muhafiz?: number; id_sesis?: number[] }): Promise<GlobalResponse<Halaqah>> => {
+  updateHalaqah: async (id: number, data: { name_halaqah?: string; id_muhafiz?: number; jenis?: JenisHalaqah; id_sesis?: number[] }): Promise<GlobalResponse<Halaqah>> => {
     const res = await axiosClient.patch<GlobalResponse<Halaqah>>(`/halaqah/${id}`, data);
     return res.data;
   },

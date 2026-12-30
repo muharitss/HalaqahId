@@ -8,6 +8,8 @@ export interface User {
   email: string;
   password?: string;
   role: Role;
+  status?: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+  created_at?: string;
   is_verified: boolean;
   id_sekolah?: number | null;
   id_tenant?: number | null;

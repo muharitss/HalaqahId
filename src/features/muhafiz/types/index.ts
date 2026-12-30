@@ -1,6 +1,14 @@
 import type { User as DomainUser } from '@/types';
 import type { StatusKehadiran } from '@/types/domain/enums';
 
+export interface MuhafizHalaqahAssignment {
+  id_halaqah: number;
+  name_halaqah: string;
+  peran: "UTAMA" | "PENDAMPING" | "PENGGANTI";
+  tanggal_selesai?: string | null;
+  sesi_ids: number[];
+}
+
 export interface Muhafiz extends DomainUser {
   halaqah?: {
     id_halaqah: number;
@@ -13,6 +21,7 @@ export interface Muhafiz extends DomainUser {
       id_sesi: number;
     }[];
   } | null;
+  halaqah_assignments?: MuhafizHalaqahAssignment[];
 }
 
 export type AbsensiStatus = StatusKehadiran;

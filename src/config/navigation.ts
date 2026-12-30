@@ -398,6 +398,16 @@ export function getNavigationGroups(
             ],
           },
           {
+            id: "santri",
+            label: "Kelola Santri",
+            termCode: "SANTRI",
+            termPrefix: "Kelola ",
+            path: "/kepala-muhafidz/santri",
+            icon: Users,
+            permission: "santri:view-all",
+            keywords: "siswa murid peserta biodata wali nis naik level",
+          },
+          {
             id: "akademik-program",
             label: "Akademik & Program",
             path: "/kepala-muhafidz/program",

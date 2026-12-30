@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { getErrorMessage } from "@/utils/error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -10,42 +11,52 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useQuery } from "@tanstack/react-query";
 import { halaqahManagementService } from "@/features/halaqah/api/halaqahManagementService";
 import { type Halaqah } from "@/features/halaqah/types";
+import { useTargetList } from "@/features/settings";
 import { useSantri, SantriTable, SantriModal } from "../modules";
-import type { Santri, CreateSantriData, UpdateSantriData, StatusSantri } from "../types";
+import type { SantriFormPayload } from "../modules/data-management/components/SantriModal";
+import type { Santri, CreateSantriData, UpdateSantriData } from "../types";
 import { useAuth } from "@/features/auth/components/auth-provider";
-import { Role } from "@/types/domain/enums";
+import { isKepalaRole } from "@/types/domain/enums";
 import { useTour } from "@/hooks/useTour";
 import { type DriveStep } from "driver.js";
-import { HelpCircle, Users, Plus, Search, Filter, GraduationCap } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { HelpCircle, Plus, Search, GraduationCap, RotateCcw } from "lucide-react";
 
 import { Term } from "@/components/ui/Term";
 import { useTerminology } from "@/hooks/useTerminology";
 import { PermissionGate } from "@/components/ui/PermissionGate";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
-import { SantriWaliSection } from "../components/SantriWaliSection";
-import { SantriDetailModal } from "../components/SantriDetailModal";
+import { SantriDetailDrawer } from "../components/SantriDetailDrawer";
 import { PindahHalaqahDialog } from "../components/PindahHalaqahDialog";
 import { BatchNaikTahunModal } from "../components/BatchNaikTahunModal";
 
 export function KelolaSantriPage() {
   const { user } = useAuth();
-  const isAdmin = user?.role === Role.SUPERADMIN || user?.role === Role.ADMIN || user?.role === Role.KOORDINATOR_TAHFIZ;
-  
-  const { santriList, isLoading, createSantri, updateSantri, deleteSantri } = useSantri();
+  const isAdmin = Boolean(user?.role && isKepalaRole(user.role));
+
+  const {
+    santriList,
+    isLoading,
+    isSubmitting,
+    isDeleting,
+    createSantri,
+    updateSantri,
+    deleteSantri,
+  } = useSantri();
   const labelSantri = useTerminology("SANTRI");
   const labelHalaqah = useTerminology("HALAQAH");
 
-  // Halaqah list for filtering & relations
   const { data: halaqahList = [] } = useQuery<Halaqah[]>({
     queryKey: ["halaqah", "all-list"],
     queryFn: async () => {
@@ -56,69 +67,104 @@ export function KelolaSantriPage() {
       }
     },
   });
-  
+
+  const { data: targetList = [] } = useTargetList();
+
+  // Filters
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [halaqahFilter, setHalaqahFilter] = useState<string>("ALL");
+  const [levelFilter, setLevelFilter] = useState<string>("ALL");
+  const [targetFilter, setTargetFilter] = useState<string>("ALL");
+
+  // Modals / Drawers
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedSantri, setSelectedSantri] = useState<Santri | null>(null);
 
-  // Detail & Riwayat modal state
-  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
-  const [selectedSantriForDetail, setSelectedSantriForDetail] = useState<Santri | null>(null);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [detailSantriId, setDetailSantriId] = useState<number | null>(null);
+  const [detailInitialTab, setDetailInitialTab] = useState<"profil" | "wali" | "riwayat" | "akademik">("profil");
 
-  // Pindah halaqah dialog state
   const [isPindahDialogOpen, setIsPindahDialogOpen] = useState(false);
   const [selectedSantriForPindah, setSelectedSantriForPindah] = useState<Santri | null>(null);
 
-  // Wali dialog standalone state
-  const [isWaliModalOpen, setIsWaliModalOpen] = useState(false);
-  const [selectedSantriForWali, setSelectedSantriForWali] = useState<Santri | null>(null);
+  const [deletingSantri, setDeletingSantri] = useState<Santri | null>(null);
 
-  // Batch naik tahun state
   const [isBatchNaikTahunOpen, setIsBatchNaikTahunOpen] = useState(false);
   const [selectedSantriIds, setSelectedSantriIds] = useState<number[]>([]);
 
-  // Pagination states
+  // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const [showAll, setShowAll] = useState(false);
+
+  const selectedSantriForDetail = useMemo(
+    () => (detailSantriId ? santriList.find((s) => s.id_santri === detailSantriId) ?? null : null),
+    [detailSantriId, santriList]
+  );
+
+  const levelOptions = useMemo(() => {
+    const map = new Map<number, string>();
+    santriList.forEach((s) => {
+      if (s.level?.id_level && s.level?.nama_level) {
+        map.set(s.level.id_level, s.level.nama_level);
+      }
+    });
+    return Array.from(map.entries()).map(([id_level, nama_level]) => ({
+      id_level,
+      nama_level,
+    }));
+  }, [santriList]);
+
+  const stats = useMemo(() => {
+    let aktif = 0;
+    let cuti = 0;
+    let lulus = 0;
+    santriList.forEach((s) => {
+      const st = s.status ?? "AKTIF";
+      if (st === "AKTIF") aktif++;
+      else if (st === "CUTI") cuti++;
+      else if (st === "LULUS") lulus++;
+    });
+    return { total: santriList.length, aktif, cuti, lulus };
+  }, [santriList]);
 
   const steps: DriveStep[] = [
     {
       element: '[data-tour="kelola-santri-header"]',
       popover: {
         title: `Kelola ${labelSantri}`,
-        description: `lihat dan kelola daftar ${labelSantri.toLowerCase()} aktif di ${labelHalaqah.toLowerCase()} Anda.`,
+        description: `Lihat dan kelola daftar ${labelSantri.toLowerCase()} aktif di ${labelHalaqah.toLowerCase()}.`,
         side: "bottom",
-        align: "start"
-      }
+        align: "start",
+      },
     },
     {
       element: '[data-tour="kelola-santri-add-btn"]',
       popover: {
         title: `Tambah ${labelSantri} Baru`,
-        description: `daftarkan ${labelSantri.toLowerCase()} baru ke ${labelHalaqah.toLowerCase()} Anda dan tentukan nama, NIS, nomor telepon orang tua, dan target hafalan.`,
+        description: `Daftarkan ${labelSantri.toLowerCase()} baru dengan NIS, level, target hafalan, dan biodata.`,
         side: "bottom",
-        align: "end"
-      }
+        align: "end",
+      },
     },
     {
       element: '[data-tour="kelola-santri-search-bar"]',
       popover: {
-        title: `Cari Nama & NIS ${labelSantri}`,
-        description: `Ketikkan nama atau NIS ${labelSantri.toLowerCase()} di sini untuk menyaring tabel secara instan.`,
+        title: `Cari & Filter ${labelSantri}`,
+        description: `Saring berdasarkan nama, NIS, status, ${labelHalaqah.toLowerCase()}, level, atau target.`,
         side: "bottom",
-        align: "start"
-      }
+        align: "start",
+      },
     },
     {
       element: '[data-tour="kelola-santri-table"]',
       popover: {
-        title: `Tabel Data ${labelSantri} `,
-        description: `Menampilkan NIS, profil ${labelSantri.toLowerCase()}, status, nama ${labelHalaqah.toLowerCase()}, target aktif, serta opsi aksi.`,
+        title: `Daftar ${labelSantri}`,
+        description: `Klik baris untuk membuka panel detail berisi biodata, data wali, mutasi halaqah, dan riwayat akademik.`,
         side: "top",
-        align: "center"
-      }
-    }
+        align: "center",
+      },
+    },
   ];
 
   const { restartTour } = useTour({
@@ -126,27 +172,49 @@ export function KelolaSantriPage() {
     steps,
     userId: user?.id_user,
     autoStart: true,
-    ready: !isLoading
+    ready: !isLoading,
   });
 
-  // Reset page when search term or status filter changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, statusFilter]);
+  }, [searchTerm, statusFilter, halaqahFilter, levelFilter, targetFilter]);
+
+  const hasActiveFilter =
+    Boolean(searchTerm.trim()) ||
+    statusFilter !== "ALL" ||
+    halaqahFilter !== "ALL" ||
+    levelFilter !== "ALL" ||
+    targetFilter !== "ALL";
+
+  const handleResetFilters = () => {
+    setSearchTerm("");
+    setStatusFilter("ALL");
+    setHalaqahFilter("ALL");
+    setLevelFilter("ALL");
+    setTargetFilter("ALL");
+  };
 
   const filteredSantri = useMemo(
     () =>
       santriList.filter((s: Santri) => {
-        const query = searchTerm.toLowerCase();
+        const query = searchTerm.trim().toLowerCase();
         const matchesSearch =
+          !query ||
           s.nama_santri.toLowerCase().includes(query) ||
           (s.nomor_induk_santri && s.nomor_induk_santri.toLowerCase().includes(query)) ||
           (s.nomor_telepon && s.nomor_telepon.includes(query));
-        const matchesStatus =
-          statusFilter === "ALL" || (s.status ?? "AKTIF") === statusFilter;
-        return matchesSearch && matchesStatus;
+        const matchesStatus = statusFilter === "ALL" || (s.status ?? "AKTIF") === statusFilter;
+        const matchesHalaqah =
+          !isAdmin || halaqahFilter === "ALL" || String(s.id_halaqah) === halaqahFilter;
+        const matchesLevel =
+          levelFilter === "ALL" ||
+          (levelFilter === "__none__" ? !s.id_level : String(s.id_level) === levelFilter);
+        const matchesTarget =
+          targetFilter === "ALL" ||
+          (targetFilter === "__none__" ? !s.id_target : String(s.id_target) === targetFilter);
+        return matchesSearch && matchesStatus && matchesHalaqah && matchesLevel && matchesTarget;
       }),
-    [santriList, searchTerm, statusFilter]
+    [santriList, searchTerm, statusFilter, isAdmin, halaqahFilter, levelFilter, targetFilter]
   );
 
   const totalPages = useMemo(
@@ -185,14 +253,10 @@ export function KelolaSantriPage() {
     [santriList, selectedSantriIds]
   );
 
-  const handleEdit = useCallback((santri: Santri) => {
-    setSelectedSantri(santri);
-    setIsModalOpen(true);
-  }, []);
-
-  const handleViewDetail = useCallback((santri: Santri) => {
-    setSelectedSantriForDetail(santri);
-    setIsDetailModalOpen(true);
+  const handleViewDetail = useCallback((santri: Santri, tab: "profil" | "wali" | "riwayat" | "akademik" = "profil") => {
+    setDetailSantriId(santri.id_santri);
+    setDetailInitialTab(tab);
+    setIsDetailOpen(true);
   }, []);
 
   const handlePindahHalaqah = useCallback((santri: Santri) => {
@@ -200,40 +264,36 @@ export function KelolaSantriPage() {
     setIsPindahDialogOpen(true);
   }, []);
 
-  const handleManageWali = useCallback((santri: Santri) => {
-    setSelectedSantriForWali(santri);
-    setIsWaliModalOpen(true);
-  }, []);
-
-  const handleDelete = useCallback(
-    async (santri: Santri) => {
-      if (!confirm(`Yakin ingin menghapus ${labelSantri.toLowerCase()} ${santri.nama_santri}?`)) {
-        return;
+  const handleConfirmDelete = async () => {
+    if (!deletingSantri) return;
+    try {
+      await deleteSantri(deletingSantri.id_santri);
+      toast.success(`${labelSantri} ${deletingSantri.nama_santri} berhasil dihapus`);
+      setSelectedSantriIds((prev) => prev.filter((id) => id !== deletingSantri.id_santri));
+      if (detailSantriId === deletingSantri.id_santri) {
+        setIsDetailOpen(false);
+        setDetailSantriId(null);
       }
-      try {
-        await deleteSantri(santri.id_santri);
-        toast.success(`${labelSantri} ${santri.nama_santri} berhasil dihapus`);
-      } catch (err: unknown) {
-        toast.error(getErrorMessage(err, `Gagal menghapus ${labelSantri.toLowerCase()}`));
-      }
-    },
-    [deleteSantri, labelSantri]
-  );
+      setDeletingSantri(null);
+    } catch (err: unknown) {
+      toast.error(getErrorMessage(err, `Gagal menghapus ${labelSantri.toLowerCase()}`));
+    }
+  };
 
-  const handleSave = async (data: {
-    nama_santri: string;
-    nomor_induk_santri?: string | null;
-    status?: StatusSantri;
-    nomor_telepon?: string | null;
-    id_target: number | null;
-    id_halaqah: number | undefined;
-  }) => {
+  const handleSave = async (data: SantriFormPayload) => {
     const payload: CreateSantriData = {
       nama_santri: data.nama_santri,
       nomor_induk_santri: data.nomor_induk_santri || null,
       status: data.status || "AKTIF",
       nomor_telepon: data.nomor_telepon || "",
+      jenis_kelamin: data.jenis_kelamin ?? null,
+      tempat_lahir: data.tempat_lahir ?? null,
+      tanggal_lahir: data.tanggal_lahir ?? null,
+      negara_asal: data.negara_asal ?? null,
+      alamat: data.alamat ?? null,
+      catatan_khusus: data.catatan_khusus ?? null,
       id_target: data.id_target,
+      id_level: data.id_level ?? null,
       id_halaqah: data.id_halaqah || 0,
     };
     try {
@@ -251,14 +311,13 @@ export function KelolaSantriPage() {
     }
   };
 
-  const handleCloseModal = () => {
-    setIsModalOpen(false);
-    setSelectedSantri(null);
-  };
-
   return (
     <div className="w-full space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4" data-tour="kelola-santri-header">
+      {/* Header */}
+      <div
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        data-tour="kelola-santri-header"
+      >
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0">
@@ -275,34 +334,32 @@ export function KelolaSantriPage() {
             </Button>
           </div>
           <p className="text-sm text-muted-foreground mt-1 mb-0">
-            Kelola data {labelSantri.toLowerCase()}, penempatan {labelHalaqah.toLowerCase()}, dan status akademik.
+            Kelola biodata, wali, penempatan <Term code="HALAQAH" />, serta riwayat akademik {labelSantri.toLowerCase()}.
           </p>
         </div>
+
         <div className="flex items-center gap-2">
-          <PermissionGate permission="santri:edit-all">
-            <Button
-              variant="outline"
-              onClick={() => setIsBatchNaikTahunOpen(true)}
-              disabled={selectedSantriIds.length === 0}
-              className="relative text-xs sm:text-sm"
-              title={
-                selectedSantriIds.length === 0
-                  ? "Pilih minimal 1 santri dari tabel untuk proses naik tahun ajaran"
-                  : `Proses ${selectedSantriIds.length} santri terpilih`
-              }
-            >
-              <GraduationCap className="mr-2 h-4 w-4" />
-              Naik Tahun Ajaran
-              {selectedSantriIds.length > 0 && (
-                <Badge variant="secondary" className="ml-2 px-1.5 py-0.5 text-xs font-semibold">
-                  {selectedSantriIds.length}
-                </Badge>
-              )}
-            </Button>
-          </PermissionGate>
+          {isAdmin && (
+            <PermissionGate permission="santri:edit-all">
+              <Button
+                variant="outline"
+                onClick={() => setIsBatchNaikTahunOpen(true)}
+                disabled={selectedSantriIds.length === 0}
+                className="text-xs sm:text-sm"
+              >
+                <GraduationCap className="mr-2 h-4 w-4" />
+                Naik Tahun
+                {selectedSantriIds.length > 0 && (
+                  <Badge variant="secondary" className="ml-2 px-1.5 py-0 text-xs font-semibold">
+                    {selectedSantriIds.length}
+                  </Badge>
+                )}
+              </Button>
+            </PermissionGate>
+          )}
           <PermissionGate permission="santri.create">
             <div className="shrink-0" data-tour="kelola-santri-add-btn">
-              <Button onClick={() => setIsModalOpen(true)}>
+              <Button onClick={() => { setSelectedSantri(null); setIsModalOpen(true); }}>
                 <Plus className="mr-2 h-4 w-4" />
                 Tambah <Term code="SANTRI" />
               </Button>
@@ -311,42 +368,130 @@ export function KelolaSantriPage() {
         </div>
       </div>
 
-      <div className="rounded-xl border bg-card shadow-sm overflow-hidden">
-        <div className="p-4 sm:p-6 border-b flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-4">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
-            {/* Search Input */}
-            <div className="relative w-full sm:w-72" data-tour="kelola-santri-search-bar">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" />
-              <Input 
-                placeholder={`Cari nama atau NIS ${labelSantri.toLowerCase()}...`} 
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-9 text-xs sm:text-sm"
-              />
-            </div>
+      {/* Calm Horizontal Summary Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="rounded-lg border bg-card px-4 py-3">
+          <p className="text-xs text-muted-foreground">Total {labelSantri}</p>
+          <p className="text-xl font-bold tabular-nums text-foreground mt-0.5">{stats.total}</p>
+        </div>
+        <div className="rounded-lg border bg-card px-4 py-3">
+          <p className="text-xs text-muted-foreground">Aktif</p>
+          <p className="text-xl font-bold tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">
+            {stats.aktif}
+          </p>
+        </div>
+        <div className="rounded-lg border bg-card px-4 py-3">
+          <p className="text-xs text-muted-foreground">Cuti</p>
+          <p className="text-xl font-bold tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
+            {stats.cuti}
+          </p>
+        </div>
+        <div className="rounded-lg border bg-card px-4 py-3">
+          <p className="text-xs text-muted-foreground">Lulus</p>
+          <p className="text-xl font-bold tabular-nums text-blue-600 dark:text-blue-400 mt-0.5">
+            {stats.lulus}
+          </p>
+        </div>
+      </div>
 
-            {/* Status Filter */}
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <Filter className="h-4 w-4 text-muted-foreground hidden sm:inline" />
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-full sm:w-40 text-xs sm:text-sm">
-                  <SelectValue placeholder="Semua Status" />
+      {/* Table Card */}
+      <div className="rounded-lg border bg-card overflow-hidden">
+        {/* Filter Bar */}
+        <div
+          className="p-4 border-b flex flex-col lg:flex-row lg:items-center gap-3"
+          data-tour="kelola-santri-search-bar"
+        >
+          <div className="relative flex-1 min-w-[200px] lg:max-w-xs">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground h-4 w-4" />
+            <Input
+              placeholder={`Cari nama atau NIS ${labelSantri.toLowerCase()}...`}
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-9 h-9 text-xs sm:text-sm"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {isAdmin && (
+              <Select value={halaqahFilter} onValueChange={setHalaqahFilter}>
+                <SelectTrigger className="w-[155px] h-9 text-xs sm:text-sm">
+                  <SelectValue placeholder={`Semua ${labelHalaqah}`} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">Semua Status</SelectItem>
-                  <SelectItem value="AKTIF">Aktif</SelectItem>
-                  <SelectItem value="LULUS">Lulus</SelectItem>
-                  <SelectItem value="KELUAR">Keluar</SelectItem>
-                  <SelectItem value="CUTI">Cuti</SelectItem>
+                  <SelectItem value="ALL">Semua {labelHalaqah}</SelectItem>
+                  {halaqahList.map((h) => (
+                    <SelectItem key={h.id_halaqah} value={String(h.id_halaqah)}>
+                      {h.name_halaqah}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
-            </div>
+            )}
+
+            {levelOptions.length > 0 && (
+              <Select value={levelFilter} onValueChange={setLevelFilter}>
+                <SelectTrigger className="w-[145px] h-9 text-xs sm:text-sm">
+                  <SelectValue placeholder="Semua Level" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Semua Level</SelectItem>
+                  <SelectItem value="__none__">Belum Ada Level</SelectItem>
+                  {levelOptions.map((lvl) => (
+                    <SelectItem key={lvl.id_level} value={String(lvl.id_level)}>
+                      {lvl.nama_level}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+
+            {targetList.length > 0 && (
+              <Select value={targetFilter} onValueChange={setTargetFilter}>
+                <SelectTrigger className="w-[145px] h-9 text-xs sm:text-sm">
+                  <SelectValue placeholder="Semua Target" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Semua Target</SelectItem>
+                  <SelectItem value="__none__">Bebas (Tanpa Target)</SelectItem>
+                  {targetList.map((t) => (
+                    <SelectItem key={t.id_target} value={String(t.id_target)}>
+                      {t.nama_target}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-[135px] h-9 text-xs sm:text-sm">
+                <SelectValue placeholder="Semua Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">Semua Status</SelectItem>
+                <SelectItem value="AKTIF">Aktif</SelectItem>
+                <SelectItem value="CUTI">Cuti</SelectItem>
+                <SelectItem value="LULUS">Lulus</SelectItem>
+                <SelectItem value="KELUAR">Keluar</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {hasActiveFilter && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleResetFilters}
+                className="h-9 text-xs gap-1.5 text-muted-foreground"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset
+              </Button>
+            )}
           </div>
         </div>
 
-        {/* Selected Santri Batch Action Bar */}
-        {selectedSantriIds.length > 0 && (
-          <div className="bg-primary/10 border-b border-primary/20 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 text-xs sm:text-sm">
+        {/* Batch Action Bar */}
+        {isAdmin && selectedSantriIds.length > 0 && (
+          <div className="bg-primary/10 border-b border-primary/20 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
             <div className="flex items-center gap-2 font-medium text-foreground">
               <Badge variant="secondary" className="font-semibold">
                 {selectedSantriIds.length}
@@ -357,12 +502,11 @@ export function KelolaSantriPage() {
               <PermissionGate permission="santri:edit-all">
                 <Button
                   size="sm"
-                  variant="default"
                   className="h-8 gap-1.5 text-xs"
                   onClick={() => setIsBatchNaikTahunOpen(true)}
                 >
                   <GraduationCap className="h-3.5 w-3.5" />
-                  Proses Naik Tahun Ajaran ({selectedSantriIds.length})
+                  Batch Naik Tahun ({selectedSantriIds.length})
                 </Button>
               </PermissionGate>
               <Button
@@ -371,35 +515,39 @@ export function KelolaSantriPage() {
                 className="h-8 text-xs text-muted-foreground"
                 onClick={() => setSelectedSantriIds([])}
               >
-                Batal
+                Batal Pilih
               </Button>
             </div>
           </div>
         )}
 
         <div data-tour="kelola-santri-table">
-          <SantriTable 
+          <SantriTable
             data={displayedSantri}
             searchTerm={searchTerm}
+            hasActiveFilter={hasActiveFilter}
+            onResetFilter={handleResetFilters}
             isAdmin={isAdmin}
-            halaqahList={halaqahList} 
-            selectedIds={selectedSantriIds}
-            onToggleSelect={handleToggleSelect}
-            onToggleSelectAll={handleToggleSelectAll}
-            onEdit={handleEdit}
-            onDelete={handleDelete}
-            onViewDetail={handleViewDetail}
+            halaqahList={halaqahList}
+            selectedIds={isAdmin ? selectedSantriIds : undefined}
+            onToggleSelect={isAdmin ? handleToggleSelect : undefined}
+            onToggleSelectAll={isAdmin ? handleToggleSelectAll : undefined}
+            onEdit={(santri) => handleViewDetail(santri, "profil")}
+            onDelete={(santri) => setDeletingSantri(santri)}
+            onViewDetail={(santri) => handleViewDetail(santri, "profil")}
             onPindahHalaqah={handlePindahHalaqah}
-            onManageWali={handleManageWali}
+            onManageWali={(santri) => handleViewDetail(santri, "wali")}
           />
         </div>
 
-        {/* Pagination Section */}
+        {/* Pagination */}
         {filteredSantri.length > 10 && (
           <div className="p-4 border-t flex flex-col sm:flex-row items-center justify-between gap-4 bg-muted/10">
             <div className="text-xs text-muted-foreground">
               {showAll ? (
-                <span>Menampilkan semua <strong>{filteredSantri.length}</strong> {labelSantri.toLowerCase()}</span>
+                <span>
+                  Menampilkan semua <strong>{filteredSantri.length}</strong> {labelSantri.toLowerCase()}
+                </span>
               ) : (
                 <span>
                   Menampilkan <strong>{Math.min((currentPage - 1) * 10 + 1, filteredSantri.length)}</strong> -{" "}
@@ -420,7 +568,7 @@ export function KelolaSantriPage() {
               >
                 {showAll ? "Batasi 10 per Halaman" : "Tampilkan Semua"}
               </Button>
-              
+
               {!showAll && totalPages > 1 && (
                 <div className="flex items-center gap-2 ml-2">
                   <Button
@@ -428,7 +576,7 @@ export function KelolaSantriPage() {
                     size="sm"
                     className="h-8 px-3"
                     disabled={currentPage === 1}
-                    onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                    onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
                   >
                     Sebelumnya
                   </Button>
@@ -440,7 +588,7 @@ export function KelolaSantriPage() {
                     size="sm"
                     className="h-8 px-3"
                     disabled={currentPage === totalPages}
-                    onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                    onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
                   >
                     Selanjutnya
                   </Button>
@@ -451,41 +599,36 @@ export function KelolaSantriPage() {
         )}
       </div>
 
-      {/* Modal Tambah / Edit Santri */}
+      {/* Create Santri Modal */}
       <SantriModal
         isOpen={isModalOpen}
-        onClose={handleCloseModal}
+        onClose={() => {
+          setIsModalOpen(false);
+          setSelectedSantri(null);
+        }}
         onSave={handleSave}
         selectedSantri={selectedSantri}
         isAdmin={isAdmin}
         halaqahList={halaqahList}
-        isSubmitting={isLoading}
-        onPindahHalaqahClick={(santri) => {
-          handleCloseModal();
-          handlePindahHalaqah(santri);
-        }}
+        isSubmitting={isSubmitting}
       />
 
-      {/* Modal Detail & Riwayat Santri */}
-      <SantriDetailModal
-        isOpen={isDetailModalOpen}
+      {/* Unified Slide-over Drawer */}
+      <SantriDetailDrawer
+        isOpen={isDetailOpen}
         onClose={() => {
-          setIsDetailModalOpen(false);
-          setSelectedSantriForDetail(null);
+          setIsDetailOpen(false);
+          setDetailSantriId(null);
         }}
         santri={selectedSantriForDetail}
         halaqahList={halaqahList}
-        onEditClick={(santri) => {
-          setIsDetailModalOpen(false);
-          handleEdit(santri);
-        }}
+        initialTab={detailInitialTab}
         onPindahHalaqahClick={(santri) => {
-          setIsDetailModalOpen(false);
           handlePindahHalaqah(santri);
         }}
       />
 
-      {/* Dialog Pindah Halaqah */}
+      {/* Official Pindah Halaqah Dialog */}
       <PindahHalaqahDialog
         isOpen={isPindahDialogOpen}
         onClose={() => {
@@ -496,43 +639,45 @@ export function KelolaSantriPage() {
         halaqahList={halaqahList}
       />
 
-      {/* Dialog Kelola Wali Standalone */}
-      <Dialog
-        open={isWaliModalOpen}
-        onOpenChange={(open) => {
-          setIsWaliModalOpen(open);
-          if (!open) setSelectedSantriForWali(null);
-        }}
+      {/* Delete Confirmation AlertDialog */}
+      <AlertDialog
+        open={Boolean(deletingSantri)}
+        onOpenChange={(open) => !open && setDeletingSantri(null)}
       >
-        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-primary" />
-              Kelola Data Wali &mdash; {selectedSantriForWali?.nama_santri}
-            </DialogTitle>
-            <DialogDescription>
-              Daftar orang tua atau wali untuk {labelSantri.toLowerCase()} ini.
-            </DialogDescription>
-          </DialogHeader>
-          {selectedSantriForWali && (
-            <SantriWaliSection
-              santriId={selectedSantriForWali.id_santri}
-              santriName={selectedSantriForWali.nama_santri}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Data {labelSantri}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Apakah Anda yakin ingin menghapus{" "}
+              <strong className="text-foreground">{deletingSantri?.nama_santri}</strong>?
+              Data akan dinonaktifkan dari daftar aktif.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              disabled={isDeleting}
+              className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+            >
+              {isDeleting ? "Menghapus..." : "Hapus"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
-      {/* Modal Batch Naik Tahun Ajaran */}
-      <BatchNaikTahunModal
-        isOpen={isBatchNaikTahunOpen}
-        onClose={() => setIsBatchNaikTahunOpen(false)}
-        selectedSantri={selectedSantriObjects}
-        halaqahList={halaqahList}
-        onSuccess={() => {
-          setSelectedSantriIds([]);
-        }}
-      />
+      {/* Batch Naik Tahun Ajaran Modal */}
+      {isAdmin && (
+        <BatchNaikTahunModal
+          isOpen={isBatchNaikTahunOpen}
+          onClose={() => setIsBatchNaikTahunOpen(false)}
+          selectedSantri={selectedSantriObjects}
+          halaqahList={halaqahList}
+          onSuccess={() => {
+            setSelectedSantriIds([]);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -17,45 +19,66 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { 
-  faUserTie, 
-  faEnvelope,
-  faEdit,
-  faTrash,
-  faPlus,
-  faSignInAlt,
-  faEllipsisH,
-} from "@fortawesome/free-solid-svg-icons";
-import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
-import type { MuhafizTableProps } from "@/features/muhafiz/types";
-import { Badge } from "@/components/ui/badge";
-import { useState } from "react";
+import {
+  Users,
+  Mail,
+  Pencil,
+  Trash2,
+  Plus,
+  LogIn,
+  MoreHorizontal,
+  Phone,
+  RotateCcw,
+  Send,
+  AlertCircle,
+  Eye,
+} from "lucide-react";
+import type { Muhafiz, MuhafizTableProps } from "@/features/muhafiz/types";
 import { toast } from "sonner";
 import { useResendVerification } from "@/features/auth/api/mutations/useResendVerification";
 import { getErrorMessage } from "@/utils/error";
 import { Term } from "@/components/ui/Term";
+import { useTerminology } from "@/hooks/useTerminology";
+
+export interface ExtendedDaftarAkunProps extends MuhafizTableProps {
+  hasActiveFilter?: boolean;
+  onResetFilter?: () => void;
+  onViewDetail?: (muhafiz: Muhafiz) => void;
+}
 
 const formatWhatsApp = (phone: string | null | undefined) => {
   if (!phone) return "#";
   let cleaned = phone.replace(/\D/g, "");
-  if (cleaned.startsWith("0")) {
-    cleaned = "62" + cleaned.substring(1);
-  }
+  if (cleaned.startsWith("0")) cleaned = "62" + cleaned.substring(1);
   return `https://wa.me/${cleaned}`;
 };
+
+function renderPeranShort(peran: string) {
+  switch (peran) {
+    case "UTAMA":
+      return "Utama";
+    case "PENDAMPING":
+      return "Pendamping";
+    case "PENGGANTI":
+      return "Pengganti";
+    default:
+      return peran;
+  }
+}
 
 export function DaftarAkun({
   muhafizList,
   isLoading,
   canManage = true,
+  hasActiveFilter = false,
+  onResetFilter,
+  onViewDetail,
   onEditClick,
   onDeleteClick,
   onImpersonateClick,
   onCreateClick,
-}: MuhafizTableProps) {
-  
+}: ExtendedDaftarAkunProps) {
+  const labelMuhafiz = useTerminology("MUHAFIZ");
   const resendMutation = useResendVerification();
   const [resendingEmail, setResendingEmail] = useState<string | null>(null);
 
@@ -66,52 +89,56 @@ export function DaftarAkun({
       setResendingEmail(null);
     });
     toast.promise(promise, {
-      loading: 'Mengirim email verifikasi...',
-      success: 'Email verifikasi berhasil dikirim ulang!',
-      error: (err) => getErrorMessage(err, 'Gagal mengirim ulang email verifikasi.'),
+      loading: "Mengirim email verifikasi...",
+      success: "Email verifikasi berhasil dikirim ulang!",
+      error: (err) => getErrorMessage(err, "Gagal mengirim ulang email verifikasi."),
     });
   };
 
   if (isLoading) {
     return (
-      <div className="rounded-md border overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted/50">
-              <TableHead className="w-20"><Term code="MUHAFIZ" /></TableHead>
-              <TableHead>Nomor Telepon</TableHead>
-              <TableHead><Term code="HALAQAH" /></TableHead>
-              <TableHead className="text-right">Aksi</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {[1, 2, 3, 4, 5].map((i) => (
-              <TableRow key={i}>
-                <TableCell><Skeleton className="h-5 w-48" /></TableCell>
-                <TableCell><Skeleton className="h-5 w-32" /></TableCell>
-                <TableCell><Skeleton className="h-5 w-20" /></TableCell>
-                <TableCell className="text-right"><Skeleton className="h-8 w-8 ml-auto rounded-md" /></TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+      <div className="p-4 space-y-3">
+        {[1, 2, 3, 4, 5].map((i) => (
+          <Skeleton key={i} className="h-14 w-full rounded-lg" />
+        ))}
       </div>
     );
   }
 
   if (muhafizList.length === 0) {
-    return (
-      <div className="flex min-h-[400px] flex-col items-center justify-center rounded-xl border border-dashed p-8 text-center animate-in fade-in duration-500">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-muted">
-          <FontAwesomeIcon icon={faUserTie} className="h-8 w-8 text-muted-foreground" />
+    if (hasActiveFilter) {
+      return (
+        <div className="flex min-h-[260px] flex-col items-center justify-center p-8 text-center">
+          <h3 className="text-base font-semibold text-foreground">
+            Tidak ada {labelMuhafiz.toLowerCase()} yang cocok
+          </h3>
+          <p className="mt-1 text-xs sm:text-sm text-muted-foreground max-w-sm">
+            Coba ubah kata kunci pencarian atau reset filter yang sedang aktif.
+          </p>
+          {onResetFilter && (
+            <Button variant="outline" size="sm" onClick={onResetFilter} className="mt-4 gap-1.5">
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset Filter
+            </Button>
+          )}
         </div>
-        <h2 className="mt-4 text-xl font-bold tracking-tight">Belum ada <Term code="MUHAFIZ" /></h2>
-        <p className="mb-6 mt-2 text-sm md:text-base text-muted-foreground max-w-sm mx-auto">
-          Daftar pengampu <Term code="HALAQAH" /> akan muncul di sini setelah Anda menambahkannya melalui tombol di atas atau tombol di bawah ini.
+      );
+    }
+
+    return (
+      <div className="flex min-h-[320px] flex-col items-center justify-center p-8 text-center">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-muted">
+          <Users className="h-7 w-7 text-muted-foreground" />
+        </div>
+        <h3 className="mt-4 text-lg font-bold tracking-tight">
+          Belum ada <Term code="MUHAFIZ" />
+        </h3>
+        <p className="mb-5 mt-1.5 text-xs sm:text-sm text-muted-foreground max-w-sm mx-auto">
+          Daftar pengampu <Term code="HALAQAH" /> akan muncul di sini setelah Anda menambahkannya.
         </p>
         {canManage && (
-          <Button onClick={onCreateClick}>
-            <FontAwesomeIcon icon={faPlus} className="mr-2 h-4 w-4" />
+          <Button onClick={onCreateClick} className="gap-1.5">
+            <Plus className="h-4 w-4" />
             Tambah <Term code="MUHAFIZ" />
           </Button>
         )}
@@ -119,127 +146,210 @@ export function DaftarAkun({
     );
   }
 
+  const renderStatusBadge = (muhafiz: Muhafiz) => {
+    if (!muhafiz.is_verified) {
+      return (
+        <Badge
+          variant="outline"
+          className="bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-900/50 text-[10px] font-medium px-1.5 py-0"
+        >
+          Belum Verifikasi
+        </Badge>
+      );
+    }
+    if (muhafiz.status === "INACTIVE" || muhafiz.status === "SUSPENDED") {
+      return (
+        <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+          {muhafiz.status === "SUSPENDED" ? "Ditangguhkan" : "Nonaktif"}
+        </Badge>
+      );
+    }
+    return (
+      <Badge
+        variant="secondary"
+        className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400 text-[10px] px-1.5 py-0"
+      >
+        Aktif
+      </Badge>
+    );
+  };
+
+  const renderHalaqahAssignments = (muhafiz: Muhafiz) => {
+    const assignments = muhafiz.halaqah_assignments ?? [];
+    if (assignments.length > 0) {
+      return (
+        <div className="flex flex-wrap gap-1">
+          {assignments.slice(0, 2).map((a) => (
+            <Badge key={a.id_halaqah} variant="outline" className="text-[11px] font-normal gap-1">
+              <span>{a.name_halaqah}</span>
+              <span className="text-muted-foreground">• {renderPeranShort(a.peran)}</span>
+            </Badge>
+          ))}
+          {assignments.length > 2 && (
+            <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
+              +{assignments.length - 2}
+            </Badge>
+          )}
+        </div>
+      );
+    }
+    if (muhafiz.halaqah?.name_halaqah) {
+      return (
+        <Badge variant="outline" className="text-[11px] font-normal">
+          {muhafiz.halaqah.name_halaqah}
+        </Badge>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 text-xs text-amber-700 dark:text-amber-400 font-medium">
+        <AlertCircle className="h-3 w-3" />
+        Belum ditugaskan
+      </span>
+    );
+  };
+
   return (
-    <div className="px-4">
-      <Table>
-        <TableHeader>
-          <TableRow className="bg-muted/30 hover:bg-muted/30">
-            <TableHead className="font-bold text-xs md:text-sm py-4 w-[35%] min-w-[150px]">Informasi <Term code="MUHAFIZ" /></TableHead>
-            <TableHead className="font-bold text-xs md:text-sm py-4 w-[25%] min-w-[140px]">Nomor Telepon</TableHead>
-            <TableHead className="text-right font-bold text-xs md:text-sm py-4 pr-10 w-[30%] min-w-[120px]"><Term code="HALAQAH" /></TableHead>
-            {canManage && (
-              <TableHead className="text-right font-bold text-xs md:text-sm py-4 pr-4 w-[10%] min-w-[80px]">Aksi</TableHead>
-            )}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {muhafizList.map((muhafiz) => {            
-            return (
-              <TableRow key={muhafiz.id_user} className="hover:bg-muted/10 transition-colors">
-                <TableCell className="py-5">
-                  <div className="flex flex-col gap-1.5">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-bold text-sm md:text-base tracking-tight leading-none">
-                        {muhafiz.name}
-                      </span>
-                      {!muhafiz.is_verified && (
-                        <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/20 dark:text-amber-400 dark:border-amber-900/30 text-[10px] font-semibold px-1.5 py-0 h-4 rounded">
-                          Belum Verifikasi
-                        </Badge>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1.5 text-xs md:text-sm text-muted-foreground">
-                      <FontAwesomeIcon icon={faEnvelope} className="text-[10px] opacity-70" />
-                      <span>{muhafiz.email}</span>
-                    </div>
+    <>
+      {/* Desktop Table */}
+      <div className="hidden md:block overflow-x-auto">
+        <Table>
+          <TableHeader>
+            <TableRow className="bg-muted/40 hover:bg-muted/40">
+              <TableHead className="font-semibold min-w-[200px]">
+                <Term code="MUHAFIZ" />
+              </TableHead>
+              <TableHead className="font-semibold min-w-[130px]">Telepon</TableHead>
+              <TableHead className="font-semibold min-w-[200px]">
+                Penugasan <Term code="HALAQAH" />
+              </TableHead>
+              <TableHead className="font-semibold w-[130px]">Status</TableHead>
+              {canManage && (
+                <TableHead className="text-right font-semibold w-[100px]">Aksi</TableHead>
+              )}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {muhafizList.map((muhafiz) => (
+              <TableRow
+                key={muhafiz.id_user}
+                onClick={() => onViewDetail?.(muhafiz)}
+                className="cursor-pointer hover:bg-muted/30 transition-colors"
+              >
+                <TableCell className="py-3.5">
+                  <div className="min-w-0">
+                    <p className="font-semibold text-sm text-foreground leading-tight">
+                      {muhafiz.name}
+                    </p>
+                    <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5 truncate">
+                      <Mail className="h-3 w-3 shrink-0" />
+                      {muhafiz.email}
+                    </p>
                   </div>
                 </TableCell>
-                <TableCell className="py-5">
+                <TableCell className="py-3.5" onClick={(e) => e.stopPropagation()}>
                   {muhafiz.nomor_telepon ? (
                     <a
                       href={formatWhatsApp(muhafiz.nomor_telepon)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 text-primary hover:text-primary-dark hover:underline transition-all text-xs md:text-sm"
+                      className="inline-flex items-center gap-1.5 text-primary hover:underline text-xs"
                     >
-                      <FontAwesomeIcon icon={faWhatsapp} />
+                      <Phone className="h-3 w-3" />
                       {muhafiz.nomor_telepon}
                     </a>
                   ) : (
-                    <span className="text-xs md:text-sm text-muted-foreground italic">-</span>
+                    <span className="text-xs text-muted-foreground italic">-</span>
                   )}
                 </TableCell>
-                <TableCell className="text-right py-5">
-                  <div className="flex flex-col items-end pr-4">
-                    {muhafiz.halaqah ? (
-                      <div className="text-primary text-xs md:text-sm font-bold flex items-center gap-1.5">
-                        <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-                        {muhafiz.halaqah.name_halaqah || (muhafiz.halaqah as any).nama_halaqah}
-                      </div>
-                    ) : (
-                      <div className="text-destructive text-xs md:text-sm font-semibold flex items-center gap-1.5">
-                        <span className="h-1.5 w-1.5 rounded-full bg-destructive" />
-                        Belum Ada
-                      </div>
-                    )}
-                  </div>
-                </TableCell>
+                <TableCell className="py-3.5">{renderHalaqahAssignments(muhafiz)}</TableCell>
+                <TableCell className="py-3.5">{renderStatusBadge(muhafiz)}</TableCell>
                 {canManage && (
-                  <TableCell className="text-right pr-4">
+                  <TableCell className="text-right py-3.5" onClick={(e) => e.stopPropagation()}>
                     <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full hover:bg-muted group-hover:bg-muted/80">
-                        <FontAwesomeIcon icon={faEllipsisH} className="h-3.5 w-3.5" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-56 p-2">
-
-                      {/* --- SECTION KELOLA AKUN --- */}
-                      <DropdownMenuLabel className="text-[10px] uppercase text-muted-foreground font-bold tracking-wider px-2 py-1.5">
-                        Kelola Akun
-                      </DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuGroup>
-                        <DropdownMenuItem onClick={() => onImpersonateClick(muhafiz)} className="cursor-pointer">
-                          <FontAwesomeIcon icon={faSignInAlt} className="mr-3 h-3.5 w-3.5 text-primary" />
-                          <span className="text-sm">Login Sebagai</span>
-                        </DropdownMenuItem>
-                        {!muhafiz.is_verified && (
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                          <MoreHorizontal className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-52">
+                        <DropdownMenuLabel className="text-xs">Kelola Akun</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuGroup>
+                          {onViewDetail && (
+                            <DropdownMenuItem
+                              onClick={() => onViewDetail(muhafiz)}
+                              className="cursor-pointer"
+                            >
+                              <Eye className="mr-2 h-3.5 w-3.5 text-primary" />
+                              <span>Lihat Detail</span>
+                            </DropdownMenuItem>
+                          )}
                           <DropdownMenuItem
-                            onClick={() => handleResendVerification(muhafiz.email)}
-                            disabled={resendMutation.isPending}
+                            onClick={() => onImpersonateClick(muhafiz)}
                             className="cursor-pointer"
                           >
-                            <FontAwesomeIcon icon={faEnvelope} className="mr-3 h-3.5 w-3.5 text-primary" />
-                            <span className="text-sm">
-                              {resendingEmail === muhafiz.email
-                                ? "Mengirim..."
-                                : "Kirim Ulang Verifikasi"}
-                            </span>
+                            <LogIn className="mr-2 h-3.5 w-3.5 text-primary" />
+                            <span>Login Sebagai</span>
                           </DropdownMenuItem>
-                        )}
-                        <DropdownMenuItem onClick={() => onEditClick(muhafiz)} className="cursor-pointer">
-                          <FontAwesomeIcon icon={faEdit} className="mr-3 h-3.5 w-3.5 text-primary" />
-                          <span className="text-sm">Edit Profil</span>
+                          {!muhafiz.is_verified && (
+                            <DropdownMenuItem
+                              onClick={() => handleResendVerification(muhafiz.email)}
+                              disabled={resendMutation.isPending}
+                              className="cursor-pointer"
+                            >
+                              <Send className="mr-2 h-3.5 w-3.5 text-primary" />
+                              <span>
+                                {resendingEmail === muhafiz.email
+                                  ? "Mengirim..."
+                                  : "Kirim Ulang Verifikasi"}
+                              </span>
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuItem
+                            onClick={() => onEditClick(muhafiz)}
+                            className="cursor-pointer"
+                          >
+                            <Pencil className="mr-2 h-3.5 w-3.5 text-primary" />
+                            <span>Edit Profil</span>
+                          </DropdownMenuItem>
+                        </DropdownMenuGroup>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={() => onDeleteClick(muhafiz)}
+                          className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                        >
+                          <Trash2 className="mr-2 h-3.5 w-3.5" />
+                          <span>Hapus Akun</span>
                         </DropdownMenuItem>
-                      </DropdownMenuGroup>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem 
-                        onClick={() => onDeleteClick(muhafiz)}
-                        className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
-                      >
-                        <FontAwesomeIcon icon={faTrash} className="mr-3 h-3.5 w-3.5" />
-                        <span className="text-sm">Hapus Akun</span>
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </TableCell>
                 )}
               </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </div>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* Mobile Flat List */}
+      <div className="md:hidden divide-y divide-border">
+        {muhafizList.map((muhafiz) => (
+          <div
+            key={muhafiz.id_user}
+            onClick={() => onViewDetail?.(muhafiz)}
+            className="p-4 space-y-2 active:bg-muted/40 transition-colors"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-semibold text-sm text-foreground truncate">{muhafiz.name}</p>
+                <p className="text-xs text-muted-foreground truncate">{muhafiz.email}</p>
+              </div>
+              {renderStatusBadge(muhafiz)}
+            </div>
+            <div>{renderHalaqahAssignments(muhafiz)}</div>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

@@ -15,21 +15,23 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faUserPlus, faSpinner, faExclamationCircle, faEye, faEyeSlash } from "@fortawesome/free-solid-svg-icons";
+import { AlertCircle, Eye, EyeOff, Loader2, UserPlus } from "lucide-react";
 import { muhafizService } from "../../../api";
 import { getErrorMessage } from "@/utils/error";
+import { Term } from "@/components/ui/Term";
+import { useTerminology } from "@/hooks/useTerminology";
 
 const akunSchema = z.object({
-  name: z.string().min(3, "Nama minimal 3 karakter"),
-  email: z.string().email("Email tidak valid"),
+  name: z.string().trim().min(3, "Nama minimal 3 karakter"),
+  email: z.string().trim().email("Email tidak valid"),
   nomor_telepon: z
     .string()
-    .min(10, "Nomor telepon minimal 10 digit")
-    .max(15, "Nomor telepon maksimal 15 digit")
-    .regex(/^[0-9]+$/, "Nomor telepon hanya boleh berisi angka")
-    .optional()
-    .or(z.literal("")),
+    .trim()
+    .refine(
+      (val) => !val || /^[0-9+\-\s()]{8,20}$/.test(val),
+      "Format nomor telepon tidak valid (8-20 karakter)"
+    )
+    .optional(),
   password: z.string().min(8, "Password minimal 8 karakter"),
 });
 
@@ -40,6 +42,7 @@ interface AkunFormProps {
 }
 
 export function AkunForm({ onSuccess }: AkunFormProps) {
+  const labelMuhafiz = useTerminology("MUHAFIZ");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
@@ -64,15 +67,15 @@ export function AkunForm({ onSuccess }: AkunFormProps) {
   const onSubmit = async (data: AkunFormValues) => {
     setIsLoading(true);
     setError(null);
-    
+
     try {
-      const response = await muhafizService.createMuhafiz({  // Ganti authService dengan muhafizService
+      const response = await muhafizService.createMuhafiz({
         name: data.name,
         email: data.email,
         password: data.password,
         nomor_telepon: data.nomor_telepon || undefined,
       });
-      
+
       if (response.success) {
         setEmailSent(response.data?.verification_email_sent !== false);
         reset();
@@ -89,56 +92,54 @@ export function AkunForm({ onSuccess }: AkunFormProps) {
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
       {error && (
         <Alert variant="destructive">
-          <FontAwesomeIcon icon={faExclamationCircle} className="mr-2" />
+          <AlertCircle className="h-4 w-4" />
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       )}
 
       <div className="space-y-2">
-        <Label htmlFor="name">Nama</Label>
+        <Label htmlFor="create-muhafiz-name">Nama *</Label>
         <Input
-          id="name"
+          id="create-muhafiz-name"
           {...register("name")}
-          placeholder="Masukkan nama"
+          placeholder={`Masukkan nama ${labelMuhafiz.toLowerCase()}`}
           disabled={isLoading}
         />
-        {errors.name && (
-          <p className="text-sm text-destructive">{errors.name.message}</p>
-        )}
+        {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="create-muhafiz-email">Email *</Label>
         <Input
-          id="email"
+          id="create-muhafiz-email"
           type="email"
           {...register("email")}
-          placeholder="Masukkan email"
+          placeholder="contoh@lembaga.id"
           disabled={isLoading}
         />
-        {errors.email && (
-          <p className="text-sm text-destructive">{errors.email.message}</p>
-        )}
+        {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="nomor_telepon">Nomor Telepon</Label>
+        <Label htmlFor="create-muhafiz-phone">
+          Nomor Telepon <span className="text-xs text-muted-foreground font-normal">(opsional)</span>
+        </Label>
         <Input
-          id="nomor_telepon"
+          id="create-muhafiz-phone"
           {...register("nomor_telepon")}
-          placeholder="Masukkan nomor telepon (contoh: 081234567890)"
+          placeholder="Contoh: 081234567890"
           disabled={isLoading}
         />
         {errors.nomor_telepon && (
-          <p className="text-sm text-destructive">{errors.nomor_telepon.message}</p>
+          <p className="text-xs text-destructive">{errors.nomor_telepon.message}</p>
         )}
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="create-muhafiz-password">Password *</Label>
         <div className="relative">
           <Input
-            id="password"
+            id="create-muhafiz-password"
             type={showPassword ? "text" : "password"}
             {...register("password")}
             placeholder="Minimal 8 karakter"
@@ -153,27 +154,26 @@ export function AkunForm({ onSuccess }: AkunFormProps) {
             onClick={() => setShowPassword(!showPassword)}
             disabled={isLoading}
           >
-            <FontAwesomeIcon
-              icon={showPassword ? faEyeSlash : faEye}
-              className="h-4 w-4 text-muted-foreground"
-            />
+            {showPassword ? (
+              <EyeOff className="h-4 w-4 text-muted-foreground" />
+            ) : (
+              <Eye className="h-4 w-4 text-muted-foreground" />
+            )}
           </Button>
         </div>
-        {errors.password && (
-          <p className="text-sm text-destructive">{errors.password.message}</p>
-        )}
+        {errors.password && <p className="text-xs text-destructive">{errors.password.message}</p>}
       </div>
 
-      <Button type="submit" className="w-full" disabled={isLoading}>
+      <Button type="submit" className="w-full gap-2" disabled={isLoading}>
         {isLoading ? (
           <>
-            <FontAwesomeIcon icon={faSpinner} spin className="mr-2" />
+            <Loader2 className="h-4 w-4 animate-spin" />
             Membuat Akun...
           </>
         ) : (
           <>
-            <FontAwesomeIcon icon={faUserPlus} className="mr-2" />
-            Buat Akun Muhafiz
+            <UserPlus className="h-4 w-4" />
+            Buat Akun <Term code="MUHAFIZ" />
           </>
         )}
       </Button>
@@ -181,28 +181,36 @@ export function AkunForm({ onSuccess }: AkunFormProps) {
       <AlertDialog open={showSuccessDialog} onOpenChange={setShowSuccessDialog}>
         <AlertDialogContent className="max-w-md">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-center text-2xl font-bold text-primary">
+            <AlertDialogTitle className="text-center text-xl font-bold text-primary">
               {emailSent ? "Akun Berhasil Dibuat!" : "Akun Dibuat, Email Verifikasi Gagal"}
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-center text-base mt-2">
+            <AlertDialogDescription className="text-center text-sm mt-2">
               {emailSent ? (
                 <>
-                  Akun muhafiz telah berhasil didaftarkan. <br/><br/>
-                  Harap informasikan kepada muhafiz untuk memeriksa kotak masuk (inbox) atau folder spam email mereka guna <strong>memverifikasi akun</strong> sebelum dapat melakukan login.
+                  Akun {labelMuhafiz.toLowerCase()} telah berhasil didaftarkan.
+                  <br />
+                  <br />
+                  Harap informasikan untuk memeriksa inbox atau folder spam email guna{" "}
+                  <strong>memverifikasi akun</strong> sebelum login.
                 </>
               ) : (
                 <>
-                  Akun muhafiz telah berhasil didaftarkan, tetapi sistem gagal mengirim email verifikasi. <br/><br/>
-                  Silakan gunakan menu <strong>Kirim Ulang Verifikasi</strong> pada daftar muhafiz atau verifikasi manual melalui menu Kelola User.
+                  Akun {labelMuhafiz.toLowerCase()} telah didaftarkan, tetapi sistem gagal mengirim email verifikasi.
+                  <br />
+                  <br />
+                  Silakan gunakan menu <strong>Kirim Ulang Verifikasi</strong> pada detail akun.
                 </>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="sm:justify-center mt-6">
-            <AlertDialogAction onClick={() => {
-              setShowSuccessDialog(false);
-              if (onSuccess) onSuccess();
-            }} className="w-full sm:w-auto">
+          <AlertDialogFooter className="sm:justify-center mt-4">
+            <AlertDialogAction
+              onClick={() => {
+                setShowSuccessDialog(false);
+                if (onSuccess) onSuccess();
+              }}
+              className="w-full sm:w-auto"
+            >
               Tutup
             </AlertDialogAction>
           </AlertDialogFooter>

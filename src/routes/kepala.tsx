@@ -13,6 +13,9 @@ const KelolaHalaqahPage = lazy(() =>
 const KelolaSesiPage = lazy(() =>
   import("@/features/halaqah/pages/kelola-sesi-page").then((m) => ({ default: m.KelolaSesiPage }))
 );
+const KelolaSantriPage = lazy(() =>
+  import("@/features/santri/pages/kelola-santri-page").then((m) => ({ default: m.KelolaSantriPage }))
+);
 const AbsensiPage = lazy(() => import("@/features/absensi/pages/AbsensiPage"));
 const KelolaIzinPage = lazy(() =>
   import("@/features/izin").then((m) => ({ default: m.KelolaIzinPage }))
@@ -127,6 +130,10 @@ export const kepalaRoutes: RouteObject[] = [
   {
     path: "/kepala-muhafidz/sesi",
     element: <KelolaSesiPage />,
+  },
+  {
+    path: "/kepala-muhafidz/santri",
+    element: <KelolaSantriPage />,
   },
   {
     path: "/kepala-muhafidz/absensi",

@@ -13,14 +13,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -148,7 +140,7 @@ export function SantriWaliSection({
             Kelola data orang tua atau wali santri dan kontak utama
           </p>
         </div>
-        {canEdit && (
+        {canEdit && !isFormOpen && (
           <Button
             size="sm"
             onClick={openCreateDialog}
@@ -159,6 +151,156 @@ export function SantriWaliSection({
           </Button>
         )}
       </div>
+
+      {/* Inline Add / Edit Form (Zero Nested Modals) */}
+      {isFormOpen && canEdit && (
+        <form
+          onSubmit={onFormSubmit}
+          className="rounded-lg border bg-muted/20 p-4 space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2 pb-2 border-b">
+            <div>
+              <h4 className="text-sm font-semibold text-foreground">
+                {editingWali ? "Edit Data Wali Santri" : "Tambah Wali Santri"}
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                Lengkapi informasi wali atau orang tua santri berikut.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Nama Wali */}
+            <div className="space-y-1 sm:col-span-2">
+              <Label htmlFor="nama_wali" className="text-xs">
+                Nama Wali <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="nama_wali"
+                value={formData.nama_wali}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, nama_wali: e.target.value }))
+                }
+                placeholder="Contoh: Drs. Hendra Gunawan"
+                required
+                className="h-9 bg-background"
+              />
+              {formErrors.nama_wali && (
+                <p className="text-xs text-destructive">{formErrors.nama_wali}</p>
+              )}
+            </div>
+
+            {/* Hubungan */}
+            <div className="space-y-1">
+              <Label htmlFor="hubungan" className="text-xs">
+                Hubungan <span className="text-destructive">*</span>
+              </Label>
+              <Select
+                value={formData.hubungan}
+                onValueChange={(val: HubunganWali) =>
+                  setFormData((prev) => ({ ...prev, hubungan: val }))
+                }
+              >
+                <SelectTrigger id="hubungan" className="h-9 bg-background">
+                  <SelectValue placeholder="Pilih hubungan" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.values(HubunganWali).map((rel) => (
+                    <SelectItem key={rel} value={rel}>
+                      {HUBUNGAN_WALI_LABELS[rel] || rel}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {formErrors.hubungan && (
+                <p className="text-xs text-destructive">{formErrors.hubungan}</p>
+              )}
+            </div>
+
+            {/* Nomor Telepon */}
+            <div className="space-y-1">
+              <Label htmlFor="no_telepon" className="text-xs">
+                Nomor WhatsApp / Telepon
+              </Label>
+              <Input
+                id="no_telepon"
+                type="tel"
+                value={formData.no_telepon || ""}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, no_telepon: e.target.value }))
+                }
+                placeholder="Contoh: 081234567890"
+                className="h-9 bg-background"
+              />
+              {formErrors.no_telepon && (
+                <p className="text-xs text-destructive">{formErrors.no_telepon}</p>
+              )}
+            </div>
+
+            {/* Email */}
+            <div className="space-y-1 sm:col-span-2">
+              <Label htmlFor="email" className="text-xs">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                value={formData.email || ""}
+                onChange={(e) =>
+                  setFormData((prev) => ({ ...prev, email: e.target.value }))
+                }
+                placeholder="Contoh: orangtua@example.com"
+                className="h-9 bg-background"
+              />
+              {formErrors.email && (
+                <p className="text-xs text-destructive">{formErrors.email}</p>
+              )}
+            </div>
+
+            {/* Checkbox Kontak Utama */}
+            <div className="flex items-center space-x-2 pt-1 sm:col-span-2">
+              <Checkbox
+                id="is_primary_contact"
+                checked={formData.is_primary_contact}
+                onCheckedChange={(checked) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    is_primary_contact: checked === true,
+                  }))
+                }
+              />
+              <Label
+                htmlFor="is_primary_contact"
+                className="text-xs font-normal cursor-pointer leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+              >
+                Jadikan sebagai kontak utama santri ini
+              </Label>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-2 border-t">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={closeFormDialog}
+              disabled={isSubmitting}
+            >
+              Batal
+            </Button>
+            <Button type="submit" size="sm" disabled={isSubmitting}>
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+                  Menyimpan...
+                </>
+              ) : editingWali ? (
+                "Simpan Perubahan"
+              ) : (
+                "Tambah Wali"
+              )}
+            </Button>
+          </div>
+        </form>
+      )}
 
       {/* Content */}
       {isLoading ? (
@@ -303,149 +445,8 @@ export function SantriWaliSection({
         </div>
       )}
 
-      {/* Add / Edit Dialog */}
-      <Dialog open={isFormOpen} onOpenChange={closeFormDialog}>
-        <DialogContent className="sm:max-w-md">
-          <form onSubmit={onFormSubmit}>
-            <DialogHeader>
-              <DialogTitle>
-                {editingWali ? "Edit Data Wali Santri" : "Tambah Wali Santri"}
-              </DialogTitle>
-              <DialogDescription>
-                Lengkapi informasi wali atau orang tua santri berikut.
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="grid gap-3.5 py-4">
-              {/* Nama Wali */}
-              <div className="space-y-1">
-                <Label htmlFor="nama_wali">
-                  Nama Wali <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="nama_wali"
-                  value={formData.nama_wali}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, nama_wali: e.target.value }))
-                  }
-                  placeholder="Contoh: Drs. Hendra Gunawan"
-                  required
-                />
-                {formErrors.nama_wali && (
-                  <p className="text-xs text-destructive">{formErrors.nama_wali}</p>
-                )}
-              </div>
-
-              {/* Hubungan */}
-              <div className="space-y-1">
-                <Label htmlFor="hubungan">
-                  Hubungan <span className="text-destructive">*</span>
-                </Label>
-                <Select
-                  value={formData.hubungan}
-                  onValueChange={(val: HubunganWali) =>
-                    setFormData((prev) => ({ ...prev, hubungan: val }))
-                  }
-                >
-                  <SelectTrigger id="hubungan">
-                    <SelectValue placeholder="Pilih hubungan" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {Object.values(HubunganWali).map((rel) => (
-                      <SelectItem key={rel} value={rel}>
-                        {HUBUNGAN_WALI_LABELS[rel] || rel}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {formErrors.hubungan && (
-                  <p className="text-xs text-destructive">{formErrors.hubungan}</p>
-                )}
-              </div>
-
-              {/* Nomor Telepon */}
-              <div className="space-y-1">
-                <Label htmlFor="no_telepon">Nomor WhatsApp / Telepon</Label>
-                <Input
-                  id="no_telepon"
-                  type="tel"
-                  value={formData.no_telepon || ""}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, no_telepon: e.target.value }))
-                  }
-                  placeholder="Contoh: 081234567890"
-                />
-                {formErrors.no_telepon && (
-                  <p className="text-xs text-destructive">{formErrors.no_telepon}</p>
-                )}
-              </div>
-
-              {/* Email */}
-              <div className="space-y-1">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={formData.email || ""}
-                  onChange={(e) =>
-                    setFormData((prev) => ({ ...prev, email: e.target.value }))
-                  }
-                  placeholder="Contoh: orangtua@example.com"
-                />
-                {formErrors.email && (
-                  <p className="text-xs text-destructive">{formErrors.email}</p>
-                )}
-              </div>
-
-              {/* Checkbox Kontak Utama */}
-              <div className="flex items-center space-x-2 pt-2">
-                <Checkbox
-                  id="is_primary_contact"
-                  checked={formData.is_primary_contact}
-                  onCheckedChange={(checked) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      is_primary_contact: checked === true,
-                    }))
-                  }
-                />
-                <Label
-                  htmlFor="is_primary_contact"
-                  className="text-sm font-normal cursor-pointer leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                >
-                  Jadikan sebagai kontak utama santri ini
-                </Label>
-              </div>
-            </div>
-
-            <DialogFooter className="gap-2 sm:gap-0">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={closeFormDialog}
-                disabled={isSubmitting}
-              >
-                Batal
-              </Button>
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Menyimpan...
-                  </>
-                ) : editingWali ? (
-                  "Simpan Perubahan"
-                ) : (
-                  "Tambah Wali"
-                )}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
       {/* Delete Confirmation Alert Dialog */}
-      <AlertDialog open={isDeleteOpen} onOpenChange={closeDeleteDialog}>
+      <AlertDialog open={isDeleteOpen} onOpenChange={(open) => !open && closeDeleteDialog()}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Hapus Data Wali Santri?</AlertDialogTitle>

@@ -1,26 +1,23 @@
 import { useState, useMemo, useEffect } from "react";
+import { Link } from "react-router-dom";
 import {
   Users,
   UserPlus,
-  UserCheck,
   Search,
-  MoreVertical,
   ArrowRightLeft,
+  ArrowLeft,
   Edit2,
   Trash2,
-  MessageCircle,
+  Clock,
+  Shield,
+  ExternalLink,
 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
-} from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
   TableBody,
@@ -29,348 +26,439 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { PermissionGate } from "@/components/ui/PermissionGate";
+import { usePermission } from "@/lib/hooks/usePermission";
 import { Term } from "@/components/ui/Term";
 import { useTerminology } from "@/hooks/useTerminology";
-import { RoleBadge } from "@/features/halaqah/components";
+import { HalaqahMuhafizManager } from "@/features/halaqah/components";
+import { sesiService } from "@/features/halaqah/api/sesiService";
+import { STATUS_SANTRI_LABELS, type StatusSantri } from "@/features/santri/types";
 import type { Halaqah, Santri } from "@/features/halaqah/types";
+import { getJenisLabel, getJenisBadgeClass } from "./HalaqahListPanel";
+import { cn } from "@/lib/utils";
+
+const DAY_LABELS: Record<number, string> = {
+  1: "Sen",
+  2: "Sel",
+  3: "Rab",
+  4: "Kam",
+  5: "Jum",
+  6: "Sab",
+  7: "Min",
+  0: "Min",
+};
 
 export interface SantriListPanelProps {
   selectedHalaqah: Halaqah | null;
   santriList: Santri[];
+  onBackMobile?: () => void;
   onAddSantri: (halaqah: Halaqah) => void;
+  onEditHalaqah?: (halaqah: Halaqah) => void;
+  onDeleteHalaqah?: (halaqah: Halaqah) => void;
   onManageMuhafiz?: (halaqah: Halaqah) => void;
   onMoveSantri: (santri: Santri) => void;
   onEditSantri: (santri: Santri) => void;
   onDeleteSantri: (santri: Santri) => void;
+  onRefresh?: () => void;
 }
 
 const PAGE_SIZE = 10;
 
-function formatWhatsApp(phone: string | null | undefined): string {
-  if (!phone) return "#";
-  let cleaned = phone.replace(/\D/g, "");
-  if (cleaned.startsWith("0")) {
-    cleaned = "62" + cleaned.substring(1);
+function renderSantriStatus(status?: StatusSantri) {
+  switch (status) {
+    case "LULUS":
+      return (
+        <Badge variant="secondary" className="bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400 text-[10px]">
+          {STATUS_SANTRI_LABELS.LULUS}
+        </Badge>
+      );
+    case "KELUAR":
+      return (
+        <Badge variant="destructive" className="bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400 text-[10px]">
+          {STATUS_SANTRI_LABELS.KELUAR}
+        </Badge>
+      );
+    case "CUTI":
+      return (
+        <Badge variant="outline" className="bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400 text-[10px]">
+          {STATUS_SANTRI_LABELS.CUTI}
+        </Badge>
+      );
+    case "AKTIF":
+    default:
+      return (
+        <Badge variant="secondary" className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-400 text-[10px]">
+          {STATUS_SANTRI_LABELS.AKTIF}
+        </Badge>
+      );
   }
-  return `https://wa.me/${cleaned}`;
 }
 
 export function SantriListPanel({
   selectedHalaqah,
   santriList,
+  onBackMobile,
   onAddSantri,
-  onManageMuhafiz,
+  onEditHalaqah,
+  onDeleteHalaqah,
   onMoveSantri,
   onEditSantri,
-  onDeleteSantri,
+  onRefresh,
 }: SantriListPanelProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
-  const [showAll, setShowAll] = useState(false);
+  const [activeTab, setActiveTab] = useState("santri");
 
   const labelSantri = useTerminology("SANTRI");
   const labelHalaqah = useTerminology("HALAQAH");
+  const canUpdateHalaqah = usePermission("halaqah.update");
+
+  const { data: allSesi = [] } = useQuery({
+    queryKey: ["sesi-halaqah"],
+    queryFn: async () => {
+      const res = await sesiService.getSesiHalaqah();
+      return res.data || [];
+    },
+  });
 
   useEffect(() => {
     setCurrentPage(1);
     setSearchTerm("");
   }, [selectedHalaqah?.id_halaqah]);
 
+  const linkedSesi = useMemo(() => {
+    if (!selectedHalaqah) return [];
+    const sesiIds = new Set((selectedHalaqah.sesi_halaqahs || []).map((s) => s.id_sesi));
+    return allSesi.filter(
+      (s) =>
+        sesiIds.has(s.id_sesi) ||
+        (s.halaqahs || []).some((h) => h.id_halaqah === selectedHalaqah.id_halaqah)
+    );
+  }, [allSesi, selectedHalaqah]);
+
   const filteredSantri = useMemo(() => {
     const term = searchTerm.toLowerCase().trim();
     if (!term) return santriList;
     return santriList.filter((s) => {
       const nameMatch = s.nama_santri.toLowerCase().includes(term);
-      const phoneMatch = (s.nomor_telepon || "").includes(term);
+      const nisMatch = (s.nomor_induk_santri || "").toLowerCase().includes(term);
+      const levelMatch = (s.level?.nama_level || "").toLowerCase().includes(term);
       const targetMatch = (s.target?.nama_target || "").toLowerCase().includes(term);
-      return nameMatch || phoneMatch || targetMatch;
+      return nameMatch || nisMatch || levelMatch || targetMatch;
     });
   }, [santriList, searchTerm]);
 
-  const totalPages = Math.ceil(filteredSantri.length / PAGE_SIZE);
-  const displayedSantri = showAll
-    ? filteredSantri
-    : filteredSantri.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const totalPages = Math.max(1, Math.ceil(filteredSantri.length / PAGE_SIZE));
+  const displayedSantri = filteredSantri.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE
+  );
 
   if (!selectedHalaqah) {
     return (
       <Card className="flex min-h-[380px] flex-col items-center justify-center border-dashed text-center p-8">
         <Users className="h-10 w-10 text-muted-foreground/40 mb-3" />
-        <h4 className="font-semibold text-base">Tidak Ada {labelHalaqah} yang Dipilih</h4>
+        <h4 className="font-semibold text-base">Pilih {labelHalaqah}</h4>
         <p className="text-xs text-muted-foreground mt-1 max-w-sm">
-          Pilih salah satu {labelHalaqah.toLowerCase()} dari daftar di sebelah kiri untuk melihat dan mengelola daftar {labelSantri.toLowerCase()}.
+          Pilih salah satu {labelHalaqah.toLowerCase()} di sebelah kiri untuk mengelola anggota {labelSantri.toLowerCase()}, tim muhafidz, dan jadwal sesi.
         </p>
       </Card>
     );
   }
 
-  const muhafizList = (selectedHalaqah.muhafiz_list && selectedHalaqah.muhafiz_list.length > 0)
-    ? selectedHalaqah.muhafiz_list.filter((m) => m.is_active !== false)
-    : selectedHalaqah.muhafiz?.name
-      ? [{ id_user: selectedHalaqah.muhafiz.id_user, name: selectedHalaqah.muhafiz.name, peran: "UTAMA" as const }]
-      : [];
+  const teamCount =
+    selectedHalaqah.muhafiz_list?.filter((m) => m.is_active !== false).length ||
+    (selectedHalaqah.muhafiz?.name ? 1 : 0);
 
   return (
-    <Card className="shadow-sm">
-      <CardHeader className="space-y-4 pb-4">
+    <Card className="overflow-hidden">
+      {/* Detail Header */}
+      <div className="p-4 sm:p-5 border-b space-y-3">
+        {onBackMobile && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onBackMobile}
+            className="lg:hidden -ml-2 h-8 text-xs gap-1.5 text-muted-foreground"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Daftar {labelHalaqah}
+          </Button>
+        )}
+
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <CardTitle className="text-lg font-bold">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h3 className="text-lg font-bold text-foreground truncate">
                 {selectedHalaqah.name_halaqah}
-              </CardTitle>
-              <Badge variant="secondary" className="text-xs">
-                {santriList.length} {labelSantri}
+              </h3>
+              <Badge
+                variant="outline"
+                className={cn("text-[11px] font-medium", getJenisBadgeClass(selectedHalaqah.jenis))}
+              >
+                {getJenisLabel(selectedHalaqah.jenis)}
               </Badge>
             </div>
-            <CardDescription className="flex items-center gap-2 mt-1.5 flex-wrap text-xs">
-              <span>Pengampu:</span>
-              {muhafizList.length > 0 ? (
-                muhafizList.map((m, idx) => (
-                  <span key={m.id_user || idx} className="inline-flex items-center gap-1 font-medium text-foreground">
-                    {m.name}
-                    <RoleBadge role={m.peran || "UTAMA"} />
-                  </span>
-                ))
-              ) : (
-                <span className="italic text-muted-foreground">Belum ada muhafiz penanggung jawab</span>
-              )}
-            </CardDescription>
+            <p className="text-xs text-muted-foreground mt-1">
+              {santriList.length} {labelSantri.toLowerCase()} • {teamCount} pengampu • {linkedSesi.length} sesi terjadwal
+            </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {onManageMuhafiz && (
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onEditHalaqah && (
               <PermissionGate permission="halaqah.update">
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => onManageMuhafiz(selectedHalaqah)}
                   className="h-8 text-xs gap-1.5"
+                  onClick={() => onEditHalaqah(selectedHalaqah)}
                 >
-                  <UserCheck className="h-3.5 w-3.5" />
-                  Kelola <Term code="MUHAFIZ" />
+                  <Edit2 className="h-3.5 w-3.5" />
+                  Edit
                 </Button>
               </PermissionGate>
             )}
+            {onDeleteHalaqah && (
+              <PermissionGate permission="halaqah.delete">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                  onClick={() => onDeleteHalaqah(selectedHalaqah)}
+                  title={`Hapus ${labelHalaqah}`}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </PermissionGate>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Inline Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <div className="px-4 sm:px-5 pt-3 pb-2 border-b bg-muted/15">
+          <TabsList className="grid w-full grid-cols-3 h-auto p-1 gap-1 sm:max-w-md">
+            <TabsTrigger value="santri" className="text-xs py-1.5 gap-1.5">
+              <Users className="h-3.5 w-3.5" />
+              <span className="truncate">Anggota ({santriList.length})</span>
+            </TabsTrigger>
+            <TabsTrigger value="muhafiz" className="text-xs py-1.5 gap-1.5">
+              <Shield className="h-3.5 w-3.5" />
+              <span className="truncate">Tim ({teamCount})</span>
+            </TabsTrigger>
+            <TabsTrigger value="sesi" className="text-xs py-1.5 gap-1.5">
+              <Clock className="h-3.5 w-3.5" />
+              <span className="truncate">Sesi ({linkedSesi.length})</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        {/* Tab 1: Anggota Santri */}
+        <TabsContent value="santri" className="mt-0">
+          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b">
+            <div className="relative flex-1 sm:max-w-xs">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                placeholder={`Cari nama, NIS, atau level...`}
+                value={searchTerm}
+                onChange={(e) => {
+                  setSearchTerm(e.target.value);
+                  setCurrentPage(1);
+                }}
+                className="pl-8 h-8 text-xs"
+              />
+            </div>
             <PermissionGate permission="santri.create">
               <Button
                 size="sm"
                 onClick={() => onAddSantri(selectedHalaqah)}
-                className="h-8 text-xs gap-1.5"
+                className="h-8 text-xs gap-1.5 shrink-0"
               >
                 <UserPlus className="h-3.5 w-3.5" />
                 Tambah <Term code="SANTRI" />
               </Button>
             </PermissionGate>
           </div>
-        </div>
 
-        {santriList.length > 5 && (
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              placeholder={`Cari nama ${labelSantri.toLowerCase()} atau nomor telepon...`}
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="pl-8 h-8 text-xs bg-muted/20"
-            />
-          </div>
-        )}
-      </CardHeader>
-
-      <CardContent className="p-0">
-        <Table>
-          <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="w-12 text-center text-xs font-semibold">No</TableHead>
-              <TableHead className="text-xs font-semibold">Nama {labelSantri}</TableHead>
-              <TableHead className="text-xs font-semibold">Kontak</TableHead>
-              <TableHead className="text-xs font-semibold">Target</TableHead>
-              <TableHead className="text-right text-xs font-semibold w-20">Aksi</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {displayedSantri.length > 0 ? (
-              displayedSantri.map((s, index) => {
-                const rowNumber = showAll ? index + 1 : (currentPage - 1) * PAGE_SIZE + index + 1;
-                return (
-                  <TableRow key={s.id_santri}>
-                    <TableCell className="text-center text-xs text-muted-foreground">
-                      {rowNumber}
-                    </TableCell>
-                    <TableCell className="font-medium text-xs sm:text-sm">
-                      {s.nama_santri}
-                    </TableCell>
-                    <TableCell className="text-xs">
-                      {s.nomor_telepon ? (
-                        <a
-                          href={formatWhatsApp(s.nomor_telepon)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-primary hover:underline"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
-                          <span>{s.nomor_telepon}</span>
-                        </a>
-                      ) : (
-                        <span className="text-muted-foreground italic">-</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {s.target ? (
-                        <Badge
-                          variant="secondary"
-                          className="bg-orange-100 text-orange-700 dark:bg-orange-950/40 dark:text-orange-400 border-orange-200 dark:border-orange-900/50 text-[11px]"
-                        >
-                          {s.target.nama_target}
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-muted-foreground font-normal text-[11px]">
-                          Bebas
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-7 w-7">
-                            <MoreVertical className="h-3.5 w-3.5" />
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/30 hover:bg-muted/30">
+                  <TableHead className="text-xs font-semibold">Nama & NIS</TableHead>
+                  <TableHead className="text-xs font-semibold hidden sm:table-cell">Level & Target</TableHead>
+                  <TableHead className="text-xs font-semibold w-24">Status</TableHead>
+                  <TableHead className="text-right text-xs font-semibold w-36">Aksi</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {displayedSantri.length > 0 ? (
+                  displayedSantri.map((s) => (
+                    <TableRow
+                      key={s.id_santri}
+                      onClick={() => onEditSantri(s)}
+                      className="cursor-pointer hover:bg-muted/30"
+                    >
+                      <TableCell className="py-2.5">
+                        <div className="font-medium text-sm text-foreground">{s.nama_santri}</div>
+                        <div className="font-mono text-[11px] text-muted-foreground">
+                          {s.nomor_induk_santri || "NIS belum diatur"}
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-2.5 hidden sm:table-cell">
+                        <div className="flex flex-col items-start gap-0.5">
+                          <span className="text-xs font-medium text-foreground">
+                            {s.level?.nama_level || (
+                              <span className="italic font-normal text-muted-foreground">Level belum diatur</span>
+                            )}
+                          </span>
+                          <span className="text-[11px] text-muted-foreground">
+                            {s.target?.nama_target || "Bebas"}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-2.5">{renderSantriStatus(s.status)}</TableCell>
+                      <TableCell className="py-2.5 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 px-2 text-xs"
+                            onClick={() => onEditSantri(s)}
+                          >
+                            Detail
                           </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="w-40">
-                          <DropdownMenuLabel>Aksi {labelSantri}</DropdownMenuLabel>
-                          <DropdownMenuSeparator />
-                          <PermissionGate permission="santri.update">
-                            <DropdownMenuItem
+                          <PermissionGate permission="santri:edit-all">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="h-7 px-2 text-xs gap-1"
                               onClick={() => onMoveSantri(s)}
-                              className="cursor-pointer text-blue-600 focus:text-blue-600"
                             >
-                              <ArrowRightLeft className="mr-2 h-3.5 w-3.5" />
-                              <span>Pindah {labelHalaqah}</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => onEditSantri(s)}
-                              className="cursor-pointer"
-                            >
-                              <Edit2 className="mr-2 h-3.5 w-3.5" />
-                              <span>Edit Profil</span>
-                            </DropdownMenuItem>
+                              <ArrowRightLeft className="h-3 w-3" />
+                              Pindah
+                            </Button>
                           </PermissionGate>
-                          <PermissionGate permission="santri.delete">
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() => onDeleteSantri(s)}
-                              className="cursor-pointer text-destructive focus:text-destructive"
-                            >
-                              <Trash2 className="mr-2 h-3.5 w-3.5" />
-                              <span>Hapus {labelSantri}</span>
-                            </DropdownMenuItem>
-                          </PermissionGate>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center py-10 text-xs text-muted-foreground">
+                      {searchTerm
+                        ? `Tidak ada ${labelSantri.toLowerCase()} yang sesuai "${searchTerm}".`
+                        : `Belum ada ${labelSantri.toLowerCase()} di ${labelHalaqah.toLowerCase()} ini.`}
                     </TableCell>
                   </TableRow>
-                );
-              })
-            ) : (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center py-10">
-                  <div className="flex flex-col items-center justify-center space-y-2">
-                    <p className="text-xs text-muted-foreground italic">
-                      {searchTerm
-                        ? `Tidak ada ${labelSantri.toLowerCase()} yang sesuai dengan pencarian "${searchTerm}".`
-                        : `Belum ada ${labelSantri.toLowerCase()} di ${labelHalaqah.toLowerCase()} ini.`}
-                    </p>
-                    {!searchTerm && (
-                      <PermissionGate permission="santri.create">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => onAddSantri(selectedHalaqah)}
-                          className="h-7 text-xs gap-1 mt-2"
-                        >
-                          <UserPlus className="h-3.5 w-3.5" />
-                          Tambah {labelSantri} Sekarang
-                        </Button>
-                      </PermissionGate>
-                    )}
-                  </div>
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </CardContent>
-
-      {santriList.length > PAGE_SIZE && (
-        <CardFooter className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 border-t bg-muted/5">
-          <div className="text-xs text-muted-foreground">
-            {showAll ? (
-              <span>
-                Menampilkan semua <strong>{filteredSantri.length}</strong> {labelSantri.toLowerCase()}
-              </span>
-            ) : (
-              <span>
-                Menampilkan <strong>{Math.min((currentPage - 1) * PAGE_SIZE + 1, filteredSantri.length)}</strong> -{" "}
-                <strong>{Math.min(currentPage * PAGE_SIZE, filteredSantri.length)}</strong> dari{" "}
-                <strong>{filteredSantri.length}</strong> {labelSantri.toLowerCase()}
-              </span>
-            )}
+                )}
+              </TableBody>
+            </Table>
           </div>
 
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="text-xs h-7 px-2"
-              onClick={() => {
-                setShowAll(!showAll);
-                setCurrentPage(1);
-              }}
-            >
-              {showAll ? `Batasi ${PAGE_SIZE} per Halaman` : "Tampilkan Semua"}
-            </Button>
-
-            {!showAll && totalPages > 1 && (
-              <div className="flex items-center gap-1">
+          {filteredSantri.length > PAGE_SIZE && (
+            <div className="p-3 border-t flex items-center justify-between text-xs text-muted-foreground bg-muted/10">
+              <span>
+                Hal {currentPage} dari {totalPages} ({filteredSantri.length} {labelSantri.toLowerCase()})
+              </span>
+              <div className="flex items-center gap-1.5">
                 <Button
                   variant="outline"
                   size="sm"
                   className="h-7 px-2 text-xs"
                   disabled={currentPage === 1}
-                  onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 >
                   Sebelumnya
                 </Button>
-                <span className="text-xs text-muted-foreground min-w-[35px] text-center">
-                  {currentPage} / {totalPages}
-                </span>
                 <Button
                   variant="outline"
                   size="sm"
                   className="h-7 px-2 text-xs"
                   disabled={currentPage === totalPages}
-                  onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                 >
                   Selanjutnya
                 </Button>
               </div>
-            )}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Tab 2: Tim Muhafidz (Inline) */}
+        <TabsContent value="muhafiz" className="mt-0 p-4 sm:p-5">
+          <HalaqahMuhafizManager
+            key={selectedHalaqah.id_halaqah}
+            idHalaqah={selectedHalaqah.id_halaqah}
+            initialMuhafiz={selectedHalaqah.muhafiz_list}
+            fallbackMuhafiz={selectedHalaqah.muhafiz}
+            readOnly={!canUpdateHalaqah}
+            onUpdated={onRefresh}
+          />
+        </TabsContent>
+
+        {/* Tab 3: Jadwal Sesi */}
+        <TabsContent value="sesi" className="mt-0 p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-muted-foreground">
+              Sesi waktu pertemuan yang terhubung ke {selectedHalaqah.name_halaqah}.
+            </p>
+            <Button variant="outline" size="sm" asChild className="h-8 text-xs gap-1.5 shrink-0">
+              <Link to="/kepala-muhafidz/sesi">
+                <ExternalLink className="h-3.5 w-3.5" />
+                Kelola Sesi
+              </Link>
+            </Button>
           </div>
-        </CardFooter>
-      )}
+
+          {linkedSesi.length === 0 ? (
+            <div className="rounded-lg border border-dashed p-6 text-center text-xs text-muted-foreground space-y-2">
+              <p>Belum ada sesi yang terhubung ke {labelHalaqah.toLowerCase()} ini.</p>
+              {onEditHalaqah && canUpdateHalaqah && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs"
+                  onClick={() => onEditHalaqah(selectedHalaqah)}
+                >
+                  Atur Sesi via Edit {labelHalaqah}
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="divide-y rounded-lg border bg-card">
+              {linkedSesi.map((sesi) => {
+                const days = Array.isArray(sesi.hari) ? sesi.hari : [];
+                return (
+                  <div key={sesi.id_sesi} className="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="space-y-1">
+                      <p className="text-sm font-semibold text-foreground">{sesi.nama_sesi}</p>
+                      <p className="text-xs text-muted-foreground inline-flex items-center gap-1.5">
+                        <Clock className="h-3.5 w-3.5" />
+                        {sesi.jam_mulai} &ndash; {sesi.jam_selesai}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {days.length === 0 || days.length === 7 ? (
+                        <Badge variant="secondary" className="text-[11px] font-normal">
+                          Setiap Hari
+                        </Badge>
+                      ) : (
+                        days.map((d) => (
+                          <Badge key={d} variant="outline" className="text-[10px] px-1.5 py-0 font-normal">
+                            {DAY_LABELS[d] ?? d}
+                          </Badge>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
     </Card>
   );
 }

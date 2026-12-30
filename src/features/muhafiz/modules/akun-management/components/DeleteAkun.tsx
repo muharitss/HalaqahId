@@ -4,8 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faTrash, faTriangleExclamation, faCircleNotch } from "@fortawesome/free-solid-svg-icons";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -15,6 +13,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { AlertTriangle, Loader2, Trash2 } from "lucide-react";
+import { Term } from "@/components/ui/Term";
 import { getErrorMessage } from "@/utils/error";
 import type { DeleteAkunProps } from "@/features/muhafiz/types";
 
@@ -50,27 +50,22 @@ export function DeleteAkun({ muhafiz, isOpen, onClose, onSuccess }: DeleteAkunPr
   };
 
   return (
-    <AlertDialog open={isOpen} onOpenChange={handleClose}>
-      <AlertDialogContent className="sm:max-w-106.25">
+    <AlertDialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
+      <AlertDialogContent className="sm:max-w-md">
         <AlertDialogHeader>
           <AlertDialogTitle className="flex items-center gap-2 text-destructive">
-            <FontAwesomeIcon icon={faTriangleExclamation} />
-            Konfirmasi Hapus Akun
+            <AlertTriangle className="h-5 w-5" />
+            Konfirmasi Hapus Akun <Term code="MUHAFIZ" />
           </AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="text-sm space-y-3 pt-2">
               <p>
                 Akun ini akan dinonaktifkan dan dipindahkan ke Tempat Sampah. Anda dapat memulihkannya kembali nanti jika diperlukan.
               </p>
-              
+
               <div className="rounded-md border border-destructive/20 bg-destructive/5 p-3">
-                <p className="font-bold text-destructive">{muhafiz?.name}</p>
-                <p className="text-xs text-muted-foreground mt-1 font-medium">
-                  Email: {muhafiz?.email}
-                </p>
-                <p className="text-xs font-mono mt-1 opacity-60 italic">
-                  ID Akun: #{muhafiz?.id_user}
-                </p>
+                <p className="font-semibold text-destructive">{muhafiz?.name}</p>
+                <p className="text-xs text-muted-foreground mt-1">Email: {muhafiz?.email}</p>
               </div>
             </div>
           </AlertDialogDescription>
@@ -82,12 +77,12 @@ export function DeleteAkun({ muhafiz, isOpen, onClose, onSuccess }: DeleteAkunPr
           </Alert>
         )}
 
-        <div className="space-y-3 py-2">
-          <Label htmlFor="confirm-delete" className="text-xs">
+        <div className="space-y-2 py-1">
+          <Label htmlFor="confirm-delete-muhafiz" className="text-xs">
             Ketik <span className="font-bold text-destructive">hapus</span> untuk melanjutkan
           </Label>
           <Input
-            id="confirm-delete"
+            id="confirm-delete-muhafiz"
             value={confirmText}
             onChange={(e) => setConfirmText(e.target.value)}
             placeholder="hapus"
@@ -105,12 +100,12 @@ export function DeleteAkun({ muhafiz, isOpen, onClose, onSuccess }: DeleteAkunPr
             variant="destructive"
             onClick={handleDelete}
             disabled={confirmText !== "hapus" || isLoading}
-            className="min-w-25"
+            className="gap-1.5"
           >
             {isLoading ? (
-              <FontAwesomeIcon icon={faCircleNotch} className="animate-spin mr-2" />
+              <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              <FontAwesomeIcon icon={faTrash} className="mr-2 h-3 w-3" />
+              <Trash2 className="h-4 w-4" />
             )}
             Hapus Akun
           </Button>

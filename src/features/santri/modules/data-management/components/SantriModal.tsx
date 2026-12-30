@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Dialog,
   DialogContent,
@@ -19,29 +20,40 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Loader2, User, Users, History } from "lucide-react";
+import { ChevronDown, ChevronUp, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { type Santri, type StatusSantri, STATUS_SANTRI_LABELS } from "@/features/santri/types";
+import {
+  type Santri,
+  type StatusSantri,
+  STATUS_SANTRI_LABELS,
+} from "@/features/santri/types";
 import { type Halaqah } from "@/features/halaqah/api/halaqahService";
 import { useTargetList } from "@/features/settings";
+import { useProgramList, useProgramLevels } from "@/features/program/api/queries/useProgramQueries";
 import { TIPE_TARGET_LABELS, SATUAN_TARGET_LABELS, type TargetSekolah } from "@/types/domain/target";
 import { Term } from "@/components/ui/Term";
 import { useTerminology } from "@/hooks/useTerminology";
-import { SantriWaliSection } from "../../../components/SantriWaliSection";
-import { RiwayatHalaqahSection } from "../../../components/RiwayatHalaqahSection";
+
+export interface SantriFormPayload {
+  nama_santri: string;
+  nomor_induk_santri?: string | null;
+  status?: StatusSantri;
+  nomor_telepon?: string | null;
+  jenis_kelamin?: "L" | "P" | null;
+  tempat_lahir?: string | null;
+  tanggal_lahir?: string | null;
+  negara_asal?: string | null;
+  alamat?: string | null;
+  catatan_khusus?: string | null;
+  id_target: number | null;
+  id_level?: number | null;
+  id_halaqah: number | undefined;
+}
 
 interface SantriModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (data: {
-    nama_santri: string;
-    nomor_induk_santri?: string | null;
-    status?: StatusSantri;
-    nomor_telepon?: string | null;
-    id_target: number | null;
-    id_halaqah: number | undefined;
-  }) => void;
+  onSave: (data: SantriFormPayload) => void;
   selectedSantri: Partial<Santri> | null;
   isAdmin: boolean;
   halaqahList: Halaqah[];
@@ -57,38 +69,74 @@ export function SantriModal({
   isSubmitting,
   isAdmin,
   halaqahList,
-  onPindahHalaqahClick,
 }: SantriModalProps) {
   const [halaqahId, setHalaqahId] = useState<string>("");
   const [targetId, setTargetId] = useState<string>("__none__");
+  const [programId, setProgramId] = useState<string>("");
+  const [levelId, setLevelId] = useState<string>("__none__");
   const [namaSantri, setNamaSantri] = useState("");
   const [nomorIndukSantri, setNomorIndukSantri] = useState("");
   const [status, setStatus] = useState<StatusSantri>("AKTIF");
   const [nomorTelepon, setNomorTelepon] = useState("");
+  const [showBiodata, setShowBiodata] = useState(false);
+  const [jenisKelamin, setJenisKelamin] = useState<string>("__none__");
+  const [tempatLahir, setTempatLahir] = useState("");
+  const [tanggalLahir, setTanggalLahir] = useState("");
+  const [negaraAsal, setNegaraAsal] = useState("");
+  const [alamat, setAlamat] = useState("");
+  const [catatanKhusus, setCatatanKhusus] = useState("");
 
   const { data: targetList = [] as TargetSekolah[], isLoading: isLoadingTargets } = useTargetList();
+  const { data: programList = [] } = useProgramList();
+  const activeProgramId = programId ? Number(programId) : programList[0]?.id_program;
+  const { data: levelList = [] } = useProgramLevels(isOpen ? activeProgramId : undefined);
   const labelSantri = useTerminology("SANTRI");
 
-  // Reset form saat modal dibuka atau santri berubah
   useEffect(() => {
     if (isOpen) {
-      const timer = setTimeout(() => {
-        setNamaSantri(selectedSantri?.nama_santri ?? "");
-        setNomorIndukSantri(selectedSantri?.nomor_induk_santri ?? "");
-        setStatus(selectedSantri?.status ?? "AKTIF");
-        setNomorTelepon(selectedSantri?.nomor_telepon ?? "");
-        setHalaqahId(selectedSantri?.id_halaqah?.toString() ?? "");
-        const existingTarget = selectedSantri?.id_target;
-        setTargetId(existingTarget ? existingTarget.toString() : "__none__");
-      }, 0);
-      return () => clearTimeout(timer);
+      setNamaSantri(selectedSantri?.nama_santri ?? "");
+      setNomorIndukSantri(selectedSantri?.nomor_induk_santri ?? "");
+      setStatus(selectedSantri?.status ?? "AKTIF");
+      setNomorTelepon(selectedSantri?.nomor_telepon ?? "");
+      setHalaqahId(selectedSantri?.id_halaqah?.toString() ?? "");
+      setTargetId(selectedSantri?.id_target ? selectedSantri.id_target.toString() : "__none__");
+      setProgramId(
+        selectedSantri?.level?.id_program
+          ? String(selectedSantri.level.id_program)
+          : programList[0]
+          ? String(programList[0].id_program)
+          : ""
+      );
+      setLevelId(selectedSantri?.id_level ? String(selectedSantri.id_level) : "__none__");
+      setJenisKelamin(selectedSantri?.jenis_kelamin ?? "__none__");
+      setTempatLahir(selectedSantri?.tempat_lahir ?? "");
+      setTanggalLahir(
+        selectedSantri?.tanggal_lahir ? String(selectedSantri.tanggal_lahir).slice(0, 10) : ""
+      );
+      setNegaraAsal(selectedSantri?.negara_asal ?? "");
+      setAlamat(selectedSantri?.alamat ?? "");
+      setCatatanKhusus(selectedSantri?.catatan_khusus ?? "");
+      setShowBiodata(
+        Boolean(
+          selectedSantri?.jenis_kelamin ||
+            selectedSantri?.tempat_lahir ||
+            selectedSantri?.tanggal_lahir ||
+            selectedSantri?.alamat ||
+            selectedSantri?.negara_asal ||
+            selectedSantri?.catatan_khusus
+        )
+      );
     }
-  }, [isOpen, selectedSantri]);
+  }, [isOpen, selectedSantri, programList]);
+
+  const isAutoHalaqah = !selectedSantri?.id_santri && Boolean(selectedSantri?.id_halaqah);
+  const isEditing = Boolean(selectedSantri?.id_santri);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
     const parsedTargetId = targetId === "__none__" ? null : parseInt(targetId, 10);
+    const parsedLevelId = levelId === "__none__" ? null : parseInt(levelId, 10);
     const parsedHalaqahId = halaqahId ? parseInt(halaqahId, 10) : undefined;
 
     if (!namaSantri.trim()) {
@@ -105,253 +153,305 @@ export function SantriModal({
       nama_santri: namaSantri.trim(),
       nomor_induk_santri: nomorIndukSantri.trim() || null,
       status,
-      nomor_telepon: nomorTelepon,
+      nomor_telepon: nomorTelepon.trim(),
+      jenis_kelamin: jenisKelamin === "__none__" ? null : (jenisKelamin as "L" | "P"),
+      tempat_lahir: tempatLahir.trim() || null,
+      tanggal_lahir: tanggalLahir || null,
+      negara_asal: negaraAsal.trim() || null,
+      alamat: alamat.trim() || null,
+      catatan_khusus: catatanKhusus.trim() || null,
       id_target: parsedTargetId,
+      id_level: parsedLevelId,
       id_halaqah: parsedHalaqahId,
     });
   };
 
-  const isAutoHalaqah = !selectedSantri?.id_santri && selectedSantri?.id_halaqah;
-  const isEditing = !!selectedSantri?.id_santri;
-
-  const selectedTarget = targetList.find(
-    (t) => t.id_target.toString() === targetId
-  );
-
-  const formFields = (
-    <form onSubmit={handleSubmit}>
-      <div className="grid gap-4 py-4">
-        {/* Nama */}
-        <div className="grid gap-2">
-          <Label htmlFor="nama_santri">Nama Lengkap *</Label>
-          <Input
-            id="nama_santri"
-            name="nama_santri"
-            value={namaSantri}
-            onChange={(e) => setNamaSantri(e.target.value)}
-            required
-            placeholder="Masukkan nama lengkap santri"
-          />
-        </div>
-
-        {/* Nomor Induk Santri (NIS) & Status */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="nomor_induk_santri">
-              Nomor Induk Santri (NIS)
-              <span className="ml-1 text-xs text-muted-foreground font-normal">(opsional)</span>
-            </Label>
-            <Input
-              id="nomor_induk_santri"
-              name="nomor_induk_santri"
-              value={nomorIndukSantri}
-              onChange={(e) => setNomorIndukSantri(e.target.value)}
-              placeholder="Kosongkan untuk auto-generate"
-              className="font-mono"
-            />
-            <p className="text-[11px] text-muted-foreground">
-              Jika dikosongkan, sistem membuat NIS berurutan secara otomatis.
-            </p>
-          </div>
-
-          <div className="grid gap-2">
-            <Label htmlFor="status">Status Santri</Label>
-            <Select value={status} onValueChange={(val: StatusSantri) => setStatus(val)}>
-              <SelectTrigger id="status">
-                <SelectValue placeholder="Pilih status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="AKTIF">{STATUS_SANTRI_LABELS.AKTIF}</SelectItem>
-                <SelectItem value="LULUS">{STATUS_SANTRI_LABELS.LULUS}</SelectItem>
-                <SelectItem value="KELUAR">{STATUS_SANTRI_LABELS.KELUAR}</SelectItem>
-                <SelectItem value="CUTI">{STATUS_SANTRI_LABELS.CUTI}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        {/* Nomor Telepon */}
-        <div className="grid gap-2">
-          <Label htmlFor="nomor_telepon">
-            Nomor Telepon
-            <span className="ml-1 text-xs text-muted-foreground font-normal">(opsional)</span>
-          </Label>
-          <Input
-            id="nomor_telepon"
-            name="nomor_telepon"
-            value={nomorTelepon}
-            onChange={(e) => setNomorTelepon(e.target.value)}
-            type="tel"
-            placeholder="Contoh: 08123456789"
-          />
-        </div>
-
-        {/* Target Setoran */}
-        <div className="grid gap-2">
-          <Label htmlFor="id_target">
-            Target Setoran
-            <span className="ml-1 text-xs text-muted-foreground font-normal">(opsional)</span>
-          </Label>
-          {isLoadingTargets ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground h-9 px-3 border rounded-md">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Memuat target...
-            </div>
-          ) : (
-            <Select value={targetId} onValueChange={setTargetId}>
-              <SelectTrigger id="id_target">
-                <SelectValue placeholder="Pilih target atau biarkan kosong" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none__">
-                  <div className="flex items-center gap-2">
-                    <span className="text-muted-foreground italic">Tanpa Target (Bebas)</span>
-                  </div>
-                </SelectItem>
-                {targetList.length === 0 ? (
-                  <div className="px-3 py-2 text-xs text-muted-foreground">
-                    Belum ada target. Buat target di Pengaturan → Target Setoran.
-                  </div>
-                ) : (
-                  targetList.map((target) => (
-                    <SelectItem
-                      key={target.id_target}
-                      value={target.id_target.toString()}
-                    >
-                      <div className="flex flex-col gap-0.5">
-                        <span className="font-medium">{target.nama_target}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {target.nilai_target} {SATUAN_TARGET_LABELS[target.satuan]}/
-                          {TIPE_TARGET_LABELS[target.tipe].toLowerCase()}
-                        </span>
-                      </div>
-                    </SelectItem>
-                  ))
-                )}
-              </SelectContent>
-            </Select>
-          )}
-
-          {/* Preview target terpilih */}
-          {selectedTarget && (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground bg-muted/50 rounded-md px-3 py-2">
-              <span>
-                🎯 {selectedTarget.nilai_target}{" "}
-                {SATUAN_TARGET_LABELS[selectedTarget.satuan]} per{" "}
-                {TIPE_TARGET_LABELS[selectedTarget.tipe].toLowerCase()}
-              </span>
-              {selectedTarget.deskripsi && (
-                <span className="hidden sm:inline">— {selectedTarget.deskripsi}</span>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Halaqah — hanya admin & bukan auto-halaqah */}
-        {isAdmin && !isAutoHalaqah && (
-          <div className="grid gap-2">
-            <Label htmlFor="id_halaqah">Pilih <Term code="HALAQAH" /></Label>
-            <Select value={halaqahId} onValueChange={setHalaqahId}>
-              <SelectTrigger id="id_halaqah">
-                <SelectValue placeholder="Pilih halaqah" />
-              </SelectTrigger>
-              <SelectContent>
-                {halaqahList.map((h) => (
-                  <SelectItem key={h.id_halaqah} value={h.id_halaqah.toString()}>
-                    {h.name_halaqah}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-
-        {/* Info halaqah otomatis */}
-        {isAutoHalaqah && (
-          <div className="bg-muted/50 p-3 rounded-md border border-dashed">
-            <p className="text-[10px] uppercase text-muted-foreground font-bold">
-              <Term code="HALAQAH" /> Tujuan
-            </p>
-            <p className="text-sm font-semibold">
-              {halaqahList.find(
-                (h) => h.id_halaqah.toString() === halaqahId
-              )?.name_halaqah ?? <><Term code="HALAQAH" /> saat ini</>}
-            </p>
-          </div>
-        )}
-      </div>
-
-      <DialogFooter>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onClose}
-          disabled={isSubmitting}
-        >
-          Batal
-        </Button>
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-          {isSubmitting ? "Menyimpan..." : "Simpan"}
-        </Button>
-      </DialogFooter>
-    </form>
-  );
+  const selectedTarget = targetList.find((t) => t.id_target.toString() === targetId);
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className={isEditing ? "sm:max-w-2xl max-h-[90vh] overflow-y-auto" : "sm:max-w-md"}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {isEditing ? <>Edit Data <Term code="SANTRI" /></> : <>Tambah <Term code="SANTRI" /> Baru</>}
+            {isEditing ? (
+              <>
+                Edit <Term code="SANTRI" />
+              </>
+            ) : (
+              <>
+                Tambah <Term code="SANTRI" /> Baru
+              </>
+            )}
           </DialogTitle>
           <DialogDescription>
-            {isEditing
-              ? `Kelola informasi profil, wali, dan riwayat ${labelSantri.toLowerCase()}.`
-              : <>Isi data <Term code="SANTRI" /> di bawah ini. Target setoran bersifat opsional.</>}
+            Isi data <Term code="SANTRI" /> di bawah ini. Biodata tambahan, data wali, dan riwayat dapat dikelola langsung dari panel detail.
           </DialogDescription>
         </DialogHeader>
 
-        {isEditing && selectedSantri?.id_santri ? (
-          <Tabs defaultValue="profil" className="w-full mt-2">
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="profil" className="gap-1.5 text-xs">
-                <User className="h-3.5 w-3.5" />
-                Profil
-              </TabsTrigger>
-              <TabsTrigger value="wali" className="gap-1.5 text-xs">
-                <Users className="h-3.5 w-3.5" />
-                Wali
-              </TabsTrigger>
-              <TabsTrigger value="riwayat" className="gap-1.5 text-xs">
-                <History className="h-3.5 w-3.5" />
-                Riwayat <Term code="HALAQAH" />
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value="profil" className="pt-2">
-              {formFields}
-            </TabsContent>
-            <TabsContent value="wali" className="pt-2">
-              <SantriWaliSection
-                santriId={selectedSantri.id_santri}
-                santriName={selectedSantri.nama_santri}
+        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
+          <div className="grid gap-2">
+            <Label htmlFor="nama_santri">Nama Lengkap *</Label>
+            <Input
+              id="nama_santri"
+              value={namaSantri}
+              onChange={(e) => setNamaSantri(e.target.value)}
+              required
+              placeholder={`Masukkan nama lengkap ${labelSantri.toLowerCase()}`}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="nomor_induk_santri">
+                NIS <span className="text-xs text-muted-foreground font-normal">(opsional)</span>
+              </Label>
+              <Input
+                id="nomor_induk_santri"
+                value={nomorIndukSantri}
+                onChange={(e) => setNomorIndukSantri(e.target.value)}
+                placeholder="Auto jika kosong"
+                className="font-mono"
               />
-            </TabsContent>
-            <TabsContent value="riwayat" className="pt-2">
-              <RiwayatHalaqahSection
-                santriId={selectedSantri.id_santri}
-                santriName={selectedSantri.nama_santri}
-                onPindahHalaqahClick={
-                  onPindahHalaqahClick
-                    ? () => onPindahHalaqahClick(selectedSantri as Santri)
-                    : undefined
-                }
-              />
-            </TabsContent>
-          </Tabs>
-        ) : (
-          formFields
-        )}
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="status">Status</Label>
+              <Select value={status} onValueChange={(val: StatusSantri) => setStatus(val)}>
+                <SelectTrigger id="status">
+                  <SelectValue placeholder="Pilih status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="AKTIF">{STATUS_SANTRI_LABELS.AKTIF}</SelectItem>
+                  <SelectItem value="CUTI">{STATUS_SANTRI_LABELS.CUTI}</SelectItem>
+                  <SelectItem value="LULUS">{STATUS_SANTRI_LABELS.LULUS}</SelectItem>
+                  <SelectItem value="KELUAR">{STATUS_SANTRI_LABELS.KELUAR}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid gap-2">
+            <Label htmlFor="nomor_telepon">
+              Nomor Telepon <span className="text-xs text-muted-foreground font-normal">(opsional)</span>
+            </Label>
+            <Input
+              id="nomor_telepon"
+              value={nomorTelepon}
+              onChange={(e) => setNomorTelepon(e.target.value)}
+              type="tel"
+              placeholder="Contoh: 08123456789"
+            />
+          </div>
+
+          {/* Halaqah */}
+          {isAdmin && !isAutoHalaqah && (
+            <div className="grid gap-2">
+              <Label htmlFor="id_halaqah">
+                Pilih <Term code="HALAQAH" /> *
+              </Label>
+              <Select value={halaqahId} onValueChange={setHalaqahId}>
+                <SelectTrigger id="id_halaqah">
+                  <SelectValue placeholder="Pilih halaqah" />
+                </SelectTrigger>
+                <SelectContent>
+                  {halaqahList.map((h) => (
+                    <SelectItem key={h.id_halaqah} value={h.id_halaqah.toString()}>
+                      {h.name_halaqah}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          {isAutoHalaqah && (
+            <div className="bg-muted/40 p-3 rounded-md border border-dashed">
+              <p className="text-[11px] uppercase text-muted-foreground font-semibold">
+                <Term code="HALAQAH" /> Tujuan
+              </p>
+              <p className="text-sm font-medium mt-0.5">
+                {halaqahList.find((h) => h.id_halaqah.toString() === halaqahId)?.name_halaqah ?? (
+                  <>
+                    <Term code="HALAQAH" /> saat ini
+                  </>
+                )}
+              </p>
+            </div>
+          )}
+
+          {/* Level & Target */}
+          {programList.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid gap-2">
+                <Label htmlFor="create-program">Program</Label>
+                <Select
+                  value={activeProgramId ? String(activeProgramId) : ""}
+                  onValueChange={(v) => {
+                    setProgramId(v);
+                    setLevelId("__none__");
+                  }}
+                >
+                  <SelectTrigger id="create-program">
+                    <SelectValue placeholder="Pilih program" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {programList.map((p: { id_program: number; nama_program: string }) => (
+                      <SelectItem key={p.id_program} value={String(p.id_program)}>
+                        {p.nama_program}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="create-level">Level Hafalan</Label>
+                <Select value={levelId} onValueChange={setLevelId}>
+                  <SelectTrigger id="create-level">
+                    <SelectValue placeholder="Pilih level" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">Belum ditentukan</SelectItem>
+                    {levelList.map((lvl: { id_level: number; nama_level: string }) => (
+                      <SelectItem key={lvl.id_level} value={String(lvl.id_level)}>
+                        {lvl.nama_level}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+
+          <div className="grid gap-2">
+            <Label htmlFor="id_target">
+              Target Setoran <span className="text-xs text-muted-foreground font-normal">(opsional)</span>
+            </Label>
+            {isLoadingTargets ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground h-9 px-3 border rounded-md">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Memuat target...
+              </div>
+            ) : (
+              <Select value={targetId} onValueChange={setTargetId}>
+                <SelectTrigger id="id_target">
+                  <SelectValue placeholder="Pilih target atau biarkan kosong" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">
+                    <span className="text-muted-foreground italic">Tanpa Target (Bebas)</span>
+                  </SelectItem>
+                  {targetList.map((target) => (
+                    <SelectItem key={target.id_target} value={target.id_target.toString()}>
+                      {target.nama_target} ({target.nilai_target} {SATUAN_TARGET_LABELS[target.satuan]}/
+                      {TIPE_TARGET_LABELS[target.tipe].toLowerCase()})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {selectedTarget?.deskripsi && (
+              <p className="text-xs text-muted-foreground">{selectedTarget.deskripsi}</p>
+            )}
+          </div>
+
+          {/* Collapsible Biodata */}
+          <div className="rounded-lg border">
+            <button
+              type="button"
+              onClick={() => setShowBiodata((prev) => !prev)}
+              className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-medium text-foreground hover:bg-muted/40 transition-colors rounded-lg"
+            >
+              <span>Biodata Lengkap (opsional)</span>
+              {showBiodata ? (
+                <ChevronUp className="h-4 w-4 text-muted-foreground" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-muted-foreground" />
+              )}
+            </button>
+
+            {showBiodata && (
+              <div className="px-3.5 pb-3.5 pt-2 border-t grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="create-jk" className="text-xs">Jenis Kelamin</Label>
+                  <Select value={jenisKelamin} onValueChange={setJenisKelamin}>
+                    <SelectTrigger id="create-jk" className="h-9">
+                      <SelectValue placeholder="Pilih" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__none__">Belum diisi</SelectItem>
+                      <SelectItem value="L">Laki-laki</SelectItem>
+                      <SelectItem value="P">Perempuan</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid gap-1.5">
+                  <Label htmlFor="create-negara" className="text-xs">Negara Asal</Label>
+                  <Input
+                    id="create-negara"
+                    value={negaraAsal}
+                    onChange={(e) => setNegaraAsal(e.target.value)}
+                    placeholder="Indonesia"
+                    className="h-9"
+                  />
+                </div>
+
+                <div className="grid gap-1.5">
+                  <Label htmlFor="create-tempat-lahir" className="text-xs">Tempat Lahir</Label>
+                  <Input
+                    id="create-tempat-lahir"
+                    value={tempatLahir}
+                    onChange={(e) => setTempatLahir(e.target.value)}
+                    className="h-9"
+                  />
+                </div>
+
+                <div className="grid gap-1.5">
+                  <Label htmlFor="create-tanggal-lahir" className="text-xs">Tanggal Lahir</Label>
+                  <Input
+                    id="create-tanggal-lahir"
+                    type="date"
+                    value={tanggalLahir}
+                    onChange={(e) => setTanggalLahir(e.target.value)}
+                    className="h-9"
+                  />
+                </div>
+
+                <div className="grid gap-1.5 sm:col-span-2">
+                  <Label htmlFor="create-alamat" className="text-xs">Alamat</Label>
+                  <Textarea
+                    id="create-alamat"
+                    value={alamat}
+                    onChange={(e) => setAlamat(e.target.value)}
+                    rows={2}
+                    className="text-sm"
+                  />
+                </div>
+
+                <div className="grid gap-1.5 sm:col-span-2">
+                  <Label htmlFor="create-catatan" className="text-xs">Catatan Khusus</Label>
+                  <Textarea
+                    id="create-catatan"
+                    value={catatanKhusus}
+                    onChange={(e) => setCatatanKhusus(e.target.value)}
+                    rows={2}
+                    className="text-sm"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter className="pt-2">
+            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
+              Batal
+            </Button>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {isSubmitting ? "Menyimpan..." : "Simpan"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

@@ -51,9 +51,30 @@ export interface Halaqah {
   total_santri?: number;
   santri?: Array<{
     id_santri: number;
+    nomor_induk_santri?: string | null;
     nama_santri: string;
-    nomor_telepon?: string;
-    target: string;
+    nomor_telepon?: string | null;
+    status?: string;
+    jenis_kelamin?: "L" | "P" | null;
+    tempat_lahir?: string | null;
+    tanggal_lahir?: string | null;
+    alamat?: string | null;
+    negara_asal?: string | null;
+    catatan_khusus?: string | null;
+    id_halaqah?: number;
+    id_target?: number | null;
+    target?: string | { id_target?: number; nama_target?: string } | null;
+    id_level?: number | null;
+    level?: {
+      id_level: number;
+      nama_level: string;
+      urutan?: number;
+      id_program?: number;
+      program?: {
+        id_program: number;
+        nama_program: string;
+      } | null;
+    } | null;
   }>;
   sesi_halaqahs?: Array<{
     id_sesi: number;
@@ -66,6 +87,7 @@ export interface CreateHalaqahRequest {
   id_muhafiz: number;
   id_sekolah?: number;
   id_sesis?: number[];
+  jenis?: JenisHalaqah;
 }
 
 export interface UpdateHalaqahRequest {
@@ -73,6 +95,7 @@ export interface UpdateHalaqahRequest {
   id_muhafiz?: number;
   id_sekolah?: number;
   id_sesis?: number[];
+  jenis?: JenisHalaqah;
 }
 
 export interface AssignHalaqahMuhafizRequest {

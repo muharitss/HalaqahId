@@ -15,7 +15,8 @@ describe("navigation config (3-tier IA)", () => {
     const adminGroups = getNavigationGroups(Role.ADMIN);
     const adminItems = adminGroups.flatMap((g) => g.items);
     expect(adminGroups).toHaveLength(3);
-    expect(adminItems).toHaveLength(9);
+    expect(adminItems).toHaveLength(10);
+    expect(adminItems.map((i) => i.path)).toContain("/kepala-muhafidz/santri");
     for (const item of adminItems) {
       expect(item.path).not.toMatch(/\/settings(\/|$)/);
       expect(item.path).not.toBe("/kepala-muhafidz/profil-sekolah");
@@ -25,7 +26,7 @@ describe("navigation config (3-tier IA)", () => {
 
     const koordinatorGroups = getNavigationGroups(Role.KOORDINATOR_TAHFIZ);
     expect(koordinatorGroups).toHaveLength(3);
-    expect(koordinatorGroups.flatMap((g) => g.items)).toHaveLength(9);
+    expect(koordinatorGroups.flatMap((g) => g.items)).toHaveLength(10);
 
     const muhafizGroups = getNavigationGroups(Role.MUHAFIZ);
     const muhafizItems = muhafizGroups.flatMap((g) => g.items);

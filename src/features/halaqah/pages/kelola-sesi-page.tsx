@@ -1,19 +1,39 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Plus, AlertTriangle } from "lucide-react";
 import { Term } from "@/components/ui/Term";
+import { PermissionGate } from "@/components/ui/PermissionGate";
 import { useSesi, SesiTable, SesiModal } from "../modules";
-import { useHalaqahManagement } from "@/features/halaqah";
+import { halaqahManagementService } from "@/features/halaqah/api/halaqahManagementService";
 import type { SesiHalaqah, CreateSesiHalaqahRequest, UpdateSesiHalaqahRequest } from "@/types/domain/sesi-halaqah";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from "@/components/ui/dialog";
 
 export function KelolaSesiPage() {
   const { sesiList, isLoading: loadingSesi, createSesi, updateSesi, deleteSesi } = useSesi();
-  const { halaqahs } = useHalaqahManagement();
-  
+
+  // Lightweight halaqah query (avoids pulling full useHalaqahManagement state & mutations)
+  const { data: halaqahs = [] } = useQuery({
+    queryKey: ["halaqah", "all-list"],
+    queryFn: async () => {
+      try {
+        return await halaqahManagementService.getAllHalaqah();
+      } catch {
+        return [];
+      }
+    },
+  });
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedSesi, setSelectedSesi] = useState<SesiHalaqah | null>(null);
-  
+
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [sesiToDelete, setSesiToDelete] = useState<SesiHalaqah | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -71,46 +91,49 @@ export function KelolaSesiPage() {
             Kelola Sesi <Term code="HALAQAH" />
           </h3>
           <p className="text-sm text-muted-foreground mt-1 mb-0">
-            Atur jadwal sesi waktu pertemuan untuk santri dan asatidz.
+            Atur jadwal sesi waktu pertemuan dan hari aktif untuk santri serta asatidz.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button onClick={handleOpenAdd} size="sm" className="shadow-sm">
-            <Plus className="mr-2 h-4 w-4" /> Tambah Sesi
-          </Button>
+          <PermissionGate permission="halaqah.create">
+            <Button onClick={handleOpenAdd}>
+              <Plus className="mr-2 h-4 w-4" /> Tambah Sesi
+            </Button>
+          </PermissionGate>
         </div>
       </div>
 
-      <SesiTable 
-        sesiList={sesiList} 
-        isLoading={loadingSesi} 
-        onEdit={handleOpenEdit} 
-        onDelete={handleOpenDelete} 
+      <SesiTable
+        sesiList={sesiList}
+        isLoading={loadingSesi}
+        onEdit={handleOpenEdit}
+        onDelete={handleOpenDelete}
       />
 
-      <SesiModal 
+      <SesiModal
         key={isModalOpen ? (selectedSesi ? `edit-${selectedSesi.id_sesi}` : "add") : "closed"}
-        isOpen={isModalOpen} 
-        onClose={() => setIsModalOpen(false)} 
-        sesi={selectedSesi} 
-        halaqahList={halaqahs} 
-        onSave={handleSave} 
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        sesi={selectedSesi}
+        halaqahList={halaqahs}
+        onSave={handleSave}
         isSubmitting={isSaving}
       />
 
       <Dialog open={isDeleteModalOpen} onOpenChange={(open) => !open && setIsDeleteModalOpen(false)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600">
+            <DialogTitle className="flex items-center gap-2 text-destructive">
               <AlertTriangle className="h-5 w-5" />
-              Hapus Sesi Halaqah
+              Hapus Sesi <Term code="HALAQAH" />
             </DialogTitle>
             <DialogDescription className="pt-2">
-              Apakah Anda yakin ingin menghapus sesi <strong>{sesiToDelete?.nama_sesi}</strong>?
+              Apakah Anda yakin ingin menghapus sesi{" "}
+              <strong className="text-foreground">{sesiToDelete?.nama_sesi}</strong>?
               Sesi yang masih memiliki data absensi atau setoran aktif tidak dapat dihapus.
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter className="mt-4">
+          <DialogFooter className="mt-2">
             <Button variant="outline" onClick={() => setIsDeleteModalOpen(false)} disabled={isDeleting}>
               Batal
             </Button>

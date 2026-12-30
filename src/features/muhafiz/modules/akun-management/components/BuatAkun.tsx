@@ -9,8 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { AkunForm } from "./AkunForm";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faUserTie, faPlus } from "@fortawesome/free-solid-svg-icons";
+import { Plus, UserCheck } from "lucide-react";
 import type { BuatAkunProps } from "@/features/muhafiz/types";
 import { Term } from "@/components/ui/Term";
 
@@ -32,14 +31,14 @@ export function BuatAkun({ onSuccess, open: controlledOpen, onOpenChange }: Buat
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button>
-          <FontAwesomeIcon icon={faPlus} className="mr-2" />
+          <Plus className="mr-2 h-4 w-4" />
           Tambah <Term code="MUHAFIZ" />
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <FontAwesomeIcon icon={faUserTie} className="text-primary" />
+            <UserCheck className="h-5 w-5 text-primary" />
             Buat Akun <Term code="MUHAFIZ" /> Baru
           </DialogTitle>
           <DialogDescription>

@@ -4,8 +4,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faTrash, faTriangleExclamation, faCircleNotch } from "@fortawesome/free-solid-svg-icons";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -15,6 +13,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { AlertTriangle, Loader2, Trash2 } from "lucide-react";
+import { Term } from "@/components/ui/Term";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/utils/error";
 import type { DeleteHalaqahProps } from "@/features/halaqah/types";
@@ -52,23 +52,23 @@ export function DeleteHalaqah({ halaqah, isOpen, onClose, onSuccess }: DeleteHal
   };
 
   return (
-    <AlertDialog open={isOpen} onOpenChange={handleClose}>
-      <AlertDialogContent className="sm:max-w-106.25">
+    <AlertDialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
+      <AlertDialogContent className="sm:max-w-md">
         <AlertDialogHeader>
           <AlertDialogTitle className="flex items-center gap-2 text-destructive">
-            <FontAwesomeIcon icon={faTriangleExclamation} />
-            Konfirmasi Hapus
+            <AlertTriangle className="h-5 w-5" />
+            Konfirmasi Hapus <Term code="HALAQAH" />
           </AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="text-sm space-y-3 pt-2">
               <p>
                 Tindakan ini akan menonaktifkan halaqah dan memindahkannya ke Tempat Sampah. Anda dapat memulihkannya kembali nanti jika diperlukan.
               </p>
-              
+
               <div className="rounded-md border border-destructive/20 bg-destructive/5 p-3">
-                <p className="font-bold text-destructive">{halaqah?.name_halaqah}</p>
+                <p className="font-semibold text-destructive">{halaqah?.name_halaqah}</p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Muhafidz: {halaqah?.muhafiz?.name || halaqah?.user?.name || 'Tanpa Muhafiz'}
+                  Pengampu: {halaqah?.muhafiz?.name || halaqah?.user?.name || "Belum ada"}
                 </p>
               </div>
             </div>
@@ -81,12 +81,12 @@ export function DeleteHalaqah({ halaqah, isOpen, onClose, onSuccess }: DeleteHal
           </Alert>
         )}
 
-        <div className="space-y-3 py-2">
-          <Label htmlFor="confirm" className="text-xs">
+        <div className="space-y-2 py-1">
+          <Label htmlFor="confirm-delete-halaqah" className="text-xs">
             Ketik <span className="font-bold tracking-widest text-destructive">"hapus"</span> untuk melanjutkan
           </Label>
           <Input
-            id="confirm"
+            id="confirm-delete-halaqah"
             value={confirmText}
             onChange={(e) => setConfirmText(e.target.value)}
             placeholder="hapus"
@@ -104,12 +104,12 @@ export function DeleteHalaqah({ halaqah, isOpen, onClose, onSuccess }: DeleteHal
             variant="destructive"
             onClick={handleDelete}
             disabled={confirmText !== "hapus" || isLoading}
-            className="min-w-25"
+            className="gap-1.5"
           >
             {isLoading ? (
-              <FontAwesomeIcon icon={faCircleNotch} className="animate-spin mr-2" />
+              <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
-              <FontAwesomeIcon icon={faTrash} className="mr-2 h-3 w-3" />
+              <Trash2 className="h-4 w-4" />
             )}
             Hapus Data
           </Button>

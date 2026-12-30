@@ -3,13 +3,15 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from "@/components/ui/dialog";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Select,
   SelectContent,
@@ -17,7 +19,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -27,7 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Plus, Trash2, Shield, UserCheck, AlertTriangle, Loader2 } from "lucide-react";
+import { Plus, Trash2, Shield, Loader2 } from "lucide-react";
 import { muhafizService } from "@/features/muhafiz";
 import type { Muhafiz } from "@/features/muhafiz/types";
 import { halaqahApi } from "../api/halaqah.api";
@@ -52,6 +53,7 @@ export interface HalaqahMuhafizManagerProps {
   fallbackMuhafiz?: { id_user: number; name: string; email: string };
   value?: ManagedMuhafiz[];
   onChange?: (list: ManagedMuhafiz[]) => void;
+  onUpdated?: () => void;
   readOnly?: boolean;
 }
 
@@ -61,29 +63,27 @@ export function HalaqahMuhafizManager({
   fallbackMuhafiz,
   value,
   onChange,
+  onUpdated,
   readOnly = false,
 }: HalaqahMuhafizManagerProps) {
   const labelMuhafiz = useTerminology("MUHAFIZ");
   const queryClient = useQueryClient();
 
-  // State muhafiz list
   const [internalList, setInternalList] = useState<ManagedMuhafiz[]>([]);
   const [allMuhafiz, setAllMuhafiz] = useState<Muhafiz[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Dialog state: Tambah Muhafiz
-  const [isAddOpen, setIsAddOpen] = useState(false);
+  // Inline assign bar state (zero nested dialogs)
   const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [selectedRole, setSelectedRole] = useState<PeranMuhafiz>(PeranMuhafiz.PENDAMPING);
 
-  // Dialog state: Konfirmasi Hapus
+  // Delete confirmation state
   const [muhafizToDelete, setMuhafizToDelete] = useState<ManagedMuhafiz | null>(null);
 
   const isControlled = value !== undefined;
   const currentList = isControlled ? value : internalList;
 
-  // Load available muhafiz users from system
   useEffect(() => {
     let isMounted = true;
     muhafizService
@@ -99,25 +99,24 @@ export function HalaqahMuhafizManager({
     };
   }, []);
 
-  // Fetch list for idHalaqah if in API mode
   const fetchHalaqahMuhafiz = useCallback(async () => {
     if (!idHalaqah) return;
     setIsLoading(true);
     try {
       const data: HalaqahMuhafiz[] = await halaqahApi.getMuhafiz(idHalaqah);
       if (Array.isArray(data) && data.length > 0) {
-        const mapped: ManagedMuhafiz[] = data.map((item) => ({
-          id: item.id,
-          id_user: item.id_user,
-          name: item.user?.name || `Muhafiz #${item.id_user}`,
-          email: item.user?.email || "",
-          nomor_telepon: item.user?.nomor_telepon,
-          peran: item.peran,
-          is_active: item.is_active,
-        }));
-        setInternalList(mapped);
+        setInternalList(
+          data.map((item) => ({
+            id: item.id,
+            id_user: item.id_user,
+            name: item.user?.name || `Muhafiz #${item.id_user}`,
+            email: item.user?.email || "",
+            nomor_telepon: item.user?.nomor_telepon,
+            peran: item.peran,
+            is_active: item.is_active,
+          }))
+        );
       } else if (fallbackMuhafiz && fallbackMuhafiz.id_user > 0) {
-        // Backward compatibility fallback
         setInternalList([
           {
             id: fallbackMuhafiz.id_user,
@@ -178,13 +177,17 @@ export function HalaqahMuhafizManager({
     }
   }, [idHalaqah, initialMuhafiz, fallbackMuhafiz, fetchHalaqahMuhafiz]);
 
-  // Candidates for add dialog (exclude users already in currentList)
+  // Default role to UTAMA when none assigned yet
+  useEffect(() => {
+    const hasUtama = currentList.some((m) => m.peran === PeranMuhafiz.UTAMA);
+    setSelectedRole(hasUtama ? PeranMuhafiz.PENDAMPING : PeranMuhafiz.UTAMA);
+  }, [currentList]);
+
   const availableCandidates = useMemo(() => {
     const existingIds = new Set(currentList.map((m) => m.id_user));
     return allMuhafiz.filter((m) => !existingIds.has(m.id_user));
   }, [allMuhafiz, currentList]);
 
-  // Handle Add Muhafiz
   const handleAddSubmit = async () => {
     const userIdNum = parseInt(selectedUserId, 10);
     if (!userIdNum) {
@@ -204,20 +207,19 @@ export function HalaqahMuhafizManager({
           peran: selectedRole,
         });
         toast.success(`${labelMuhafiz} berhasil ditugaskan`);
-        setIsAddOpen(false);
         setSelectedUserId("");
         await fetchHalaqahMuhafiz();
         queryClient.invalidateQueries({ queryKey: ["halaqah-management"] });
+        onUpdated?.();
       } catch (err: unknown) {
-        const errorMsg = err instanceof Error ? err.message : `Gagal menugaskan ${labelMuhafiz.toLowerCase()}`;
+        const errorMsg =
+          err instanceof Error ? err.message : `Gagal menugaskan ${labelMuhafiz.toLowerCase()}`;
         toast.error(errorMsg);
       } finally {
         setIsSubmitting(false);
       }
     } else {
-      // Controlled mode (Form creation)
       let updated = [...currentList];
-      // Jika peran baru adalah UTAMA, sesuaikan muhafiz UTAMA sebelumnya menjadi PENDAMPING
       if (selectedRole === PeranMuhafiz.UTAMA) {
         updated = updated.map((m) =>
           m.peran === PeranMuhafiz.UTAMA ? { ...m, peran: PeranMuhafiz.PENDAMPING } : m
@@ -238,12 +240,10 @@ export function HalaqahMuhafizManager({
       }
 
       toast.success(`${labelMuhafiz} ditambahkan ke daftar`);
-      setIsAddOpen(false);
       setSelectedUserId("");
     }
   };
 
-  // Handle Change Role
   const handleChangeRole = async (target: ManagedMuhafiz, newRole: PeranMuhafiz) => {
     if (target.peran === newRole || isSubmitting) return;
 
@@ -254,6 +254,7 @@ export function HalaqahMuhafizManager({
         toast.success(`Peran ${target.name} diubah menjadi ${formatRoleName(newRole)}`);
         await fetchHalaqahMuhafiz();
         queryClient.invalidateQueries({ queryKey: ["halaqah-management"] });
+        onUpdated?.();
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Gagal mengubah peran muhafiz";
         toast.error(msg);
@@ -262,16 +263,12 @@ export function HalaqahMuhafizManager({
       }
     } else {
       const updated = currentList.map((m) => {
-        if (m.id_user === target.id_user) {
-          return { ...m, peran: newRole };
-        }
-        // Jika diubah jadi UTAMA, ubah yang lain jadi PENDAMPING
+        if (m.id_user === target.id_user) return { ...m, peran: newRole };
         if (newRole === PeranMuhafiz.UTAMA && m.peran === PeranMuhafiz.UTAMA) {
           return { ...m, peran: PeranMuhafiz.PENDAMPING };
         }
         return m;
       });
-
       if (isControlled && onChange) {
         onChange(updated);
       } else {
@@ -281,7 +278,6 @@ export function HalaqahMuhafizManager({
     }
   };
 
-  // Handle Remove Muhafiz
   const handleRemoveConfirm = async () => {
     if (!muhafizToDelete) return;
 
@@ -293,6 +289,7 @@ export function HalaqahMuhafizManager({
         setMuhafizToDelete(null);
         await fetchHalaqahMuhafiz();
         queryClient.invalidateQueries({ queryKey: ["halaqah-management"] });
+        onUpdated?.();
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Gagal menghapus muhafiz";
         toast.error(msg);
@@ -313,40 +310,74 @@ export function HalaqahMuhafizManager({
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Shield className="h-4 w-4 text-primary" />
-          <span className="font-semibold text-sm">
-            Tim <Term code="MUHAFIZ" /> ({currentList.length})
-          </span>
-        </div>
-        {!readOnly && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              // Jika belum ada UTAMA, jadikan default UTAMA, jika sudah ada default PENDAMPING
-              const hasUtama = currentList.some((m) => m.peran === PeranMuhafiz.UTAMA);
-              setSelectedRole(hasUtama ? PeranMuhafiz.PENDAMPING : PeranMuhafiz.UTAMA);
-              setSelectedUserId("");
-              setIsAddOpen(true);
-            }}
-            className="h-8 gap-1 text-xs"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Tambah <Term code="MUHAFIZ" />
-          </Button>
-        )}
+      <div className="flex items-center gap-2">
+        <Shield className="h-4 w-4 text-primary" />
+        <span className="font-semibold text-sm">
+          Tim <Term code="MUHAFIZ" /> ({currentList.length})
+        </span>
       </div>
 
+      {/* Inline Assign Bar */}
+      {!readOnly && (
+        <div className="flex flex-col sm:flex-row gap-2 p-2.5 rounded-lg border bg-muted/20">
+          <Select value={selectedUserId} onValueChange={setSelectedUserId} disabled={isSubmitting}>
+            <SelectTrigger className="h-9 flex-1 bg-background text-xs">
+              <SelectValue placeholder={`Pilih ${labelMuhafiz.toLowerCase()} untuk ditambahkan...`} />
+            </SelectTrigger>
+            <SelectContent className="max-h-56">
+              {availableCandidates.length === 0 ? (
+                <div className="p-2 text-xs text-center text-muted-foreground">
+                  Semua {labelMuhafiz.toLowerCase()} sudah ditugaskan
+                </div>
+              ) : (
+                availableCandidates.map((cand) => (
+                  <SelectItem key={cand.id_user} value={cand.id_user.toString()}>
+                    {cand.name} {cand.email ? `(${cand.email})` : ""}
+                  </SelectItem>
+                ))
+              )}
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={selectedRole}
+            onValueChange={(val) => setSelectedRole(val as PeranMuhafiz)}
+            disabled={isSubmitting}
+          >
+            <SelectTrigger className="h-9 w-full sm:w-36 bg-background text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={PeranMuhafiz.UTAMA}>Utama</SelectItem>
+              <SelectItem value={PeranMuhafiz.PENDAMPING}>Pendamping</SelectItem>
+              <SelectItem value={PeranMuhafiz.PENGGANTI}>Pengganti</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleAddSubmit}
+            disabled={!selectedUserId || isSubmitting}
+            className="h-9 px-3 gap-1.5 shrink-0"
+          >
+            {isSubmitting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Plus className="h-3.5 w-3.5" />
+            )}
+            Tambah
+          </Button>
+        </div>
+      )}
+
       {isLoading ? (
-        <div className="flex items-center justify-center p-4 border rounded-lg text-sm text-muted-foreground gap-2">
+        <div className="flex items-center justify-center p-4 border rounded-lg text-xs text-muted-foreground gap-2">
           <Loader2 className="h-4 w-4 animate-spin text-primary" />
           Memuat data {labelMuhafiz.toLowerCase()}...
         </div>
       ) : currentList.length === 0 ? (
-        <div className="p-4 border border-dashed rounded-lg text-center text-sm text-muted-foreground">
+        <div className="p-5 border border-dashed rounded-lg text-center text-xs text-muted-foreground">
           Belum ada {labelMuhafiz.toLowerCase()} yang ditugaskan pada halaqah ini.
         </div>
       ) : (
@@ -354,16 +385,18 @@ export function HalaqahMuhafizManager({
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
-                <TableHead className="h-8 text-xs font-semibold">Nama {labelMuhafiz}</TableHead>
-                <TableHead className="h-8 text-xs font-semibold w-36">Peran</TableHead>
-                {!readOnly && <TableHead className="h-8 text-xs font-semibold text-right w-16">Aksi</TableHead>}
+                <TableHead className="h-9 text-xs font-semibold">Nama {labelMuhafiz}</TableHead>
+                <TableHead className="h-9 text-xs font-semibold w-36">Peran</TableHead>
+                {!readOnly && (
+                  <TableHead className="h-9 text-xs font-semibold text-right w-14">Aksi</TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
               {currentList.map((m) => (
                 <TableRow key={m.id_user} className="text-sm">
                   <TableCell className="py-2.5">
-                    <div className="font-medium text-foreground">{m.name}</div>
+                    <div className="font-medium text-foreground text-sm">{m.name}</div>
                     {m.email && <div className="text-xs text-muted-foreground">{m.email}</div>}
                   </TableCell>
                   <TableCell className="py-2.5">
@@ -375,7 +408,7 @@ export function HalaqahMuhafizManager({
                         onValueChange={(val) => handleChangeRole(m, val as PeranMuhafiz)}
                         disabled={isSubmitting}
                       >
-                        <SelectTrigger className="h-7 w-32 text-xs">
+                        <SelectTrigger className="h-8 w-32 text-xs">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -391,9 +424,9 @@ export function HalaqahMuhafizManager({
                       <Button
                         type="button"
                         variant="ghost"
-                        size="sm"
+                        size="icon"
                         onClick={() => setMuhafizToDelete(m)}
-                        className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+                        className="h-8 w-8 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
                         title="Hapus Muhafiz"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -407,122 +440,31 @@ export function HalaqahMuhafizManager({
         </div>
       )}
 
-      {/* Dialog: Tambah Muhafiz */}
-      <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <UserCheck className="h-5 w-5 text-primary" />
-              Tugaskan <Term code="MUHAFIZ" />
-            </DialogTitle>
-            <DialogDescription>
-              Pilih {labelMuhafiz.toLowerCase()} dan tentukan perannya pada halaqah ini.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label>Pilih {labelMuhafiz}</Label>
-              <Select value={selectedUserId} onValueChange={setSelectedUserId}>
-                <SelectTrigger>
-                  <SelectValue placeholder={`Pilih ${labelMuhafiz.toLowerCase()}...`} />
-                </SelectTrigger>
-                <SelectContent className="max-h-56">
-                  {availableCandidates.length === 0 ? (
-                    <div className="p-2 text-xs text-center text-muted-foreground">
-                      Tidak ada {labelMuhafiz.toLowerCase()} lain yang dapat ditugaskan
-                    </div>
-                  ) : (
-                    availableCandidates.map((cand) => (
-                      <SelectItem key={cand.id_user} value={cand.id_user.toString()}>
-                        {cand.name} {cand.email ? `(${cand.email})` : ""}
-                      </SelectItem>
-                    ))
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Peran Penugasan</Label>
-              <Select
-                value={selectedRole}
-                onValueChange={(val) => setSelectedRole(val as PeranMuhafiz)}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={PeranMuhafiz.UTAMA}>
-                    Utama (Penanggung jawab halaqah)
-                  </SelectItem>
-                  <SelectItem value={PeranMuhafiz.PENDAMPING}>
-                    Pendamping (Membantu pengampu utama)
-                  </SelectItem>
-                  <SelectItem value={PeranMuhafiz.PENGGANTI}>
-                    Pengganti (Pengampu cadangan/badal)
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsAddOpen(false)}
-              disabled={isSubmitting}
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              onClick={handleAddSubmit}
-              disabled={!selectedUserId || isSubmitting}
-            >
-              {isSubmitting ? "Menyimpan..." : "Tugaskan"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Dialog: Konfirmasi Hapus */}
-      <Dialog
-        open={!!muhafizToDelete}
+      {/* AlertDialog: Konfirmasi Hapus */}
+      <AlertDialog
+        open={Boolean(muhafizToDelete)}
         onOpenChange={(open) => !open && setMuhafizToDelete(null)}
       >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-destructive">
-              <AlertTriangle className="h-5 w-5" />
-              Hapus Penugasan <Term code="MUHAFIZ" />
-            </DialogTitle>
-            <DialogDescription className="pt-2">
+        <AlertDialogContent className="sm:max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Penugasan <Term code="MUHAFIZ" />?</AlertDialogTitle>
+            <AlertDialogDescription>
               Apakah Anda yakin ingin menghapus{" "}
-              <strong>{muhafizToDelete?.name}</strong> dari halaqah ini?
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="mt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setMuhafizToDelete(null)}
-              disabled={isSubmitting}
-            >
-              Batal
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
+              <strong className="text-foreground">{muhafizToDelete?.name}</strong> dari halaqah ini?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isSubmitting}>Batal</AlertDialogCancel>
+            <AlertDialogAction
               onClick={handleRemoveConfirm}
               disabled={isSubmitting}
+              className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
             >
               {isSubmitting ? "Menghapus..." : "Hapus"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -532,7 +474,7 @@ export function RoleBadge({ role }: { role: PeranMuhafiz | string }) {
     case PeranMuhafiz.UTAMA:
     case "UTAMA":
       return (
-        <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white border-0 text-[11px] px-2 py-0.5">
+        <Badge className="bg-emerald-600 hover:bg-emerald-600 text-white border-0 text-[11px] px-2 py-0">
           Utama
         </Badge>
       );
@@ -541,7 +483,7 @@ export function RoleBadge({ role }: { role: PeranMuhafiz | string }) {
       return (
         <Badge
           variant="secondary"
-          className="bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300 border-blue-200 dark:border-blue-900 text-[11px] px-2 py-0.5"
+          className="bg-blue-100 text-blue-800 dark:bg-blue-950/50 dark:text-blue-300 border-blue-200 dark:border-blue-900 text-[11px] px-2 py-0"
         >
           Pendamping
         </Badge>
@@ -551,7 +493,7 @@ export function RoleBadge({ role }: { role: PeranMuhafiz | string }) {
       return (
         <Badge
           variant="outline"
-          className="bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border-amber-300 dark:border-amber-900 text-[11px] px-2 py-0.5"
+          className="bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border-amber-300 dark:border-amber-900 text-[11px] px-2 py-0"
         >
           Pengganti
         </Badge>

@@ -21,11 +21,50 @@ export function normalizeMuhafiz(m: any): Muhafiz {
       : [];
 
   const now = new Date();
-  const multiList = Array.isArray(m.halaqah_muhafiz)
-    ? m.halaqah_muhafiz
-        .filter((hm: any) => hm?.halaqah && (!hm.tanggal_selesai || new Date(hm.tanggal_selesai) >= now))
-        .map((hm: any) => hm.halaqah)
+  const activeMultiRows = Array.isArray(m.halaqah_muhafiz)
+    ? m.halaqah_muhafiz.filter(
+        (hm: any) => hm?.halaqah && (!hm.tanggal_selesai || new Date(hm.tanggal_selesai) >= now)
+      )
     : [];
+  const multiList = activeMultiRows.map((hm: any) => hm.halaqah);
+
+  // Build structured assignments preserving per-halaqah role & sesi_ids
+  const assignmentsMap = new Map<number, {
+    id_halaqah: number;
+    name_halaqah: string;
+    peran: "UTAMA" | "PENDAMPING" | "PENGGANTI";
+    tanggal_selesai?: string | null;
+    sesi_ids: number[];
+  }>();
+  for (const hm of activeMultiRows) {
+    const h = hm.halaqah;
+    const key = h?.id_halaqah ?? h?.id;
+    if (key == null) continue;
+    const sesiIds: number[] = (h.halaqah_sesi || h.sesi_halaqahs || [])
+      .map((s: any) => s.id_sesi)
+      .filter((id: any): id is number => typeof id === "number");
+    assignmentsMap.set(key, {
+      id_halaqah: key,
+      name_halaqah: h.name_halaqah || h.nama_halaqah || "",
+      peran: (hm.peran as "UTAMA" | "PENDAMPING" | "PENGGANTI") || "UTAMA",
+      tanggal_selesai: hm.tanggal_selesai ?? null,
+      sesi_ids: Array.from(new Set(sesiIds)),
+    });
+  }
+  for (const h of legacyList) {
+    const key = h?.id_halaqah ?? h?.id;
+    if (key == null || assignmentsMap.has(key)) continue;
+    const sesiIds: number[] = (h.halaqah_sesi || h.sesi_halaqahs || [])
+      .map((s: any) => s.id_sesi)
+      .filter((id: any): id is number => typeof id === "number");
+    assignmentsMap.set(key, {
+      id_halaqah: key,
+      name_halaqah: h.name_halaqah || h.nama_halaqah || "",
+      peran: "UTAMA",
+      tanggal_selesai: null,
+      sesi_ids: Array.from(new Set(sesiIds)),
+    });
+  }
 
   const mergedById = new Map<number, any>();
   for (const h of [...legacyList, ...multiList]) {
@@ -54,7 +93,10 @@ export function normalizeMuhafiz(m: any): Muhafiz {
 
   return {
     ...m,
+    status: m.status,
+    created_at: m.created_at,
     halaqah,
+    halaqah_assignments: Array.from(assignmentsMap.values()),
   };
 }
 

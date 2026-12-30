@@ -102,6 +102,26 @@ export const useMuhafiz = () => {
     });
   };
 
+  const handleMarkAllHadir = (userIds: number[]) => {
+    setAttendanceMap((prev) => {
+      const next = { ...prev };
+      userIds.forEach((id) => {
+        if (submittedAttendance[id] !== "HADIR") {
+          next[id] = "HADIR";
+        }
+      });
+      return next;
+    });
+  };
+
+  const handleResetDraft = () => {
+    setAttendanceMap({});
+  };
+
+  const draftCount = Object.entries(attendanceMap).filter(
+    ([id, st]) => submittedAttendance[Number(id)] !== st
+  ).length;
+
   const saveAbsensiMutation = useBulkCatatAbsensiAsatidz(
     (_data: unknown, variables: Array<{ tanggal: string; id_sesi?: number }>) => {
       toast.success("Absensi berhasil disimpan/diperbarui");
@@ -169,6 +189,9 @@ export const useMuhafiz = () => {
     setSelectedSesi,
     sesiList: initData?.sesiList || [],
     handleStatusChange,
+    handleMarkAllHadir,
+    handleResetDraft,
+    draftCount,
     handleSaveAllAbsensi,
   };
 };

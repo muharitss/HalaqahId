@@ -47,7 +47,14 @@ export interface CreateSantriData {
   nomor_induk_santri?: string | null;
   status?: import('@/types/domain/santri').StatusSantri;
   nomor_telepon?: string;
+  jenis_kelamin?: "L" | "P" | null;
+  tempat_lahir?: string | null;
+  tanggal_lahir?: string | null;
+  alamat?: string | null;
+  negara_asal?: string | null;
+  catatan_khusus?: string | null;
   id_target?: number | null;
+  id_level?: number | null;
   id_halaqah: number;
 }
 
