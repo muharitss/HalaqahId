@@ -9,6 +9,7 @@ import {
   usePortalRapor,
   usePortalIjazah,
   usePortalPengumuman,
+  usePortalLearningPlan,
 } from "../api/queries/usePortalQueries";
 
 export function usePortal() {
@@ -25,6 +26,7 @@ export function usePortal() {
   const raporQuery = usePortalRapor(isAuthenticated);
   const ijazahQuery = usePortalIjazah(isAuthenticated);
   const pengumumanQuery = usePortalPengumuman(isAuthenticated);
+  const learningPlanQuery = usePortalLearningPlan(isAuthenticated);
 
   return {
     // Auth & Session
@@ -65,6 +67,10 @@ export function usePortal() {
 
     pengumuman: pengumumanQuery.data,
     isLoadingPengumuman: pengumumanQuery.isLoading,
+
+    learningPlan: learningPlanQuery.data,
+    isLoadingLearningPlan: learningPlanQuery.isLoading,
+    refetchLearningPlan: learningPlanQuery.refetch,
   };
 }
 
