@@ -12,6 +12,7 @@ import {
   ujianService,
 } from "../api/ujian-api";
 import { surahNumberToName } from "@/utils/mushafUtils";
+import { SURAH_AYAH_COUNTS } from "../utils/workspaceHelpers";
 import { RubrikScoring } from "./RubrikScoring";
 
 const ALL_SURAHS = Array.from({ length: 114 }, (_, i) => {
@@ -46,7 +47,10 @@ import {
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
-import { evaluateFormula } from "@/features/settings/modules/ujian/utils/evaluateFormula";
+import {
+  buildFormulaContext,
+  evaluateFormula,
+} from "@/features/settings/modules/ujian/utils/evaluateFormula";
 
 
 interface DynamicExamFormProps {
@@ -282,44 +286,12 @@ export function DynamicExamForm({ santriList, sesiList: _sesiList, onSuccess }: 
 
     if (!template.formula_expression) return 0;
 
-    const context: Record<string, number> = {};
-
-    if (template.jenis_ujian === "SINGLE_PASS") {
-      Object.keys(singlePassInputs).forEach(k => {
-        const val = singlePassInputs[k];
-        const numVal = Number(val);
-        if (!isNaN(numVal)) {
-          context[k] = numVal;
-          context[`total_${k}`] = numVal;
-          context[`avg_${k}`] = numVal;
-          context[`max_${k}`] = numVal;
-          context[`min_${k}`] = numVal;
-        }
-      });
-    } else {
-      // MULTI_SOAL
-      const variableLists: Record<string, number[]> = {};
-      multiSoalQuestions.forEach(q => {
-        Object.keys(q.input_values || {}).forEach(k => {
-          const val = q.input_values[k];
-          const numVal = Number(val);
-          if (!isNaN(numVal)) {
-            if (!variableLists[k]) variableLists[k] = [];
-            variableLists[k].push(numVal);
-          }
-        });
-      });
-
-      Object.keys(variableLists).forEach(k => {
-        const list = variableLists[k];
-        const total = list.reduce((a, b) => a + b, 0);
-        context[`total_${k}`] = total;
-        context[`avg_${k}`] = list.length > 0 ? total / list.length : 0;
-        context[`max_${k}`] = Math.max(...list);
-        context[`min_${k}`] = Math.min(...list);
-        context[k] = total;
-      });
-    }
+    const context = buildFormulaContext(
+      template.jenis_ujian,
+      singlePassInputs,
+      multiSoalQuestions.map((q) => ({ input_data: q.input_values })),
+      normalizeInputSchema(template.input_schema),
+    );
 
     try {
       const rawResult = evaluateFormula(template.formula_expression, context);
@@ -342,12 +314,20 @@ export function DynamicExamForm({ santriList, sesiList: _sesiList, onSuccess }: 
       template.jenis_ujian !== "SINGLE_PASS" &&
       !template.soal_acak_tanpa_detail
     ) {
-      const invalidQuestion = multiSoalQuestions.find(
-        (q) => q.start_ayat > q.end_ayat
-      );
+      const invalidQuestion = multiSoalQuestions.find((q) => {
+        const startMax = SURAH_AYAH_COUNTS[q.start_surat_id - 1] ?? 286;
+        const endMax = SURAH_AYAH_COUNTS[q.end_surat_id - 1] ?? 286;
+        if (q.start_ayat < 1 || q.start_ayat > startMax) return true;
+        if (q.end_ayat < 1 || q.end_ayat > endMax) return true;
+        if (q.start_surat_id > q.end_surat_id) return true;
+        if (q.start_surat_id === q.end_surat_id && q.start_ayat > q.end_ayat) return true;
+        return false;
+      });
       if (invalidQuestion) {
+        const startMax = SURAH_AYAH_COUNTS[invalidQuestion.start_surat_id - 1] ?? 286;
+        const endMax = SURAH_AYAH_COUNTS[invalidQuestion.end_surat_id - 1] ?? 286;
         toast.error(
-          `Soal #${invalidQuestion.nomor_soal}: Ayat mulai (${invalidQuestion.start_ayat}) tidak boleh lebih besar dari ayat selesai (${invalidQuestion.end_ayat})`
+          `Soal #${invalidQuestion.nomor_soal}: Rentang surah/ayat tidak valid (ayat awal maks ${startMax}, ayat akhir maks ${endMax})`
         );
         return;
       }
@@ -367,9 +347,12 @@ export function DynamicExamForm({ santriList, sesiList: _sesiList, onSuccess }: 
                 nilai: rubrikValues[k.id_kriteria] ?? k.skala_min,
               }))
             : undefined,
-        input_data: template?.jenis_ujian === "SINGLE_PASS" ? singlePassInputs : {},
+        input_data:
+          template?.metode_penilaian !== "RUBRIK" && template?.jenis_ujian === "SINGLE_PASS"
+            ? singlePassInputs
+            : undefined,
         questions:
-          template?.jenis_ujian !== "SINGLE_PASS"
+          template?.metode_penilaian !== "RUBRIK" && template?.jenis_ujian !== "SINGLE_PASS"
             ? multiSoalQuestions.map((q) => ({
                 nomor_soal: q.nomor_soal,
                 deskripsi_soal: q.materi_soal,
@@ -850,23 +833,28 @@ export function DynamicExamForm({ santriList, sesiList: _sesiList, onSuccess }: 
                       <Label className="text-[10px] font-black uppercase tracking-wider text-primary">
                         Materi Uji Al-Quran (Ruang Lingkup Soal #{activeQuestionIndex + 1})
                       </Label>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                         <div className="space-y-1">
-                          <Label className="text-[10px] font-bold text-muted-foreground">Pilih Surah</Label>
+                          <Label className="text-[10px] font-bold text-muted-foreground">Surah Mulai</Label>
                           <Select
                             value={multiSoalQuestions[activeQuestionIndex]?.start_surat_id?.toString() || "1"}
                             onValueChange={(val) => {
                               const surahNum = Number(val);
-                              const surahName = surahNumberToName(surahNum);
+                              const maxAyat = SURAH_AYAH_COUNTS[surahNum - 1] ?? 7;
                               setMultiSoalQuestions(prev => {
                                 const updated = [...prev];
-                                const startAyat = updated[activeQuestionIndex].start_ayat || 1;
-                                const endAyat = updated[activeQuestionIndex].end_ayat || 10;
+                                const cur = updated[activeQuestionIndex];
+                                const nextEndSurat = surahNum > cur.end_surat_id ? surahNum : cur.end_surat_id;
+                                const nextStartAyat = Math.min(cur.start_ayat || 1, maxAyat);
+                                const endMax = SURAH_AYAH_COUNTS[nextEndSurat - 1] ?? 7;
+                                const nextEndAyat = Math.min(cur.end_ayat || Math.min(maxAyat, 7), endMax);
                                 updated[activeQuestionIndex] = {
-                                  ...updated[activeQuestionIndex],
+                                  ...cur,
                                   start_surat_id: surahNum,
-                                  end_surat_id: surahNum,
-                                  materi_soal: `${surahName} Ayat ${startAyat} - ${endAyat}`,
+                                  end_surat_id: nextEndSurat,
+                                  start_ayat: nextStartAyat,
+                                  end_ayat: nextEndAyat,
+                                  materi_soal: `${surahNumberToName(surahNum)} ${nextStartAyat} → ${surahNumberToName(nextEndSurat)} ${nextEndAyat}`,
                                 };
                                 return updated;
                               });
@@ -881,21 +869,25 @@ export function DynamicExamForm({ santriList, sesiList: _sesiList, onSuccess }: 
                           </Select>
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-[10px] font-bold text-muted-foreground">Ayat Mulai</Label>
+                          <Label className="text-[10px] font-bold text-muted-foreground">
+                            Ayat Mulai (maks {SURAH_AYAH_COUNTS[(multiSoalQuestions[activeQuestionIndex]?.start_surat_id || 1) - 1] ?? 7})
+                          </Label>
                           <Input
                             type="number"
                             min={1}
+                            max={SURAH_AYAH_COUNTS[(multiSoalQuestions[activeQuestionIndex]?.start_surat_id || 1) - 1] ?? 7}
                             value={multiSoalQuestions[activeQuestionIndex]?.start_ayat ?? 1}
                             onChange={(e) => {
-                              const val = Number(e.target.value) || 1;
-                              const surahName = surahNumberToName(multiSoalQuestions[activeQuestionIndex]?.start_surat_id || 1);
+                              const curSurat = multiSoalQuestions[activeQuestionIndex]?.start_surat_id || 1;
+                              const maxAyat = SURAH_AYAH_COUNTS[curSurat - 1] ?? 7;
+                              const val = Math.min(maxAyat, Math.max(1, Number(e.target.value) || 1));
                               setMultiSoalQuestions(prev => {
                                 const updated = [...prev];
-                                const endAyat = updated[activeQuestionIndex].end_ayat || 10;
+                                const cur = updated[activeQuestionIndex];
                                 updated[activeQuestionIndex] = {
-                                  ...updated[activeQuestionIndex],
+                                  ...cur,
                                   start_ayat: val,
-                                  materi_soal: `${surahName} Ayat ${val} - ${endAyat}`,
+                                  materi_soal: `${surahNumberToName(cur.start_surat_id)} ${val} → ${surahNumberToName(cur.end_surat_id)} ${cur.end_ayat}`,
                                 };
                                 return updated;
                               });
@@ -904,21 +896,54 @@ export function DynamicExamForm({ santriList, sesiList: _sesiList, onSuccess }: 
                           />
                         </div>
                         <div className="space-y-1">
-                          <Label className="text-[10px] font-bold text-muted-foreground">Ayat Selesai</Label>
+                          <Label className="text-[10px] font-bold text-muted-foreground">Surah Selesai</Label>
+                          <Select
+                            value={multiSoalQuestions[activeQuestionIndex]?.end_surat_id?.toString() || "1"}
+                            onValueChange={(val) => {
+                              const surahNum = Number(val);
+                              const maxAyat = SURAH_AYAH_COUNTS[surahNum - 1] ?? 7;
+                              setMultiSoalQuestions(prev => {
+                                const updated = [...prev];
+                                const cur = updated[activeQuestionIndex];
+                                const nextEndAyat = Math.min(cur.end_ayat || Math.min(maxAyat, 7), maxAyat);
+                                updated[activeQuestionIndex] = {
+                                  ...cur,
+                                  end_surat_id: surahNum,
+                                  end_ayat: nextEndAyat,
+                                  materi_soal: `${surahNumberToName(cur.start_surat_id)} ${cur.start_ayat} → ${surahNumberToName(surahNum)} ${nextEndAyat}`,
+                                };
+                                return updated;
+                              });
+                            }}
+                          >
+                            <SelectTrigger className="bg-background h-9 text-xs"><SelectValue placeholder="Pilih Surah" /></SelectTrigger>
+                            <SelectContent className="max-h-[200px]">
+                              {ALL_SURAHS.map((s) => (
+                                <SelectItem key={s.number} value={s.number.toString()}>{s.number}. {s.name}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label className="text-[10px] font-bold text-muted-foreground">
+                            Ayat Selesai (maks {SURAH_AYAH_COUNTS[(multiSoalQuestions[activeQuestionIndex]?.end_surat_id || 1) - 1] ?? 7})
+                          </Label>
                           <Input
                             type="number"
                             min={1}
-                            value={multiSoalQuestions[activeQuestionIndex]?.end_ayat ?? 10}
+                            max={SURAH_AYAH_COUNTS[(multiSoalQuestions[activeQuestionIndex]?.end_surat_id || 1) - 1] ?? 7}
+                            value={multiSoalQuestions[activeQuestionIndex]?.end_ayat ?? 7}
                             onChange={(e) => {
-                              const val = Number(e.target.value) || 1;
-                              const surahName = surahNumberToName(multiSoalQuestions[activeQuestionIndex]?.start_surat_id || 1);
+                              const curEndSurat = multiSoalQuestions[activeQuestionIndex]?.end_surat_id || 1;
+                              const maxAyat = SURAH_AYAH_COUNTS[curEndSurat - 1] ?? 7;
+                              const val = Math.min(maxAyat, Math.max(1, Number(e.target.value) || 1));
                               setMultiSoalQuestions(prev => {
                                 const updated = [...prev];
-                                const startAyat = updated[activeQuestionIndex].start_ayat || 1;
+                                const cur = updated[activeQuestionIndex];
                                 updated[activeQuestionIndex] = {
-                                  ...updated[activeQuestionIndex],
+                                  ...cur,
                                   end_ayat: val,
-                                  materi_soal: `${surahName} Ayat ${startAyat} - ${val}`,
+                                  materi_soal: `${surahNumberToName(cur.start_surat_id)} ${cur.start_ayat} → ${surahNumberToName(cur.end_surat_id)} ${val}`,
                                 };
                                 return updated;
                               });
@@ -1066,7 +1091,12 @@ export function DynamicExamForm({ santriList, sesiList: _sesiList, onSuccess }: 
             <div className="flex items-start gap-2 text-muted-foreground italic text-[10px] max-w-md">
               <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0 text-primary" />
               <p className="leading-relaxed">
-                Menyimpan hasil ujian akan mengunci nilai dan menduplikasi data setoran menjadi snapshot materi secara permanen. Rumus: <code>{template.formula_expression}</code>.
+                Menyimpan hasil ujian akan mengunci nilai dan menduplikasi data setoran menjadi snapshot materi secara permanen.{" "}
+                {template.metode_penilaian === "RUBRIK" ? (
+                  <span>Metode: Rubrik Terbobot (KKM {template.aturan_kelulusan?.kkm ?? 70}).</span>
+                ) : (
+                  <span>Rumus: <code>{template.formula_expression}</code>.</span>
+                )}
               </p>
             </div>
             <Button

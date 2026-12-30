@@ -300,7 +300,20 @@ export default function IjazahPage() {
               <Label className="text-xs">Hasil Ujian Dasar Penerbitan</Label>
               <Select
                 value={issueForm.id_hasil_ujian}
-                onValueChange={(v) => setIssueForm((p) => ({ ...p, id_hasil_ujian: v }))}
+                onValueChange={(v) => {
+                  const chosen = passedUjianHistory.find((u) => String(u.id_hasil) === v) as any;
+                  const firstDetail = chosen?.detail_jawaban?.[0]?.soal_detail;
+                  const estJuz =
+                    firstDetail?.start_juz && firstDetail?.end_juz
+                      ? Math.max(1, Math.min(30, firstDetail.end_juz - firstDetail.start_juz + 1))
+                      : null;
+                  setIssueForm((p) => ({
+                    ...p,
+                    id_hasil_ujian: v,
+                    ...(chosen?.predikat ? { predikat: chosen.predikat } : {}),
+                    ...(estJuz ? { total_juz: String(estJuz) } : {}),
+                  }));
+                }}
               >
                 <SelectTrigger><SelectValue placeholder="Pilih hasil ujian yang lulus..." /></SelectTrigger>
                 <SelectContent>

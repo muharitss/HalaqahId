@@ -20,7 +20,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { ExamSchedule, ExamTemplate } from "@/features/setoran/api/ujian-api";
+
+interface HalaqahOption {
+  id_halaqah: number;
+  name_halaqah: string;
+}
 
 interface JadwalDialogsProps {
   isJadwalModalOpen: boolean;
@@ -43,6 +49,9 @@ interface JadwalDialogsProps {
   setJadwalStatus: (val: "DRAFT" | "AKTIF" | "SELESAI" | "DIBATALKAN") => void;
   jadwalNotes: string;
   setJadwalNotes: (val: string) => void;
+  targetHalaqahIds?: number[];
+  setTargetHalaqahIds?: (ids: number[]) => void;
+  halaqahList?: HalaqahOption[];
   templates: ExamTemplate[];
   isCreatingSchedule: boolean;
   isUpdatingSchedule: boolean;
@@ -76,6 +85,9 @@ export function JadwalDialogs({
   setJadwalStatus,
   jadwalNotes,
   setJadwalNotes,
+  targetHalaqahIds = [],
+  setTargetHalaqahIds,
+  halaqahList = [],
   templates,
   isCreatingSchedule,
   isUpdatingSchedule,
@@ -90,6 +102,22 @@ export function JadwalDialogs({
 }: JadwalDialogsProps) {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
   const isSnapshotLocked = Boolean(selectedSchedule?.is_snapshot_locked);
+  const isLockedFields = isSnapshotLocked || Boolean(selectedSchedule?.has_hasil);
+  const origStatus = selectedSchedule?.status || jadwalStatus;
+  const canSetStatus = (target: ExamSchedule["status"]) => {
+    if (origStatus === target) return true;
+    if (origStatus === "DRAFT") return target === "AKTIF" || target === "DIBATALKAN";
+    if (origStatus === "AKTIF") return target === "SELESAI" || target === "DIBATALKAN";
+    return false;
+  };
+  const toggleHalaqah = (id: number) => {
+    if (!setTargetHalaqahIds) return;
+    setTargetHalaqahIds(
+      targetHalaqahIds.includes(id)
+        ? targetHalaqahIds.filter((x) => x !== id)
+        : [...targetHalaqahIds, id],
+    );
+  };
   return (
     <>
       {/* CREATE JADWAL MODAL */}
@@ -275,6 +303,7 @@ export function JadwalDialogs({
               <Select
                 value={jadwalTemplateId}
                 onValueChange={setJadwalTemplateId}
+                disabled={isLockedFields}
                 required
               >
                 <SelectTrigger className="h-9 text-xs">
@@ -300,6 +329,7 @@ export function JadwalDialogs({
                   type="date"
                   value={jadwalDate}
                   onChange={(e) => setJadwalDate(e.target.value)}
+                  disabled={isLockedFields}
                   required
                   className="h-9 text-xs font-semibold px-2"
                 />
@@ -310,6 +340,7 @@ export function JadwalDialogs({
                   type="date"
                   value={periodeStart}
                   onChange={(e) => setPeriodeStart(e.target.value)}
+                  disabled={isLockedFields}
                   required
                   className="h-9 text-xs font-semibold px-2"
                 />
@@ -320,11 +351,30 @@ export function JadwalDialogs({
                   type="date"
                   value={periodeEnd}
                   onChange={(e) => setPeriodeEnd(e.target.value)}
+                  disabled={isLockedFields}
                   required
                   className="h-9 text-xs font-semibold px-2"
                 />
               </div>
             </div>
+
+            {halaqahList.length > 0 && setTargetHalaqahIds && (
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">Target Halaqah (kosong = semua)</Label>
+                <div className="max-h-24 overflow-y-auto rounded-md border p-2 space-y-1">
+                  {halaqahList.map((h) => (
+                    <label key={h.id_halaqah} className="flex items-center gap-2 text-xs">
+                      <Checkbox
+                        disabled={isLockedFields}
+                        checked={targetHalaqahIds.includes(h.id_halaqah)}
+                        onCheckedChange={() => toggleHalaqah(h.id_halaqah)}
+                      />
+                      <span>{h.name_halaqah}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1 col-span-2">
@@ -337,16 +387,18 @@ export function JadwalDialogs({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="DRAFT">
+                    <SelectItem value="DRAFT" disabled={!canSetStatus("DRAFT")}>
                       Draft (Belum bisa dipilih Muhafidz)
                     </SelectItem>
-                    <SelectItem value="AKTIF">
+                    <SelectItem value="AKTIF" disabled={!canSetStatus("AKTIF")}>
                       Aktif (Dapat dipilih Muhafidz)
                     </SelectItem>
-                    <SelectItem value="SELESAI">
+                    <SelectItem value="SELESAI" disabled={!canSetStatus("SELESAI")}>
                       Selesai (Tidak menerima input hasil baru)
                     </SelectItem>
-                    <SelectItem value="DIBATALKAN">Dibatalkan</SelectItem>
+                    <SelectItem value="DIBATALKAN" disabled={!canSetStatus("DIBATALKAN")}>
+                      Dibatalkan
+                    </SelectItem>
                   </SelectContent>
                 </Select>
               </div>

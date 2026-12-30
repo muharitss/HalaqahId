@@ -80,6 +80,7 @@ const KelolaAuditLogPage = lazy(() =>
 
 // Modul baru dari branch alfin
 const MurajaahPage = lazy(() => import("@/features/evaluasi/pages/MurajaahPage"));
+const PusatUjianPage = lazy(() => import("@/features/ujian/pages/PusatUjianPage"));
 const RaporPage = lazy(() => import("@/features/evaluasi/pages/RaporPage"));
 const IjazahPage = lazy(() => import("@/features/evaluasi/pages/IjazahPage"));
 const SanadPage = lazy(() => import("@/features/evaluasi/pages/SanadPage"));
@@ -268,6 +269,14 @@ export const kepalaRoutes: RouteObject[] = [
 
   // Evaluasi, Sertifikasi & SaaS (dari branch alfin)
   { path: "/kepala-muhafidz/murajaah", element: <MurajaahPage /> },
+  {
+    path: "/kepala-muhafidz/ujian",
+    element: (
+      <FeatureRouteGuard code="UJIAN">
+        <PusatUjianPage />
+      </FeatureRouteGuard>
+    ),
+  },
   { path: "/kepala-muhafidz/rapor", element: <RaporPage /> },
   { path: "/kepala-muhafidz/ijazah", element: <IjazahPage /> },
   { path: "/kepala-muhafidz/sanad", element: <SanadPage /> },

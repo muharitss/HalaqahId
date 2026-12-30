@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { Fragment, useEffect, useState, useMemo } from "react";
 import { format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { toast } from "sonner";
@@ -182,9 +182,8 @@ export function ExamHistoryTable({ santri }: ExamHistoryTableProps) {
                 const isExpanded = expandedRow === session.id_sesi_ujian;
 
                 return (
-                  <>
+                  <Fragment key={session.id_sesi_ujian}>
                     <TableRow
-                      key={session.id_sesi_ujian}
                       className="cursor-pointer hover:bg-muted/50"
                       onClick={() => toggleRow(session.id_sesi_ujian)}
                     >
@@ -196,7 +195,26 @@ export function ExamHistoryTable({ santri }: ExamHistoryTableProps) {
                       </TableCell>
                       <TableCell className="py-3">
                         <div className="text-xs font-bold text-foreground">
-                          {session.template?.nama_ujian}
+                          {session.judul_jadwal || session.template?.nama_ujian}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                          <Badge variant="outline" className="text-[10px] py-0 h-4">
+                            {session.tipe_percobaan === "REMEDIAL"
+                              ? "Remedial"
+                              : session.tipe_percobaan === "SUSULAN"
+                                ? "Susulan"
+                                : "Utama"}
+                          </Badge>
+                          {(session.revisi_ke ?? 0) > 0 && (
+                            <Badge variant="secondary" className="text-[10px] py-0 h-4">
+                              Revisi ke-{session.revisi_ke}
+                            </Badge>
+                          )}
+                          {session.sudah_ijazah && (
+                            <Badge variant="outline" className="text-[10px] py-0 h-4 border-primary/30 text-primary">
+                              Ijazah terbit
+                            </Badge>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell className="text-center py-3 text-sm font-extrabold text-primary">
@@ -298,7 +316,13 @@ export function ExamHistoryTable({ santri }: ExamHistoryTableProps) {
                                        </span>
                                        {session.range_metadata ? (
                                          <p className="text-sm font-bold text-foreground mt-0.5">
-                                           {session.range_metadata.start_surat} {session.range_metadata.start_ayat} &rarr; {session.range_metadata.end_surat} {session.range_metadata.end_ayat}
+                                           {session.range_metadata.start_surat_id && session.range_metadata.end_surat_id
+                                             ? `${surahNumberToName(session.range_metadata.start_surat_id)} ${session.range_metadata.start_ayat ?? ""} → ${surahNumberToName(session.range_metadata.end_surat_id)} ${session.range_metadata.end_ayat ?? ""}`
+                                             : session.range_metadata.start_juz
+                                               ? `Juz ${session.range_metadata.start_juz}${session.range_metadata.end_juz && session.range_metadata.end_juz !== session.range_metadata.start_juz ? ` – Juz ${session.range_metadata.end_juz}` : ""}${session.range_metadata.total_halaman ? ` · ${session.range_metadata.total_halaman} hlm` : ""}`
+                                               : session.range_metadata.total_halaman
+                                                 ? `${session.range_metadata.total_halaman} halaman`
+                                                 : "Cakupan materi snapshot"}
                                          </p>
                                        ) : (
                                          <p className="text-xs text-muted-foreground italic mt-0.5">
@@ -413,7 +437,7 @@ export function ExamHistoryTable({ santri }: ExamHistoryTableProps) {
                         </TableCell>
                       </TableRow>
                     )}
-                  </>
+                  </Fragment>
                 );
               })}
             </TableBody>

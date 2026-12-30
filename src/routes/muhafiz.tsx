@@ -1,6 +1,6 @@
 import { lazy } from "react";
 import { type RouteObject } from "react-router-dom";
-import { MuhafizGuard } from "./guards";
+import { FeatureRouteGuard, MuhafizGuard } from "./guards";
 
 const MuhafizDashboard = lazy(() =>
   import("@/features/dashboard/pages/muhafiz-dashboard").then((m) => ({ default: m.MuhafizDashboard }))
@@ -39,6 +39,7 @@ const PengumumanListPage = lazy(() =>
 
 // Modul baru dari branch alfin
 const MurajaahPage = lazy(() => import("@/features/evaluasi/pages/MurajaahPage"));
+const PusatUjianPage = lazy(() => import("@/features/ujian/pages/PusatUjianPage"));
 const RaporPage = lazy(() => import("@/features/evaluasi/pages/RaporPage"));
 const IjazahPage = lazy(() => import("@/features/evaluasi/pages/IjazahPage"));
 const SanadPage = lazy(() => import("@/features/evaluasi/pages/SanadPage"));
@@ -63,6 +64,14 @@ export const muhafizRoutes: RouteObject[] = [
       { path: "/muhafidz/leaderboard", element: <LeaderboardPage role="muhafiz" /> },
       { path: "/muhafidz/tahfidzai", element: <TahfidzAi /> },
       { path: "/muhafidz/murajaah", element: <MurajaahPage /> },
+      {
+        path: "/muhafidz/ujian",
+        element: (
+          <FeatureRouteGuard code="UJIAN">
+            <PusatUjianPage />
+          </FeatureRouteGuard>
+        ),
+      },
       { path: "/muhafidz/rapor", element: <RaporPage /> },
       { path: "/muhafidz/ijazah", element: <IjazahPage /> },
       { path: "/muhafidz/sanad", element: <SanadPage /> },

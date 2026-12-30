@@ -7,6 +7,11 @@ import { halaqahManagementService as halaqahService } from "@/features/halaqah/a
 import type { Halaqah } from "@/features/halaqah/types";
 import { muhafizService, type Muhafiz } from "@/features/muhafiz";
 import { sekolahService } from "@/features/sekolah/api/services/sekolahService";
+import {
+  ujianService,
+  type ExamSchedule,
+  type ExamTemplate,
+} from "@/features/setoran/api/ujian-api";
 import type { Sekolah } from "@/types/domain/sekolah";
 import { toast } from "sonner";
 
@@ -15,6 +20,7 @@ export function useTrashSection() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const isSuperadmin = user?.role === "SUPERADMIN";
+  const canManageUjian = Boolean(user && !isSuperadmin && isKepalaRole(user.role));
   const basePath = isSuperadmin
     ? "/superadmin/settings"
     : user && isKepalaRole(user.role)
@@ -29,6 +35,8 @@ export function useTrashSection() {
   const [deletedHalaqah, setDeletedHalaqah] = useState<Halaqah[]>([]);
   const [deletedMuhafiz, setDeletedMuhafiz] = useState<Muhafiz[]>([]);
   const [deletedSchools, setDeletedSchools] = useState<Sekolah[]>([]);
+  const [deletedUjianTemplates, setDeletedUjianTemplates] = useState<ExamTemplate[]>([]);
+  const [deletedUjianSchedules, setDeletedUjianSchedules] = useState<ExamSchedule[]>([]);
   const requestIdRef = useRef(0);
 
   useEffect(() => {
@@ -48,34 +56,33 @@ export function useTrashSection() {
       ]);
       if (reqId !== requestIdRef.current) return;
 
-      if (schoolsRes.status === "fulfilled") {
-        setDeletedSchools(schoolsRes.value.data || []);
-      } else {
-        failedParts.push("sekolah");
-      }
-      if (muhafizRes.status === "fulfilled") {
-        setDeletedMuhafiz(muhafizRes.value || []);
-      } else {
-        failedParts.push("pengguna");
-      }
+      if (schoolsRes.status === "fulfilled") setDeletedSchools(schoolsRes.value.data || []);
+      else failedParts.push("sekolah");
+
+      if (muhafizRes.status === "fulfilled") setDeletedMuhafiz(muhafizRes.value || []);
+      else failedParts.push("pengguna");
+
       setDeletedHalaqah([]);
+      setDeletedUjianTemplates([]);
+      setDeletedUjianSchedules([]);
     } else {
-      const [halaqahRes, muhafizRes] = await Promise.allSettled([
+      const [halaqahRes, muhafizRes, ujianTplRes, ujianJadwalRes] = await Promise.allSettled([
         halaqahService.getDeletedHalaqah(),
         muhafizService.getDeletedMuhafiz(),
+        canManageUjian ? ujianService.getDeletedTemplates() : Promise.resolve({ data: [] }),
+        canManageUjian ? ujianService.getDeletedSchedules() : Promise.resolve({ data: [] }),
       ]);
       if (reqId !== requestIdRef.current) return;
 
-      if (halaqahRes.status === "fulfilled") {
-        setDeletedHalaqah(halaqahRes.value.data || []);
-      } else {
-        failedParts.push("halaqah");
-      }
-      if (muhafizRes.status === "fulfilled") {
-        setDeletedMuhafiz(muhafizRes.value || []);
-      } else {
-        failedParts.push("muhafiz");
-      }
+      if (halaqahRes.status === "fulfilled") setDeletedHalaqah(halaqahRes.value.data || []);
+      else failedParts.push("halaqah");
+
+      if (muhafizRes.status === "fulfilled") setDeletedMuhafiz(muhafizRes.value || []);
+      else failedParts.push("muhafiz");
+
+      if (ujianTplRes.status === "fulfilled") setDeletedUjianTemplates((ujianTplRes.value as any)?.data || []);
+      if (ujianJadwalRes.status === "fulfilled") setDeletedUjianSchedules((ujianJadwalRes.value as any)?.data || []);
+
       setDeletedSchools([]);
     }
 
@@ -85,7 +92,7 @@ export function useTrashSection() {
       toast.error(msg);
     }
     setLoading(false);
-  }, [isSuperadmin]);
+  }, [isSuperadmin, canManageUjian]);
 
   useEffect(() => {
     void fetchData();
@@ -130,7 +137,7 @@ export function useTrashSection() {
       toast.success("Sekolah berhasil dipulihkan");
       await Promise.all([
         fetchData(),
-        queryClient.invalidateQueries({ queryKey: ["sekolah-list"] }),
+        queryClient.invalidateQueries({ queryKey: ["schools"] }),
       ]);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Gagal memulihkan sekolah");
@@ -139,9 +146,43 @@ export function useTrashSection() {
     }
   };
 
+  const handleRestoreUjianTemplate = async (id: number) => {
+    setProcessingKey(`ujian-template:${id}`);
+    try {
+      await ujianService.restoreTemplate(id);
+      toast.success("Templat ujian berhasil dipulihkan");
+      await Promise.all([
+        fetchData(),
+        queryClient.invalidateQueries({ queryKey: ["exam-templates"] }),
+      ]);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal memulihkan templat ujian");
+    } finally {
+      setProcessingKey(null);
+    }
+  };
+
+  const handleRestoreUjianSchedule = async (id: number) => {
+    setProcessingKey(`ujian-jadwal:${id}`);
+    try {
+      await ujianService.restoreSchedule(id);
+      toast.success("Jadwal ujian berhasil dipulihkan");
+      await Promise.all([
+        fetchData(),
+        queryClient.invalidateQueries({ queryKey: ["exam-schedules"] }),
+        queryClient.invalidateQueries({ queryKey: ["ujian-schedules-workspace"] }),
+      ]);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal memulihkan jadwal ujian");
+    } finally {
+      setProcessingKey(null);
+    }
+  };
+
   return {
     navigate,
     isSuperadmin,
+    canManageUjian,
     basePath,
     activeTab,
     setActiveTab,
@@ -152,8 +193,12 @@ export function useTrashSection() {
     deletedHalaqah,
     deletedMuhafiz,
     deletedSchools,
+    deletedUjianTemplates,
+    deletedUjianSchedules,
     handleRestoreHalaqah,
     handleRestoreMuhafiz,
     handleRestoreSchool,
+    handleRestoreUjianTemplate,
+    handleRestoreUjianSchedule,
   };
 }

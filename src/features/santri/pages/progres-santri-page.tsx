@@ -64,6 +64,8 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 import { useProgres, useProgresPdf } from "../modules";
+import { ExamHistoryTable } from "../modules/progres-history/components/ExamHistoryTable";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSetoranHistory } from "@/features/setoran";
 import { useAuth } from "@/features/auth/components/auth-provider";
 import { PdfPreviewDialog } from "@/components/custom/pdf-preview-dialog";
@@ -163,89 +165,108 @@ function SantriProgresCollapsibleDetail({ santri, isOpen, filters }: SantriProgr
 
   return (
     <div className="bg-muted/5 dark:bg-muted/10">
-      {loadingHistory ? (
-        <div className="py-8 text-center text-muted-foreground flex flex-col items-center justify-center gap-2">
-          <Loader2 className="h-5 w-5 animate-spin text-primary" />
-          <span className="text-xs">Mengambil riwayat setoran...</span>
+      <Tabs defaultValue="setoran" className="w-full">
+        <div className="px-4 pt-3 pb-2 border-t flex items-center justify-between">
+          <TabsList className="h-8 p-0.5 bg-muted/50">
+            <TabsTrigger value="setoran" className="text-xs h-7 px-3">
+              Riwayat Setoran
+            </TabsTrigger>
+            <TabsTrigger value="ujian" className="text-xs h-7 px-3">
+              Riwayat Ujian
+            </TabsTrigger>
+          </TabsList>
         </div>
-      ) : filteredHistory.length === 0 ? (
-        <div className="py-8 text-center text-xs text-muted-foreground italic">
-          Belum ada riwayat setoran yang cocok dengan filter.
-        </div>
-      ) : (
-        <div className="overflow-x-auto border-t">
-          <Table>
-            <TableHeader className="bg-muted/30">
-              <TableRow>
-                <TableHead className="font-bold text-xs pl-6">Tanggal</TableHead>
-                <TableHead className="font-bold text-xs">Materi</TableHead>
-                <TableHead className="font-bold text-xs">Kategori</TableHead>
-                <TableHead className="font-bold text-xs pr-6">Evaluasi / Keterangan</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredHistory.map((item: any) => {
-                const date = new Date(item.tanggal_setoran);
-                const dateLabel = new Intl.DateTimeFormat("id-ID", {
-                  timeZone: "Asia/Jakarta",
-                  day: "2-digit",
-                  month: "2-digit",
-                  year: "numeric",
-                }).format(date);
-                const timeLabel = new Intl.DateTimeFormat("id-ID", {
-                  timeZone: "Asia/Jakarta",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                  hour12: false,
-                }).format(date);
-                const catName = getKategoriName(item);
-                const startPage = item.start_page ?? item.startPage;
-                const endPage = item.end_page ?? item.endPage;
-                const totalBaris = item.total_baris ?? item.totalBaris;
 
-                return (
-                  <TableRow key={item.id_setoran}>
-                    <TableCell className="text-xs pl-6 py-3">
-                      <div className="font-semibold text-foreground">{dateLabel}</div>
-                      <div className="text-muted-foreground font-light text-[10px]">{timeLabel} WIB</div>
-                    </TableCell>
-                    <TableCell className="py-3">
-                      <span className="font-semibold text-xs text-foreground">Juz {item.juz}: {item.surat}</span>
-                      <div className="text-[10px] text-muted-foreground mt-0.5">
-                        Ayat {item.ayat}
-                        {startPage && ` · Hal ${startPage === endPage ? startPage : `${startPage}-${endPage}`} (${totalBaris} baris)`}
-                      </div>
-                    </TableCell>
-                    <TableCell className="py-3">
-                      <Badge
-                        variant={getKategoriBadgeVariant(catName)}
-                        className="text-[10px] font-normal"
-                      >
-                        {catName}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-xs pr-6 py-3">
-                      <div className="flex flex-col gap-0.5">
-                        {item.taqwim !== null && item.taqwim !== undefined && (
-                          <span className={cn("font-bold text-xs", item.taqwim === 0 ? "text-primary" : "text-orange-600")}>
-                            Taqwim: {item.taqwim}
-                          </span>
-                        )}
-                        {item.keterangan && (
-                          <span className="italic text-[10px] text-muted-foreground leading-normal">
-                            {item.keterangan}
-                          </span>
-                        )}
-                        {item.taqwim === null && !item.keterangan && <span className="text-muted-foreground">—</span>}
-                      </div>
-                    </TableCell>
+        <TabsContent value="setoran" className="mt-0">
+          {loadingHistory ? (
+            <div className="py-8 text-center text-muted-foreground flex flex-col items-center justify-center gap-2">
+              <Loader2 className="h-5 w-5 animate-spin text-primary" />
+              <span className="text-xs">Mengambil riwayat setoran...</span>
+            </div>
+          ) : filteredHistory.length === 0 ? (
+            <div className="py-8 text-center text-xs text-muted-foreground italic">
+              Belum ada riwayat setoran yang cocok dengan filter.
+            </div>
+          ) : (
+            <div className="overflow-x-auto border-t">
+              <Table>
+                <TableHeader className="bg-muted/30">
+                  <TableRow>
+                    <TableHead className="font-bold text-xs pl-6">Tanggal</TableHead>
+                    <TableHead className="font-bold text-xs">Materi</TableHead>
+                    <TableHead className="font-bold text-xs">Kategori</TableHead>
+                    <TableHead className="font-bold text-xs pr-6">Evaluasi / Keterangan</TableHead>
                   </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      )}
+                </TableHeader>
+                <TableBody>
+                  {filteredHistory.map((item: any) => {
+                    const date = new Date(item.tanggal_setoran);
+                    const dateLabel = new Intl.DateTimeFormat("id-ID", {
+                      timeZone: "Asia/Jakarta",
+                      day: "2-digit",
+                      month: "2-digit",
+                      year: "numeric",
+                    }).format(date);
+                    const timeLabel = new Intl.DateTimeFormat("id-ID", {
+                      timeZone: "Asia/Jakarta",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                      hour12: false,
+                    }).format(date);
+                    const catName = getKategoriName(item);
+                    const startPage = item.start_page ?? item.startPage;
+                    const endPage = item.end_page ?? item.endPage;
+                    const totalBaris = item.total_baris ?? item.totalBaris;
+
+                    return (
+                      <TableRow key={item.id_setoran}>
+                        <TableCell className="text-xs pl-6 py-3">
+                          <div className="font-semibold text-foreground">{dateLabel}</div>
+                          <div className="text-muted-foreground font-light text-[10px]">{timeLabel} WIB</div>
+                        </TableCell>
+                        <TableCell className="py-3">
+                          <span className="font-semibold text-xs text-foreground">Juz {item.juz}: {item.surat}</span>
+                          <div className="text-[10px] text-muted-foreground mt-0.5">
+                            Ayat {item.ayat}
+                            {startPage && ` · Hal ${startPage === endPage ? startPage : `${startPage}-${endPage}`} (${totalBaris} baris)`}
+                          </div>
+                        </TableCell>
+                        <TableCell className="py-3">
+                          <Badge
+                            variant={getKategoriBadgeVariant(catName)}
+                            className="text-[10px] font-normal"
+                          >
+                            {catName}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-xs pr-6 py-3">
+                          <div className="flex flex-col gap-0.5">
+                            {item.taqwim !== null && item.taqwim !== undefined && (
+                              <span className={cn("font-bold text-xs", item.taqwim === 0 ? "text-primary" : "text-orange-600")}>
+                                Taqwim: {item.taqwim}
+                              </span>
+                            )}
+                            {item.keterangan && (
+                              <span className="italic text-[10px] text-muted-foreground leading-normal">
+                                {item.keterangan}
+                              </span>
+                            )}
+                            {item.taqwim === null && !item.keterangan && <span className="text-muted-foreground">—</span>}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </TabsContent>
+
+        <TabsContent value="ujian" className="mt-0 p-4 border-t">
+          <ExamHistoryTable santri={santri} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

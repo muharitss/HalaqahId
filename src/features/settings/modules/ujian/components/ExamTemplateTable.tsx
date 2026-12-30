@@ -1,15 +1,28 @@
-import { Trash2, GraduationCap, BookOpen, ListOrdered } from "lucide-react";
+import {
+  Trash2,
+  GraduationCap,
+  BookOpen,
+  ListOrdered,
+  Pencil,
+  Copy,
+  Power,
+  ClipboardCheck,
+} from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { type ExamTemplate, normalizeInputSchema } from "@/features/setoran/api/ujian-api";
+import { type ExamTemplate } from "@/features/setoran/api/ujian-api";
+import { cn } from "@/lib/utils";
 
 interface ExamTemplateTableProps {
   templates: ExamTemplate[];
   isLoadingTemplates: boolean;
   errorTemplates: any;
   handleOpenDelete: (temp: ExamTemplate) => void;
+  handleEditTemplate: (temp: ExamTemplate) => void;
+  handleDuplicateTemplate: (temp: ExamTemplate) => void;
+  handleToggleTemplateActive: (temp: ExamTemplate) => void;
 }
 
 export function ExamTemplateTable({
@@ -17,22 +30,21 @@ export function ExamTemplateTable({
   isLoadingTemplates,
   errorTemplates,
   handleOpenDelete,
+  handleEditTemplate,
+  handleDuplicateTemplate,
+  handleToggleTemplateActive,
 }: ExamTemplateTableProps) {
   return (
-    <Card className="shadow-sm">
+    <Card className="shadow-xs">
       <CardHeader className="py-4 px-6 border-b">
-        <CardTitle className="text-sm font-bold">
-          Templat Ujian Aktif
-        </CardTitle>
+        <CardTitle className="text-sm font-semibold">Daftar templat penilaian</CardTitle>
         <CardDescription className="text-xs">
-          Daftar opsi ujian kustom yang saat ini terintegrasi di sistem sekolah Anda
+          Kelola templat berbasis Formula maupun Rubrik Ujian (termasuk status aktif/nonaktif).
         </CardDescription>
       </CardHeader>
       <CardContent className="p-0">
         {isLoadingTemplates ? (
-          <div className="p-10 text-center text-sm text-muted-foreground">
-            Memuat templat...
-          </div>
+          <div className="p-10 text-center text-sm text-muted-foreground">Memuat templat...</div>
         ) : errorTemplates ? (
           <div className="p-10 text-center text-sm text-destructive font-medium">
             Gagal memuat templat: {errorTemplates.message}
@@ -41,92 +53,121 @@ export function ExamTemplateTable({
           <div className="p-12 text-center text-sm text-muted-foreground space-y-2">
             <GraduationCap className="h-8 w-8 mx-auto opacity-30 text-muted-foreground" />
             <p className="font-medium">Belum ada templat ujian kustom</p>
-            <p className="text-xs">
-              Klik tombol &quot;Tambah Templat&quot; di atas untuk membuat.
-            </p>
+            <p className="text-xs">Klik tombol &quot;Tambah Templat&quot; di atas untuk membuat.</p>
           </div>
         ) : (
-          <Table>
-            <TableHeader className="bg-muted/30">
-              <TableRow>
-                <TableHead className="w-1/4 font-semibold text-xs">
-                  Nama Ujian
-                </TableHead>
-                <TableHead className="w-[120px] font-semibold text-xs text-center">
-                  Mode
-                </TableHead>
-                <TableHead className="font-semibold text-xs">
-                  Kriteria Input
-                </TableHead>
-                <TableHead className="w-[200px] font-semibold text-xs">
-                  Rumus Penilaian
-                </TableHead>
-                <TableHead className="w-[100px] font-semibold text-xs text-right pr-6">
-                  Aksi
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {templates.map((temp) => {
-                const schemaFields = normalizeInputSchema(temp.input_schema);
-                return (
-                  <TableRow
-                    key={temp.id_template}
-                    className="transition-all hover:bg-muted/10"
-                  >
-                    <TableCell className="font-bold text-sm text-foreground py-3.5">
-                      {temp.nama_template || temp.nama_ujian}
-                    </TableCell>
-                    <TableCell className="text-center py-3.5">
-                      {temp.jenis_ujian === "SINGLE_PASS" ? (
-                        <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 text-[9px] font-bold hover:bg-emerald-500/10">
-                          <BookOpen className="h-2.5 w-2.5 mr-1 inline" />
-                          Single Pass
-                        </Badge>
-                      ) : (
-                        <Badge
-                          variant="secondary"
-                          className="text-[9px] font-bold"
-                        >
-                          <ListOrdered className="h-2.5 w-2.5 mr-1 inline" />
-                          Multi Soal
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="py-3.5 flex flex-wrap gap-1 max-w-[250px]">
-                      {schemaFields.length > 0 ? (
-                        schemaFields.map((f) => (
-                          <Badge
-                            key={f.key}
-                            variant="secondary"
-                            className="text-[9px] px-1.5 py-0"
-                          >
-                            {f.label} ({f.type})
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader className="bg-muted/30">
+                <TableRow>
+                  <TableHead className="font-medium text-xs">Nama &amp; tipe</TableHead>
+                  <TableHead className="font-medium text-xs">Metode</TableHead>
+                  <TableHead className="font-medium text-xs">Mode soal</TableHead>
+                  <TableHead className="font-medium text-xs text-center">KKM</TableHead>
+                  <TableHead className="font-medium text-xs">Status</TableHead>
+                  <TableHead className="font-medium text-xs text-right pr-6">Aksi</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {templates.map((temp) => {
+                  const isRubrik = temp.metode_penilaian === "RUBRIK";
+                  const kkm = temp.aturan_kelulusan?.kkm ?? 70;
+                  return (
+                    <TableRow
+                      key={temp.id_template}
+                      className={cn("transition-colors hover:bg-muted/20", !temp.is_aktif && "opacity-65")}
+                    >
+                      <TableCell className="py-3.5">
+                        <div className="font-medium text-sm text-foreground">
+                          {temp.nama_template || temp.nama_ujian}
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {temp.tipe_ujian || "KUSTOM"}
+                          {isRubrik && temp.rubrik?.nama ? ` · ${temp.rubrik.nama}` : ""}
+                        </div>
+                      </TableCell>
+                      <TableCell className="py-3.5">
+                        {isRubrik ? (
+                          <Badge variant="outline" className="text-[11px] gap-1 border-primary/30 bg-primary/10 text-primary">
+                            <ClipboardCheck className="h-3 w-3" /> Rubrik
                           </Badge>
-                        ))
-                      ) : (
-                        <span className="text-xs text-muted-foreground">-</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-xs font-mono text-muted-foreground py-3.5">
-                      {temp.formula_expression || "-"}
-                    </TableCell>
-                    <TableCell className="text-right py-3.5 pr-6">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleOpenDelete(temp)}
-                        className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                        title="Hapus"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+                        ) : (
+                          <Badge variant="secondary" className="text-[11px]">
+                            Formula
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="py-3.5">
+                        {temp.jenis_ujian === "SINGLE_PASS" ? (
+                          <Badge variant="outline" className="text-[11px] gap-1">
+                            <BookOpen className="h-3 w-3" /> Single pass
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline" className="text-[11px] gap-1">
+                            <ListOrdered className="h-3 w-3" /> Multi-soal ({temp.jumlah_soal || 3})
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-center text-xs font-semibold tabular-nums py-3.5">
+                        {kkm}
+                      </TableCell>
+                      <TableCell className="py-3.5">
+                        <Badge
+                          variant={temp.is_aktif ? "outline" : "secondary"}
+                          className={cn(
+                            "text-[11px]",
+                            temp.is_aktif && "border-primary/30 bg-primary/10 text-primary",
+                          )}
+                        >
+                          {temp.is_aktif ? "Aktif" : "Nonaktif"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right py-3.5 pr-4">
+                        <div className="inline-flex items-center gap-0.5">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleEditTemplate(temp)}
+                            className="h-8 w-8"
+                            title="Edit templat"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDuplicateTemplate(temp)}
+                            className="h-8 w-8"
+                            title="Duplikat templat"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleToggleTemplateActive(temp)}
+                            className="h-8 w-8"
+                            title={temp.is_aktif ? "Nonaktifkan" : "Aktifkan"}
+                          >
+                            <Power className={cn("h-3.5 w-3.5", temp.is_aktif ? "text-primary" : "text-muted-foreground")} />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleOpenDelete(temp)}
+                            className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                            title="Hapus templat"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
         )}
       </CardContent>
     </Card>

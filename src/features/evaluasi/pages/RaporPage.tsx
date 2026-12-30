@@ -650,6 +650,60 @@ export default function RaporPage() {
                 </div>
               </div>
 
+              {detailRapor.data_snapshot.hasil_ujian?.list &&
+                detailRapor.data_snapshot.hasil_ujian.list.length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-foreground">Rincian Hasil Ujian</span>
+                      <span className="text-muted-foreground tabular-nums">
+                        {detailRapor.data_snapshot.hasil_ujian.total_ujian_lulus ?? 0}/
+                        {detailRapor.data_snapshot.hasil_ujian.total_ujian_diikuti ??
+                          detailRapor.data_snapshot.hasil_ujian.list.length}{" "}
+                        lulus
+                      </span>
+                    </div>
+                    <div className="rounded-md border overflow-x-auto">
+                      <Table>
+                        <TableHeader className="bg-muted/30">
+                          <TableRow>
+                            <TableHead className="text-[11px]">Ujian</TableHead>
+                            <TableHead className="text-[11px]">Tanggal</TableHead>
+                            <TableHead className="text-[11px]">Percobaan</TableHead>
+                            <TableHead className="text-[11px] text-right">Nilai</TableHead>
+                            <TableHead className="text-[11px]">Predikat</TableHead>
+                            <TableHead className="text-[11px]">Status</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {detailRapor.data_snapshot.hasil_ujian.list.map((u) => (
+                            <TableRow key={u.id_hasil}>
+                              <TableCell className="text-xs font-medium">
+                                {u.judul_jadwal || `Ujian #${u.id_jadwal}`}
+                              </TableCell>
+                              <TableCell className="text-xs text-muted-foreground tabular-nums">
+                                {u.tanggal_ujian ? u.tanggal_ujian.slice(0, 10) : "-"}
+                              </TableCell>
+                              <TableCell className="text-xs">
+                                {u.tipe_percobaan || "UTAMA"}
+                                {(u.jumlah_percobaan ?? 1) > 1 ? ` (${u.jumlah_percobaan}x)` : ""}
+                              </TableCell>
+                              <TableCell className="text-xs text-right font-semibold tabular-nums">
+                                {u.nilai_akhir}
+                              </TableCell>
+                              <TableCell className="text-xs">{u.predikat}</TableCell>
+                              <TableCell className="text-xs">
+                                <Badge variant={u.is_lulus ? "default" : "destructive"} className="text-[10px]">
+                                  {u.is_lulus ? "Lulus" : "Remedial"}
+                                </Badge>
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                )}
+
               {detailRapor.catatan_muhafiz && (
                 <div className="rounded-md border p-3 text-xs space-y-1">
                   <div className="font-semibold">Catatan Muhafiz</div>

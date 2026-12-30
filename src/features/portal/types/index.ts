@@ -197,6 +197,8 @@ export interface PortalUjianRecord {
   status_kelulusan?: string | null;
   catatan?: string | null;
   created_at: string;
+  tipe_percobaan?: "UTAMA" | "REMEDIAL" | "SUSULAN" | string;
+  revisi_ke?: number;
   jadwal?: {
     id_jadwal: number;
     judul_jadwal: string;
@@ -205,8 +207,24 @@ export interface PortalUjianRecord {
     template?: {
       nama_template: string;
       tipe_ujian: string;
+      jenis_ujian?: string;
+      metode_penilaian?: string;
     } | null;
   } | null;
+  detail_jawaban?: Array<{
+    id_detail?: number;
+    nomor_soal: number;
+    soal_detail?: {
+      start_juz?: number | null;
+      end_juz?: number | null;
+      start_surat_id?: number | null;
+      start_ayat?: number | null;
+      end_surat_id?: number | null;
+      end_ayat?: number | null;
+      total_halaman?: number | null;
+      deskripsi_soal?: string;
+    } | null;
+  }>;
   muhafiz?: {
     id_user: number;
     name: string;

@@ -384,6 +384,45 @@ export function RaporPdfTemplate({
           </View>
         </View>
 
+        {snap?.hasil_ujian?.list && snap.hasil_ujian.list.length > 0 ? (
+          <>
+            <Text style={styles.sectionTitle}>
+              Rincian Hasil Ujian ({snap.hasil_ujian.total_ujian_lulus ?? 0}/
+              {snap.hasil_ujian.total_ujian_diikuti ?? snap.hasil_ujian.list.length} lulus)
+            </Text>
+            <View style={styles.table}>
+              <View style={[styles.tableRow, { backgroundColor: "#f8fafc" }]}>
+                <Text style={{ width: "30%", fontFamily: "Helvetica-Bold", fontSize: 8 }}>Ujian</Text>
+                <Text style={{ width: "16%", fontFamily: "Helvetica-Bold", fontSize: 8 }}>Tanggal</Text>
+                <Text style={{ width: "16%", fontFamily: "Helvetica-Bold", fontSize: 8 }}>Percobaan</Text>
+                <Text style={{ width: "10%", fontFamily: "Helvetica-Bold", fontSize: 8, textAlign: "right" }}>Nilai</Text>
+                <Text style={{ width: "16%", fontFamily: "Helvetica-Bold", fontSize: 8 }}>Predikat</Text>
+                <Text style={{ width: "12%", fontFamily: "Helvetica-Bold", fontSize: 8, textAlign: "center" }}>Status</Text>
+              </View>
+              {snap.hasil_ujian.list.map((u, idx) => (
+                <View
+                  key={u.id_hasil}
+                  style={idx === snap.hasil_ujian!.list.length - 1 ? styles.tableRowLast : styles.tableRow}
+                >
+                  <Text style={{ width: "30%", fontSize: 8 }}>{u.judul_jadwal || `Ujian #${u.id_jadwal}`}</Text>
+                  <Text style={{ width: "16%", fontSize: 8 }}>{u.tanggal_ujian ? u.tanggal_ujian.slice(0, 10) : "-"}</Text>
+                  <Text style={{ width: "16%", fontSize: 8 }}>
+                    {u.tipe_percobaan || "UTAMA"}
+                    {(u.jumlah_percobaan ?? 1) > 1 ? ` (${u.jumlah_percobaan}x)` : ""}
+                  </Text>
+                  <Text style={{ width: "10%", fontSize: 8, textAlign: "right", fontFamily: "Helvetica-Bold" }}>
+                    {u.nilai_akhir}
+                  </Text>
+                  <Text style={{ width: "16%", fontSize: 8 }}>{u.predikat}</Text>
+                  <Text style={{ width: "12%", fontSize: 8, textAlign: "center" }}>
+                    {u.is_lulus ? "Lulus" : "Remedial"}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </>
+        ) : null}
+
         {rapor.catatan_muhafiz ? (
           <View style={styles.noteBox}>
             <Text style={styles.noteTitle}>Catatan Muhafiz</Text>

@@ -1,4 +1,14 @@
-import { ChevronLeft, RotateCcw, User, Home, Loader2, Building2, AlertCircle } from "lucide-react";
+import {
+  ChevronLeft,
+  RotateCcw,
+  User,
+  Home,
+  Loader2,
+  Building2,
+  AlertCircle,
+  GraduationCap,
+  Calendar,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -9,6 +19,7 @@ export default function TrashPage() {
   const {
     navigate,
     isSuperadmin,
+    canManageUjian,
     basePath,
     activeTab,
     setActiveTab,
@@ -19,9 +30,13 @@ export default function TrashPage() {
     deletedHalaqah,
     deletedMuhafiz,
     deletedSchools,
+    deletedUjianTemplates,
+    deletedUjianSchedules,
     handleRestoreHalaqah,
     handleRestoreMuhafiz,
     handleRestoreSchool,
+    handleRestoreUjianTemplate,
+    handleRestoreUjianSchedule,
   } = useTrashSection();
 
   return (
@@ -54,7 +69,11 @@ export default function TrashPage() {
       )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-2 mb-8 h-11 p-1 bg-muted/50">
+        <TabsList
+          className={`grid w-full mb-8 h-11 p-1 bg-muted/50 ${
+            isSuperadmin ? "grid-cols-2" : canManageUjian ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2"
+          }`}
+        >
           {isSuperadmin ? (
             <>
               <TabsTrigger value="sekolah" className="flex items-center gap-2 data-[state=active]:shadow-sm">
@@ -72,6 +91,16 @@ export default function TrashPage() {
               <TabsTrigger value="halaqah" className="flex items-center gap-2 data-[state=active]:shadow-sm">
                 <Home className="h-4 w-4" /> Halaqah
               </TabsTrigger>
+              {canManageUjian && (
+                <>
+                  <TabsTrigger value="ujian-template" className="flex items-center gap-2 data-[state=active]:shadow-sm">
+                    <GraduationCap className="h-4 w-4" /> Templat Ujian
+                  </TabsTrigger>
+                  <TabsTrigger value="ujian-jadwal" className="flex items-center gap-2 data-[state=active]:shadow-sm">
+                    <Calendar className="h-4 w-4" /> Jadwal Ujian
+                  </TabsTrigger>
+                </>
+              )}
             </>
           )}
         </TabsList>
@@ -230,6 +259,106 @@ export default function TrashPage() {
               </Table>
             )}
           </TabsContent>
+        )}
+
+        {canManageUjian && (
+          <>
+            <TabsContent value="ujian-template" className="space-y-4 focus-visible:outline-none">
+              <div className="px-1">
+                <h3 className="text-lg font-semibold tracking-tight">Templat Ujian Terhapus</h3>
+                <p className="text-sm text-muted-foreground">Pulihkan templat ujian yang dihapus sementara.</p>
+              </div>
+              {loading ? (
+                <div className="flex justify-center py-20"><Loader2 className="animate-spin text-primary h-8 w-8" /></div>
+              ) : deletedUjianTemplates.length === 0 ? (
+                <div className="text-center py-20 text-muted-foreground italic border-2 border-dashed rounded-xl">
+                  Tidak ada templat ujian terhapus
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Nama Templat</TableHead>
+                      <TableHead className="hidden sm:table-cell">Metode</TableHead>
+                      <TableHead className="text-right">Aksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {deletedUjianTemplates.map((item) => (
+                      <TableRow key={item.id_template}>
+                        <TableCell className="font-medium py-4">{item.nama_template}</TableCell>
+                        <TableCell className="hidden sm:table-cell text-muted-foreground">{item.metode_penilaian || "FORMULA"}</TableCell>
+                        <TableCell className="text-right py-4">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            className="h-8 px-4"
+                            disabled={processingKey === `ujian-template:${item.id_template}`}
+                            onClick={() => handleRestoreUjianTemplate(item.id_template)}
+                          >
+                            {processingKey === `ujian-template:${item.id_template}` ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" />
+                            ) : (
+                              <RotateCcw className="h-3.5 w-3.5 mr-2" />
+                            )}
+                            Pulihkan
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </TabsContent>
+
+            <TabsContent value="ujian-jadwal" className="space-y-4 focus-visible:outline-none">
+              <div className="px-1">
+                <h3 className="text-lg font-semibold tracking-tight">Jadwal Ujian Terhapus</h3>
+                <p className="text-sm text-muted-foreground">Pulihkan jadwal ujian yang dihapus sementara.</p>
+              </div>
+              {loading ? (
+                <div className="flex justify-center py-20"><Loader2 className="animate-spin text-primary h-8 w-8" /></div>
+              ) : deletedUjianSchedules.length === 0 ? (
+                <div className="text-center py-20 text-muted-foreground italic border-2 border-dashed rounded-xl">
+                  Tidak ada jadwal ujian terhapus
+                </div>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Judul Jadwal</TableHead>
+                      <TableHead className="hidden sm:table-cell">Tanggal</TableHead>
+                      <TableHead className="text-right">Aksi</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {deletedUjianSchedules.map((item) => (
+                      <TableRow key={item.id_jadwal}>
+                        <TableCell className="font-medium py-4">{item.judul_jadwal}</TableCell>
+                        <TableCell className="hidden sm:table-cell text-muted-foreground">{item.tanggal_ujian?.slice(0, 10)}</TableCell>
+                        <TableCell className="text-right py-4">
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            className="h-8 px-4"
+                            disabled={processingKey === `ujian-jadwal:${item.id_jadwal}`}
+                            onClick={() => handleRestoreUjianSchedule(item.id_jadwal)}
+                          >
+                            {processingKey === `ujian-jadwal:${item.id_jadwal}` ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin mr-2" />
+                            ) : (
+                              <RotateCcw className="h-3.5 w-3.5 mr-2" />
+                            )}
+                            Pulihkan
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              )}
+            </TabsContent>
+          </>
         )}
       </Tabs>
     </div>

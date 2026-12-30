@@ -82,6 +82,23 @@ export interface RaporItem {
       surat_terakhir?: string | null;
       ayat_terakhir?: string | null;
     };
+    hasil_ujian?: {
+      list: Array<{
+        id_hasil: number;
+        id_jadwal: number;
+        judul_jadwal?: string | null;
+        tanggal_ujian?: string | null;
+        nilai_akhir: number;
+        predikat: string;
+        is_lulus: boolean;
+        tipe_percobaan?: string;
+        jumlah_percobaan?: number;
+        catatan?: string | null;
+      }>;
+      rata_rata_ujian?: number | null;
+      total_ujian_diikuti?: number;
+      total_ujian_lulus?: number;
+    };
   };
 }
 

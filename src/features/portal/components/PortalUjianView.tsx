@@ -1,4 +1,5 @@
-import { Award, User, Calendar, CheckCircle2, XCircle } from "lucide-react";
+import { Award, User, Calendar, CheckCircle2, XCircle, BookOpen } from "lucide-react";
+import { surahNumberToName } from "@/utils/mushafUtils";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -72,11 +73,25 @@ export function PortalUjianView({ data, isLoading }: PortalUjianViewProps) {
               <CardContent className="p-4 sm:p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/50 pb-3">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <h4 className="font-bold text-base text-foreground">{examTitle}</h4>
                       {item.jadwal?.template?.tipe_ujian && (
                         <Badge variant="secondary" className="text-[10px] uppercase font-semibold">
                           {item.jadwal.template.tipe_ujian}
+                        </Badge>
+                      )}
+                      {item.tipe_percobaan && (
+                        <Badge variant="outline" className="text-[10px] font-medium">
+                          {item.tipe_percobaan === "REMEDIAL"
+                            ? "Remedial"
+                            : item.tipe_percobaan === "SUSULAN"
+                              ? "Susulan"
+                              : "Utama"}
+                        </Badge>
+                      )}
+                      {(item.revisi_ke ?? 0) > 0 && (
+                        <Badge variant="outline" className="text-[10px]">
+                          Revisi ke-{item.revisi_ke}
                         </Badge>
                       )}
                     </div>
@@ -135,6 +150,39 @@ export function PortalUjianView({ data, isLoading }: PortalUjianViewProps) {
                   <div className="p-2.5 rounded-lg bg-muted/40 border text-xs text-muted-foreground">
                     <span className="font-semibold text-foreground">Catatan Penguji: </span>
                     {item.catatan}
+                  </div>
+                )}
+
+                {/* Materi / rincian soal */}
+                {item.detail_jawaban && item.detail_jawaban.length > 0 && (
+                  <div className="pt-2 border-t border-border/50 space-y-1.5">
+                    <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                      <BookOpen className="h-3.5 w-3.5 text-muted-foreground" />
+                      Cakupan Materi Diujikan:
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                      {item.detail_jawaban.map((d, idx) => {
+                        const sd = d.soal_detail || {};
+                        const label =
+                          sd.deskripsi_soal ||
+                          (sd.start_surat_id && sd.end_surat_id
+                            ? `${surahNumberToName(sd.start_surat_id)} ${sd.start_ayat ?? ""} → ${surahNumberToName(sd.end_surat_id)} ${sd.end_ayat ?? ""}`
+                            : sd.start_juz
+                              ? `Juz ${sd.start_juz}${sd.end_juz && sd.end_juz !== sd.start_juz ? ` – Juz ${sd.end_juz}` : ""}${sd.total_halaman ? ` · ${sd.total_halaman} hlm` : ""}`
+                              : "Materi ujian sesuai snapshot");
+                        return (
+                          <div
+                            key={d.id_detail ?? `${d.nomor_soal}-${idx}`}
+                            className="p-2 rounded-md bg-muted/30 border text-xs text-foreground"
+                          >
+                            {item.detail_jawaban!.length > 1 ? (
+                              <span className="font-semibold mr-1">Soal #{d.nomor_soal}:</span>
+                            ) : null}
+                            {label}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
 
