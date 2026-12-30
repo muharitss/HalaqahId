@@ -43,11 +43,11 @@ export default function DashboardLayout() {
 
       <SidebarInset
         className={cn(
-          "flex-1 min-w-0 flex flex-col h-screen overflow-hidden",
-          isMobile ? "pb-20" : ""
+          "flex-1 min-w-0 flex flex-col h-dvh overflow-hidden",
+          isMobile ? "pb-[calc(5rem+env(safe-area-inset-bottom))]" : ""
         )}
       >
-        <header className="flex h-16 shrink-0 items-center justify-between gap-2 border-b px-4 md:px-6 sticky top-0 bg-background/95 backdrop-blur z-40 shadow-sm/5 print:hidden">
+        <header className="flex h-[calc(4rem+env(safe-area-inset-top))] pt-[env(safe-area-inset-top)] shrink-0 items-center justify-between gap-2 border-b px-4 md:px-6 sticky top-0 bg-background/95 backdrop-blur z-40 shadow-sm/5 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
             {isMobile ? (
               <>

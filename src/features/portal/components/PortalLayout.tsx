@@ -37,9 +37,9 @@ export function PortalLayout({
   const displaySekolah = session?.sekolah.nama_sekolah || "Pesantren / TPQ";
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col antialiased">
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col antialiased pb-[env(safe-area-inset-bottom)]">
       {/* Top Header */}
-      <header className="sticky top-0 z-30 bg-background/95 backdrop-blur-sm border-b shadow-xs">
+      <header className="sticky top-0 z-30 bg-background/95 backdrop-blur-sm border-b shadow-xs pt-[env(safe-area-inset-top)]">
         <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <BrandLogo

@@ -41,6 +41,8 @@ describe("Feature 69: PWA offline page & service worker", () => {
       "utf8"
     );
     expect(indexHtml).toContain('<meta name="theme-color" content="#ffffff" />');
+    expect(indexHtml).toContain('<meta name="color-scheme" content="light dark" />');
+    expect(indexHtml).toContain("viewport-fit=cover");
     expect(indexHtml).not.toMatch(/#0284c7/i);
 
     expect(getSurfaceThemeColor("light")).toBe("#ffffff");

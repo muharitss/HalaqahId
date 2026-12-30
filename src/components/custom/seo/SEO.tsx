@@ -140,7 +140,7 @@ export const SEO: React.FC<SEOProps> = ({
       <meta name="robots" content={robots} />
       <link rel="canonical" href={currentUrl} />
       {themeColor && <meta name="theme-color" content={themeColor} />}
-      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
       {/* Open Graph Tags */}
       <meta property="og:site_name" content={effectiveSiteName} />

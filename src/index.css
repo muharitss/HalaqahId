@@ -9,6 +9,7 @@
 
 @layer base {
   :root {
+    color-scheme: light dark;
     --radius: 0.65rem;
 
     /* LIGHT MODE: Background Putih, Teks Gelap */
@@ -73,7 +74,12 @@
     --hero-float-shadow: 0 18px 40px -12px rgba(32, 40, 32, 0.14);
   }
 
+  .light {
+    color-scheme: light;
+  }
+
   .dark {
+    color-scheme: dark;
     /* DARK MODE: Background Gelap, Teks Putih */
     --background: oklch(0.141 0.005 285.823);
     --foreground: oklch(0.985 0 0);

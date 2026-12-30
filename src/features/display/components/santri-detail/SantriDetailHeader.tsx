@@ -11,7 +11,7 @@ export function SantriDetailHeader({ santriName }: SantriDetailHeaderProps) {
   const navigate = useNavigate();
 
   return (
-    <header className="sticky top-0 z-50 -mx-4 md:-mx-8 px-4 md:px-8 py-3 bg-background/80 backdrop-blur-xl border-b border-border/50">
+    <header className="sticky top-0 z-50 -mx-4 md:-mx-8 px-4 md:px-8 pb-3 pt-[calc(0.75rem+env(safe-area-inset-top))] bg-background/80 backdrop-blur-xl border-b border-border/50">
       <div className="mx-auto max-w-5xl flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Button
