@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
   BookOpen,
@@ -10,6 +11,7 @@ import {
   FileText,
   HelpCircle,
   Sparkles,
+  UserCheck,
   Users,
 } from "lucide-react";
 import { type DriveStep } from "driver.js";
@@ -40,6 +42,9 @@ import {
 import { FeatureGate } from "@/components/ui/FeatureGate";
 import { useFeature } from "@/lib/hooks/useFeature";
 import { useAuth } from "@/features/auth/hooks/useAuth";
+import { useAnyPermission } from "@/lib/hooks/usePermission";
+import { useAbsensiMutation } from "@/features/absensi/api/mutations/useAbsensiMutation";
+import type { AbsensiStatusType } from "@/features/absensi/validation/absensi.schema";
 import { useTour } from "@/hooks/useTour";
 import { sekolahService, type KategoriSetoranResponse } from "@/features/sekolah";
 import { getErrorMessage } from "@/utils/error";
@@ -57,6 +62,8 @@ import {
 } from "../components/SetoranModeBanner";
 import { SantriQueuePanel } from "../components/SantriQueuePanel";
 import { SantriContextCard } from "../components/SantriContextCard";
+import { KabarWaliSheet } from "../components/KabarWaliSheet";
+import { SessionWrapUpSheet } from "../components/SessionWrapUpSheet";
 import { MushafPanel } from "../components/MushafPanel";
 import {
   TahfidzAiPanel,
@@ -103,7 +110,14 @@ export function InputSetoranPage({
   hideHeader?: boolean;
 }) {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
   const isAiEnabled = useFeature("AI_VERIFIKASI");
+  const canWriteAbsensi = useAnyPermission([
+    "absensi:santri:create-own",
+    "absensi:santri:create-all",
+  ]);
+  const { submitAbsensiBulk, isSubmitting: isAbsensiUpdating } = useAbsensiMutation();
   const {
     santriList,
     sesiList,
@@ -121,6 +135,9 @@ export function InputSetoranPage({
   const [mushafInitialPage, setMushafInitialPage] = useState<number | null>(null);
   const [mobileQueueOpen, setMobileQueueOpen] = useState(false);
   const [mobilePanelOpen, setMobilePanelOpen] = useState<RightPanelMode>("none");
+  const [kabarWaliTarget, setKabarWaliTarget] = useState<WorkspaceSantriItem | null>(null);
+  const [wrapUpOpen, setWrapUpOpen] = useState(false);
+  const hasAppliedQueryParamsRef = useRef(false);
 
   const [mushafSelection, setMushafSelection] = useState<MushafSelection | null>(null);
   const [rubrikScores, setRubrikScores] = useState<Record<number, number>>({});
@@ -200,6 +217,24 @@ export function InputSetoranPage({
       form.setValue("id_kategori", kategoriList[0].id_kategori);
     }
   }, [selectedKategoriId, kategoriList, form]);
+
+  // Apply deep-link query params (?sesi=, ?santri=, ?halaqah=) once on mount
+  useEffect(() => {
+    if (hasAppliedQueryParamsRef.current) return;
+    const sesiParam = Number(searchParams.get("sesi"));
+    const santriParam = Number(searchParams.get("santri"));
+    const halaqahParam = Number(searchParams.get("halaqah"));
+    if (Number.isInteger(halaqahParam) && halaqahParam > 0) {
+      setSelectedHalaqahId(halaqahParam);
+    }
+    if (Number.isInteger(sesiParam) && sesiParam > 0) {
+      form.setValue("id_sesi", sesiParam);
+    }
+    if (Number.isInteger(santriParam) && santriParam > 0) {
+      form.setValue("id_santri", santriParam);
+    }
+    hasAppliedQueryParamsRef.current = true;
+  }, [searchParams, form]);
 
   const selectedKategoriObj = useMemo(
     () => kategoriList.find((k) => k.id_kategori === selectedKategoriId),
@@ -474,6 +509,71 @@ export function InputSetoranPage({
     form.setValue("id_santri", item.id_santri);
     setMobileQueueOpen(false);
     clearExtras();
+  };
+
+  const validateQuickAbsensiContext = (): string | null => {
+    if (!selectedSesiId) {
+      toast.error("Pilih sesi halaqah terlebih dahulu untuk mencatat absensi.");
+      return null;
+    }
+    if (!isSessionValid) {
+      toast.error(
+        `Sesi "${selectedSesiObj?.nama_sesi || ""}" tidak dijadwalkan pada tanggal ini.`
+      );
+      return null;
+    }
+    const todayStr = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const dateStr = selectedTanggal || todayStr;
+    if (dateStr > todayStr) {
+      toast.error("Tanggal absensi tidak boleh di masa depan.");
+      return null;
+    }
+    return dateStr;
+  };
+
+  const handleQuickAbsensi = async (santriId: number, status: AbsensiStatusType) => {
+    if (!canWriteAbsensi) return;
+    const dateStr = validateQuickAbsensiContext();
+    if (!dateStr || !selectedSesiId) return;
+    try {
+      await submitAbsensiBulk([
+        {
+          id_santri: santriId,
+          id_sesi: selectedSesiId,
+          status,
+          tanggal: dateStr,
+        },
+      ]);
+      queryClient.invalidateQueries({ queryKey: ["setoran-workspace-context"] });
+    } catch {
+      // Error toast already handled by useAbsensiMutation
+    }
+  };
+
+  const handleBulkHadirWorkspace = async () => {
+    if (!canWriteAbsensi) return;
+    const dateStr = validateQuickAbsensiContext();
+    if (!dateStr || !selectedSesiId) return;
+    const unrecorded = (workspace?.items ?? []).filter((i) => !i.absensi_status);
+    if (unrecorded.length === 0) return;
+    try {
+      await submitAbsensiBulk(
+        unrecorded.map((i) => ({
+          id_santri: i.id_santri,
+          id_sesi: selectedSesiId,
+          status: "HADIR" as const,
+          tanggal: dateStr,
+        }))
+      );
+      queryClient.invalidateQueries({ queryKey: ["setoran-workspace-context"] });
+    } catch {
+      // Error toast already handled by useAbsensiMutation
+    }
   };
 
   const handleContinueFromLast = () => {
@@ -891,6 +991,17 @@ export function InputSetoranPage({
             <div className="hidden lg:flex items-center gap-2 shrink-0">
               <Button
                 type="button"
+                variant="outline"
+                size="sm"
+                className="h-9 text-xs font-semibold gap-1.5"
+                onClick={() => setWrapUpOpen(true)}
+                title="Lihat Ringkasan & Rekap Tutup Sesi"
+              >
+                <UserCheck className="h-3.5 w-3.5" />
+                Ringkasan Sesi
+              </Button>
+              <Button
+                type="button"
                 variant={rightPanel === "mushaf" ? "default" : "outline"}
                 size="sm"
                 className="h-9 text-xs font-semibold gap-1.5"
@@ -932,6 +1043,16 @@ export function InputSetoranPage({
             </Button>
             <Button
               type="button"
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs gap-1.5 shrink-0"
+              onClick={() => setWrapUpOpen(true)}
+            >
+              <UserCheck className="h-3.5 w-3.5" />
+              Ringkasan
+            </Button>
+            <Button
+              type="button"
               variant={mobilePanelOpen === "mushaf" ? "default" : "outline"}
               size="sm"
               className="h-8 text-xs gap-1.5 shrink-0"
@@ -968,6 +1089,10 @@ export function InputSetoranPage({
                 isLoading={workspaceQuery.isLoading}
                 collapsed={queueCollapsed}
                 onToggleCollapse={() => setQueueCollapsed((prev) => !prev)}
+                canWriteAbsensi={canWriteAbsensi}
+                onQuickAbsensi={handleQuickAbsensi}
+                onBulkHadir={handleBulkHadirWorkspace}
+                isAbsensiUpdating={isAbsensiUpdating}
               />
             </div>
 
@@ -978,6 +1103,10 @@ export function InputSetoranPage({
                 jenisKonten={jenisKonten}
                 onContinueFromLast={handleContinueFromLast}
                 isEditMode={isEditMode}
+                canWriteAbsensi={canWriteAbsensi}
+                onQuickAbsensi={handleQuickAbsensi}
+                isAbsensiUpdating={isAbsensiUpdating}
+                onOpenKabarWali={(item) => setKabarWaliTarget(item)}
               />
 
               {smartMode.isChecking && <CheckingIndicator />}
@@ -1076,6 +1205,7 @@ export function InputSetoranPage({
                 onOpenMushafRange={isQuran ? () => toggleRightPanel("mushaf", "range") : undefined}
                 onOpenMushafMistakes={isQuran ? () => toggleRightPanel("mushaf", "mistake") : undefined}
                 onOpenTahfidzAi={isQuran && isAiEnabled ? () => toggleRightPanel("ai") : undefined}
+                userId={user?.id_user ?? null}
               />
             </div>
 
@@ -1124,6 +1254,10 @@ export function InputSetoranPage({
                 onSelectSantri={handleSelectSantriFromQueue}
                 isLoading={workspaceQuery.isLoading}
                 isSheetMode
+                canWriteAbsensi={canWriteAbsensi}
+                onQuickAbsensi={handleQuickAbsensi}
+                onBulkHadir={handleBulkHadirWorkspace}
+                isAbsensiUpdating={isAbsensiUpdating}
               />
             </SheetContent>
           </Sheet>
@@ -1173,6 +1307,31 @@ export function InputSetoranPage({
               />
             </SheetContent>
           </Sheet>
+
+          {/* ── Kabar Wali Sheet ── */}
+          <KabarWaliSheet
+            open={Boolean(kabarWaliTarget)}
+            onOpenChange={(open) => {
+              if (!open) setKabarWaliTarget(null);
+            }}
+            target={kabarWaliTarget}
+            jenisKonten={jenisKonten}
+          />
+
+          {/* ── Session Wrap-Up Sheet ── */}
+          <SessionWrapUpSheet
+            open={wrapUpOpen}
+            onOpenChange={setWrapUpOpen}
+            workspace={workspace}
+            sesiName={selectedSesiObj?.nama_sesi}
+            halaqahLabel={
+              selectedHalaqahId
+                ? workspace?.halaqah_options.find((h) => h.id_halaqah === selectedHalaqahId)?.name_halaqah
+                : workspace?.halaqah_options.map((h) => h.name_halaqah).join(", ")
+            }
+            onSelectSantri={handleSelectSantriFromQueue}
+            onOpenKabarWali={(item) => setKabarWaliTarget(item)}
+          />
         </div>
       ) : (
         <FeatureGate

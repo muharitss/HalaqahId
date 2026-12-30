@@ -25,6 +25,9 @@ import {
   type LaporanHafalanData,
   type WorkspaceContextResponse,
   type SetoranAudioUploadInput,
+  type SendKabarWaliPayload,
+  type KabarWaliResponse,
+  type KabarWaliHistoryItem,
 } from "../../types";
 import { type Santri } from "@/features/santri/types";
 import { santriService } from "@/features/santri/api/services/santriService";
@@ -88,6 +91,37 @@ export const setoranService = {
       { params, signal },
     );
     return response.data;
+  },
+
+  // POST /setoran/kabar-wali
+  sendKabarWali: async (
+    payload: SendKabarWaliPayload,
+  ): Promise<ApiResponse<KabarWaliResponse>> => {
+    try {
+      const response = await axiosClient.post<ApiResponse<KabarWaliResponse>>(
+        "/setoran/kabar-wali",
+        payload,
+      );
+      return response.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal mengirim kabar wali"));
+    }
+  },
+
+  // GET /setoran/kabar-wali/santri/:id_santri
+  getKabarWaliHistory: async (
+    santriId: number,
+    limit = 10,
+  ): Promise<ApiResponse<KabarWaliHistoryItem[]>> => {
+    try {
+      const response = await axiosClient.get<ApiResponse<KabarWaliHistoryItem[]>>(
+        `/setoran/kabar-wali/santri/${santriId}`,
+        { params: { limit } },
+      );
+      return response.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal memuat riwayat kabar wali"));
+    }
   },
 
   // GET /setoran/:id

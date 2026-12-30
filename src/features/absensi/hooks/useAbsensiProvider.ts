@@ -26,6 +26,7 @@ export function useAbsensiProvider() {
   
   // Local state for draft attendance
   const [attendanceMap, setAttendanceMap] = useState<Record<number, AbsensiStatusType>>({});
+  const [keteranganMap, setKeteranganMap] = useState<Record<number, string>>({});
   const [offlineQueuedIds, setOfflineQueuedIds] = useState<Set<number>>(() => new Set());
 
   // Queries & Mutations
@@ -111,9 +112,42 @@ export function useAbsensiProvider() {
     return map;
   }, [sesiAbsensiRecords]);
 
+  const submittedKeterangan = useMemo(() => {
+    const map: Record<number, string> = {};
+    sesiAbsensiRecords.forEach((rec) => {
+      if (rec.keterangan) {
+        map[rec.id_santri] = rec.keterangan;
+      }
+    });
+    return map;
+  }, [sesiAbsensiRecords]);
+
+  const statusSummary = useMemo(() => {
+    const counts = {
+      total: sesiSantriList.length,
+      hadir: 0,
+      terlambat: 0,
+      izin: 0,
+      sakit: 0,
+      alfa: 0,
+      belum: 0,
+    };
+    sesiSantriList.forEach((s) => {
+      const effective = attendanceMap[s.id_santri] ?? submittedAttendance[s.id_santri];
+      if (effective === "HADIR") counts.hadir++;
+      else if (effective === "TERLAMBAT") counts.terlambat++;
+      else if (effective === "IZIN") counts.izin++;
+      else if (effective === "SAKIT") counts.sakit++;
+      else if (effective === "ALFA") counts.alfa++;
+      else counts.belum++;
+    });
+    return counts;
+  }, [sesiSantriList, attendanceMap, submittedAttendance]);
+
   // Clear draft when selected date or sesi changes
   useEffect(() => {
     setAttendanceMap({});
+    setKeteranganMap({});
     setOfflineQueuedIds(new Set());
   }, [urlState.selectedDate, urlState.selectedSesi, user?.id_user]);
 
@@ -130,6 +164,20 @@ export function useAbsensiProvider() {
     });
   };
 
+  const handleKeteranganChange = (id: number, keterangan: string) => {
+    if (!canWriteAbsensi) return;
+    const trimmed = keterangan.slice(0, 200);
+    setKeteranganMap((prev) => {
+      const existing = submittedKeterangan[id] ?? "";
+      if (trimmed === existing) {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      }
+      return { ...prev, [id]: trimmed };
+    });
+  };
+
   const handleBulkHadir = () => {
     if (!canWriteAbsensi) return;
     setAttendanceMap((prev) => {
@@ -143,7 +191,10 @@ export function useAbsensiProvider() {
     });
   };
 
-  const handleBulkReset = () => setAttendanceMap({});
+  const handleBulkReset = () => {
+    setAttendanceMap({});
+    setKeteranganMap({});
+  };
 
   const isBulkAllHadir = useMemo(() => {
     const unrecorded = sesiSantriList.filter((s) => !submittedAttendance[s.id_santri]);
@@ -154,20 +205,38 @@ export function useAbsensiProvider() {
     );
   }, [sesiSantriList, attendanceMap, submittedAttendance]);
 
+  const dirtyCount = useMemo(() => {
+    const ids = new Set([
+      ...Object.keys(attendanceMap),
+      ...Object.keys(keteranganMap),
+    ]);
+    return ids.size;
+  }, [attendanceMap, keteranganMap]);
+
   const handleSave = async () => {
     if (!canWriteAbsensi) return;
-    const draftEntries = Object.entries(attendanceMap);
-    if (draftEntries.length === 0) return;
+    const dirtyIds = Array.from(
+      new Set([
+        ...Object.keys(attendanceMap).map(Number),
+        ...Object.keys(keteranganMap).map(Number),
+      ])
+    ).filter((id) => Number.isInteger(id) && id > 0);
+    if (dirtyIds.length === 0) return;
 
-    const payloads = draftEntries.map(([id, status]) => {
-      const santriId = Number(id);
-      const existingRec = sesiAbsensiRecords.find((r) => r.id_santri === santriId);
+    const payloads = dirtyIds.map((santriId) => {
+      const status = attendanceMap[santriId] ?? submittedAttendance[santriId] ?? "HADIR";
+      const hasDraftKeterangan = Object.prototype.hasOwnProperty.call(keteranganMap, santriId);
+      const effectiveKeterangan = hasDraftKeterangan
+        ? keteranganMap[santriId].trim()
+        : submittedKeterangan[santriId] ?? "";
       return {
         id_santri: santriId,
         id_sesi: urlState.selectedSesi!,
         status,
         tanggal: format(urlState.selectedDate, "yyyy-MM-dd"),
-        ...(existingRec?.keterangan ? { keterangan: existingRec.keterangan } : {}),
+        ...(hasDraftKeterangan || effectiveKeterangan
+          ? { keterangan: effectiveKeterangan }
+          : {}),
       };
     });
 
@@ -190,6 +259,7 @@ export function useAbsensiProvider() {
         setOfflineQueuedIds(new Set());
       }
       setAttendanceMap({}); // Kosongkan draft setelah berhasil
+      setKeteranganMap({});
     } catch (error) {
       console.error(error);
     }
@@ -207,10 +277,15 @@ export function useAbsensiProvider() {
     canWriteAbsensi,
     attendanceMap,
     submittedAttendance,
+    keteranganMap,
+    submittedKeterangan,
+    statusSummary,
+    dirtyCount,
     offlineQueuedIds,
     isLoadingSync,
     isErrorSync,
     handleStatusChange,
+    handleKeteranganChange,
     handleBulkHadir,
     handleBulkReset,
     isBulkAllHadir,

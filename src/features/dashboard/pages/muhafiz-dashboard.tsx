@@ -19,6 +19,8 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useMuhafizDashboard } from "../hooks/useMuhafizDashboard";
+import { useMuhafizAgendaQuery } from "../api/queries/useMuhafizAgendaQuery";
+import { MuhafizAgendaSection } from "../components/MuhafizAgendaSection";
 import { ActivityChart } from "../components/ActivityChart";
 import { AttendanceDonutChart } from "../components/AttendanceDonutChart";
 import {
@@ -78,6 +80,8 @@ export function MuhafizDashboard() {
   } = useMuhafizDashboard();
 
   // Fetch active announcements/notifications scoped per user & school
+  const agendaQuery = useMuhafizAgendaQuery(user?.id_user, user?.id_sekolah);
+
   const {
     data: pengumumanList = [],
     isLoading: isPengumumanLoading,
@@ -362,6 +366,13 @@ export function MuhafizDashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {/* 2.5. AGENDA MENGAJAR HARI INI & RADAR PERHATIAN */}
+      <MuhafizAgendaSection
+        agenda={agendaQuery.data}
+        isLoading={agendaQuery.isLoading}
+        isError={agendaQuery.isError}
+      />
 
       {/* 3. CHARTS & ANNOUNCEMENT SECTION */}
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-12 items-stretch" data-tour="dashboard-charts">

@@ -92,6 +92,12 @@ export const useAbsensiMutation = () => {
       queryClient.invalidateQueries({
         queryKey: absensiKeys.all(user?.id_user),
       });
+      queryClient.invalidateQueries({
+        queryKey: ["setoran-workspace-context"],
+      });
+      queryClient.invalidateQueries({
+        queryKey: ["muhafiz-agenda"],
+      });
     },
     onError: (err) => {
       toast.error(getErrorMessage(err, "Gagal menyimpan absensi"));

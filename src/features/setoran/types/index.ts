@@ -91,8 +91,26 @@ export interface WorkspaceSetoranSnapshot {
   end_page?: number | null;
   end_line?: number | null;
   total_baris?: number | null;
+  keterangan?: string | null;
   tanggal_setoran?: string;
   updated_at?: string;
+}
+
+export interface WorkspacePrimaryWali {
+  id_wali: number;
+  nama_wali: string;
+  hubungan: string;
+  no_telepon: string | null;
+  wa_opt_in: boolean;
+}
+
+export interface WorkspaceActiveIzin {
+  id_izin: number;
+  jenis: string;
+  status: string;
+  alasan: string;
+  tanggal_mulai: string;
+  tanggal_selesai: string;
 }
 
 export interface WorkspaceSantriItem {
@@ -107,6 +125,11 @@ export interface WorkspaceSantriItem {
   setoran_hari_ini: WorkspaceSetoranSnapshot | null;
   setoran_terakhir: WorkspaceSetoranSnapshot | null;
   target_progress: WorkspaceTargetProgress | null;
+  primary_wali?: WorkspacePrimaryWali | null;
+  active_izin?: WorkspaceActiveIzin | null;
+  days_since_last_setoran?: number | null;
+  attention_reasons?: string[];
+  needs_attention?: boolean;
 }
 
 export interface WorkspaceContextResponse {
@@ -125,8 +148,54 @@ export interface WorkspaceContextResponse {
     sakit: number;
     alfa: number;
     terlambat: number;
+    perlu_perhatian?: number;
+    setoran_lancar?: number;
+    rata_rata_taqwim?: number;
   };
   items: WorkspaceSantriItem[];
+}
+
+export type KabarWaliTemplateType =
+  | "APRESIASI"
+  | "EVALUASI"
+  | "KEHADIRAN"
+  | "PEKANAN"
+  | "KUSTOM";
+
+export type KabarWaliDeliveryMode = "gateway" | "wa_link" | "copy";
+
+export interface SendKabarWaliPayload {
+  id_santri: number;
+  id_wali?: number;
+  judul?: string;
+  pesan: string;
+  template_type?: KabarWaliTemplateType;
+  delivery_mode?: KabarWaliDeliveryMode;
+}
+
+export interface KabarWaliResponse {
+  id_notifikasi: number;
+  id_santri: number;
+  nama_santri: string;
+  wali: WorkspacePrimaryWali | null;
+  delivery_mode: KabarWaliDeliveryMode;
+  template_type: KabarWaliTemplateType;
+  pesan: string;
+  wa_url: string | null;
+  sent_at: string;
+}
+
+export interface KabarWaliHistoryItem {
+  id_notifikasi: number;
+  judul: string;
+  pesan: string;
+  status: string;
+  sent_at: string | null;
+  created_at: string;
+  template_type: string;
+  delivery_mode: string;
+  nama_wali: string | null;
+  sender_name: string | null;
 }
 
 // ─────────────────────────────────────────────

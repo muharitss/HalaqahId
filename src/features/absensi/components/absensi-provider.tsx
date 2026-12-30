@@ -28,6 +28,18 @@ interface AbsensiContextType {
 
   attendanceMap: Record<number, AbsensiStatusType>;
   submittedAttendance: Record<number, AbsensiStatusType>;
+  keteranganMap: Record<number, string>;
+  submittedKeterangan: Record<number, string>;
+  statusSummary: {
+    total: number;
+    hadir: number;
+    terlambat: number;
+    izin: number;
+    sakit: number;
+    alfa: number;
+    belum: number;
+  };
+  dirtyCount: number;
   offlineQueuedIds: Set<number>;
   isLoadingSync: boolean;
   isErrorSync: boolean;
@@ -38,6 +50,7 @@ interface AbsensiContextType {
 
   // Actions
   handleStatusChange: (id: number, status: AbsensiStatusType) => void;
+  handleKeteranganChange: (id: number, keterangan: string) => void;
   handleBulkHadir: () => void;
   handleBulkReset: () => void;
   isBulkAllHadir: boolean;

@@ -65,6 +65,7 @@ export interface SetoranFormCoreProps {
   onOpenMushafRange?: () => void;
   onOpenMushafMistakes?: () => void;
   onOpenTahfidzAi?: () => void;
+  userId?: number | null;
   topSlot?: React.ReactNode;
 }
 
@@ -103,6 +104,7 @@ export function SetoranFormCore({
   onOpenMushafRange,
   onOpenMushafMistakes,
   onOpenTahfidzAi,
+  userId,
   topSlot,
 }: SetoranFormCoreProps) {
   const isQuran = jenisKonten === "QURAN";
@@ -254,7 +256,13 @@ export function SetoranFormCore({
         ) : null}
 
         {/* Keterangan */}
-        <KeteranganInput form={form} />
+        <KeteranganInput
+          form={form}
+          taqwim={taqwim}
+          mistakes={mistakes}
+          isQuran={isQuran}
+          userId={userId}
+        />
 
         {/* Action Footer for workspace mode */}
         {mode === "workspace" ? (
