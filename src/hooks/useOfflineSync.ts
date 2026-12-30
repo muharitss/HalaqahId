@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/utils/error";
 import {
   OFFLINE_QUEUE_EVENT,
   dismissOfflineMutation,
@@ -49,8 +50,13 @@ export function useOfflineSync(enabled: boolean) {
       if (rejected > 0) {
         toast.error(`${rejected} data offline ditolak oleh server. Silakan periksa detailnya.`);
       }
-    } catch {
-      // Non-blocking fallback
+    } catch (err) {
+      if (typeof navigator === "undefined" || navigator.onLine) {
+        const stats = await getOfflineStats();
+        if (stats.pendingCount > 0) {
+          toast.error(getErrorMessage(err, "Gagal menyinkronkan data offline"));
+        }
+      }
     } finally {
       setIsSyncing(false);
       await refreshStats();

@@ -5,6 +5,8 @@ import { useSantri } from "@/features/santri";
 import { useAbsensiUrlState } from "./use-absensi-url-state";
 import { useSesiHalaqahQuery, useAbsensiSesiQuery, useAbsensiMutation } from "../api";
 import { type AbsensiStatusType, bulkCreateAbsensiSantriSchema } from "../validation/absensi.schema";
+import { useAuth } from "@/features/auth/hooks/useAuth";
+import { useAnyPermission } from "@/lib/hooks/usePermission";
 import { toast } from "sonner";
 
 export function useAbsensiProvider() {
@@ -12,10 +14,19 @@ export function useAbsensiProvider() {
   const halaqahId = paramHalaqahId ? Number(paramHalaqahId) : undefined;
 
   const urlState = useAbsensiUrlState();
+  const { user } = useAuth();
   const { santriList, isLoading: loadingSantri } = useSantri();
+  const hasCreatePerm = useAnyPermission([
+    "absensi:santri:create-own",
+    "absensi:santri:create-all",
+  ]);
+  // Fallback true when permissions array is empty only for legacy tokens is not needed;
+  // checkPermission already handles SUPERADMIN.
+  const canWriteAbsensi = hasCreatePerm;
   
   // Local state for draft attendance
   const [attendanceMap, setAttendanceMap] = useState<Record<number, AbsensiStatusType>>({});
+  const [offlineQueuedIds, setOfflineQueuedIds] = useState<Set<number>>(() => new Set());
 
   // Queries & Mutations
   const { data: sesiList = [] } = useSesiHalaqahQuery();
@@ -42,9 +53,10 @@ export function useAbsensiProvider() {
   }, [filteredSesiList, urlState.selectedSesi]);
 
   const sesiSantriList = useMemo(() => {
+    const activeOnly = santriList.filter((s) => (s.status ?? "AKTIF") === "AKTIF");
     const base = halaqahId
-      ? santriList.filter((s) => s.id_halaqah === halaqahId)
-      : santriList;
+      ? activeOnly.filter((s) => s.id_halaqah === halaqahId)
+      : activeOnly;
     if (!currentSesiObj?.halaqahs || currentSesiObj.halaqahs.length === 0) {
       return base;
     }
@@ -102,10 +114,12 @@ export function useAbsensiProvider() {
   // Clear draft when selected date or sesi changes
   useEffect(() => {
     setAttendanceMap({});
-  }, [urlState.selectedDate, urlState.selectedSesi]);
+    setOfflineQueuedIds(new Set());
+  }, [urlState.selectedDate, urlState.selectedSesi, user?.id_user]);
 
   // Actions
   const handleStatusChange = (id: number, status: AbsensiStatusType) => {
+    if (!canWriteAbsensi) return;
     setAttendanceMap((prev) => {
       if (prev[id] === status) {
         const newMap = { ...prev };
@@ -117,28 +131,31 @@ export function useAbsensiProvider() {
   };
 
   const handleBulkHadir = () => {
-    const bulk: Record<number, AbsensiStatusType> = {};
-    sesiSantriList.forEach((s) => {
-      bulk[s.id_santri] = "HADIR";
+    if (!canWriteAbsensi) return;
+    setAttendanceMap((prev) => {
+      const next = { ...prev };
+      sesiSantriList.forEach((s) => {
+        if (!submittedAttendance[s.id_santri] && !next[s.id_santri]) {
+          next[s.id_santri] = "HADIR";
+        }
+      });
+      return next;
     });
-    setAttendanceMap(bulk);
   };
 
   const handleBulkReset = () => setAttendanceMap({});
 
-  const isBulkAllHadir = useMemo(
-    () =>
+  const isBulkAllHadir = useMemo(() => {
+    const unrecorded = sesiSantriList.filter((s) => !submittedAttendance[s.id_santri]);
+    return (
       Object.keys(attendanceMap).length > 0 &&
-      sesiSantriList.length > 0 &&
-      sesiSantriList.every(
-        (s) =>
-          attendanceMap[s.id_santri] === "HADIR" ||
-          submittedAttendance[s.id_santri] === "HADIR"
-      ),
-    [sesiSantriList, attendanceMap, submittedAttendance]
-  );
+      unrecorded.length > 0 &&
+      unrecorded.every((s) => attendanceMap[s.id_santri] === "HADIR")
+    );
+  }, [sesiSantriList, attendanceMap, submittedAttendance]);
 
   const handleSave = async () => {
+    if (!canWriteAbsensi) return;
     const draftEntries = Object.entries(attendanceMap);
     if (draftEntries.length === 0) return;
 
@@ -162,7 +179,16 @@ export function useAbsensiProvider() {
     }
 
     try {
-      await submitAbsensiBulk(validation.data);
+      const result = await submitAbsensiBulk(validation.data);
+      if (result.offlineQueued) {
+        setOfflineQueuedIds((prev) => {
+          const next = new Set(prev);
+          result.queuedIds.forEach((id) => next.add(id));
+          return next;
+        });
+      } else {
+        setOfflineQueuedIds(new Set());
+      }
       setAttendanceMap({}); // Kosongkan draft setelah berhasil
     } catch (error) {
       console.error(error);
@@ -178,8 +204,10 @@ export function useAbsensiProvider() {
     filteredSesiList,
     currentSesiObj,
     isDateValidForSesi,
+    canWriteAbsensi,
     attendanceMap,
     submittedAttendance,
+    offlineQueuedIds,
     isLoadingSync,
     isErrorSync,
     handleStatusChange,

@@ -21,6 +21,7 @@ export function AbsensiInputTable() {
     isErrorSync,
     attendanceMap,
     submittedAttendance,
+    offlineQueuedIds,
     handleStatusChange,
     handleBulkHadir,
     handleBulkReset,
@@ -29,6 +30,7 @@ export function AbsensiInputTable() {
     isSubmitting,
     selectedSesi,
     isDateValidForSesi,
+    canWriteAbsensi,
     currentSesiObj,
   } = useAbsensi();
 
@@ -99,29 +101,31 @@ export function AbsensiInputTable() {
               <TableHead className="font-bold">Nama <Term code="SANTRI" /></TableHead>
               <TableHead className="text-right pr-2 font-bold">
                 <div className="flex items-center justify-end gap-2" data-tour="absensi-bulk-action">
-                  {isBulkAllHadir ? (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleBulkReset}
-                      className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive gap-1.5"
-                      title="Batalkan semua draft HADIR"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      Batalkan
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="default"
-                      size="sm"
-                      onClick={handleBulkHadir}
-                      disabled={santriList.length === 0 || !isDateValidForSesi || !selectedSesi}
-                      className="h-7 px-3 text-xs font-bold shadow-sm shadow-primary/20 gap-1.5"
-                      title={`Tandai semua ${labelSantri.toLowerCase()} sebagai HADIR`}
-                    >
-                      <CheckCheck className="h-3.5 w-3.5" />
-                      Hadir Semua
-                    </Button>
+                  {canWriteAbsensi && (
+                    isBulkAllHadir ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={handleBulkReset}
+                        className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive gap-1.5"
+                        title="Batalkan semua draft HADIR"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Batalkan
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="default"
+                        size="sm"
+                        onClick={handleBulkHadir}
+                        disabled={santriList.length === 0 || !isDateValidForSesi || !selectedSesi}
+                        className="h-7 px-3 text-xs font-bold shadow-sm shadow-primary/20 gap-1.5"
+                        title={`Tandai semua ${labelSantri.toLowerCase()} yang belum tercatat sebagai HADIR`}
+                      >
+                        <CheckCheck className="h-3.5 w-3.5" />
+                        Hadir Semua
+                      </Button>
+                    )
                   )}
                   <span className="text-xs font-bold pr-2">Kehadiran</span>
                 </div>
@@ -135,6 +139,7 @@ export function AbsensiInputTable() {
 
               const draftStatus = attendanceMap[s.id_santri];
               const isEditing = !!draftStatus;
+              const isOfflineQueued = offlineQueuedIds.has(s.id_santri);
 
               const displayStatus = draftStatus || dbStatus || "Status";
 
@@ -157,12 +162,20 @@ export function AbsensiInputTable() {
                           Draft
                         </Badge>
                       )}
-                      {isSubmitted && !isEditing && (
+                      {isSubmitted && !isEditing && !isOfflineQueued && (
                         <Badge
                           variant="outline"
                           className="h-5 text-[9px] bg-green-50 text-green-600 border-green-200 dark:bg-green-950/20 dark:text-green-400 dark:border-green-900/30 font-bold uppercase"
                         >
                           Tercatat
+                        </Badge>
+                      )}
+                      {isSubmitted && !isEditing && isOfflineQueued && (
+                        <Badge
+                          variant="outline"
+                          className="h-5 text-[9px] bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/20 dark:text-sky-400 dark:border-sky-900/30 font-bold uppercase"
+                        >
+                          Menunggu Sync
                         </Badge>
                       )}
                     </div>
@@ -173,6 +186,7 @@ export function AbsensiInputTable() {
                         <Button
                           variant={isEditing ? "default" : isSubmitted ? "outline" : "outline"}
                           size="sm"
+                          disabled={!canWriteAbsensi}
                           className={cn(
                             "w-36 justify-between text-xs font-bold uppercase tracking-tight shadow-sm",
                             isSubmitted && !isEditing && "border-primary/40 text-primary bg-primary/5"
@@ -208,25 +222,29 @@ export function AbsensiInputTable() {
         <div className="flex items-start gap-2 text-muted-foreground italic text-xs max-w-md">
           <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
           <p>
-            Pilih status untuk mencatat atau mengubah kehadiran. Klik "Simpan" jika terdapat label "Draft" berwarna jingga.
+            {canWriteAbsensi
+              ? 'Pilih status untuk mencatat atau mengubah kehadiran. Klik "Simpan" jika terdapat label "Draft" berwarna jingga.'
+              : "Mode lihat saja: Anda tidak memiliki izin mencatat absensi."}
           </p>
         </div>
-        <Button
-          data-tour="absensi-save-btn"
-          onClick={handleSave}
-          disabled={
-            isSubmitting ||
-            isLoadingSync ||
-            loadingSantri ||
-            santriList.length === 0 ||
-            !selectedSesi ||
-            !isDateValidForSesi ||
-            Object.keys(attendanceMap).length === 0
-          }
-          className="w-full md:w-auto px-12 h-11 font-bold shadow-lg shadow-primary/20"
-        >
-          {isSubmitting ? "Menyimpan..." : "Simpan Absensi"}
-        </Button>
+        {canWriteAbsensi && (
+          <Button
+            data-tour="absensi-save-btn"
+            onClick={handleSave}
+            disabled={
+              isSubmitting ||
+              isLoadingSync ||
+              loadingSantri ||
+              santriList.length === 0 ||
+              !selectedSesi ||
+              !isDateValidForSesi ||
+              Object.keys(attendanceMap).length === 0
+            }
+            className="w-full md:w-auto px-12 h-11 font-bold shadow-lg shadow-primary/20"
+          >
+            {isSubmitting ? "Menyimpan..." : "Simpan Absensi"}
+          </Button>
+        )}
       </div>
     </div>
   );

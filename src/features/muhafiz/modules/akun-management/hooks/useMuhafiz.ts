@@ -141,12 +141,14 @@ export const useMuhafiz = () => {
   );
 
   const handleSaveAllAbsensi = async () => {
-    const selectedIds = Object.keys(attendanceMap).map(Number);
-    if (selectedIds.length === 0) {
+    const changedIds = Object.keys(attendanceMap)
+      .map(Number)
+      .filter((userId) => submittedAttendance[userId] !== attendanceMap[userId]);
+    if (changedIds.length === 0) {
       toast.error("Pilih atau ubah status absensi terlebih dahulu");
       return;
     }
-    const payloads = selectedIds.map((userId) => ({
+    const payloads = changedIds.map((userId) => ({
       id_user: userId,
       id_sesi: activeSesiId ?? undefined,
       status: attendanceMap[userId],

@@ -24,9 +24,11 @@ interface AbsensiContextType {
   filteredSesiList: SesiHalaqah[];
   currentSesiObj?: SesiHalaqah;
   isDateValidForSesi: boolean;
-  
+  canWriteAbsensi: boolean;
+
   attendanceMap: Record<number, AbsensiStatusType>;
   submittedAttendance: Record<number, AbsensiStatusType>;
+  offlineQueuedIds: Set<number>;
   isLoadingSync: boolean;
   isErrorSync: boolean;
   

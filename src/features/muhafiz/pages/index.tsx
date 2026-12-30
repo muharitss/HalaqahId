@@ -11,6 +11,7 @@ import {
   Calendar as CalendarIcon,
   CheckCheck,
   RotateCcw,
+  AlertCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -97,14 +98,17 @@ export default function KelolaMuhafizPage() {
     setCurrentPage(1);
   }, [searchTerm, akunFilter]);
 
-  // Split scheduled vs unscheduled muhafidz for the selected session
+  // Split scheduled vs unscheduled active muhafidz for the selected session
   const { scheduledMuhafiz, unscheduledMuhafiz } = useMemo(() => {
+    const activeMuhafizList = muhafizList.filter(
+      (m: Muhafiz) => !m.status || m.status === "ACTIVE"
+    );
     if (!selectedSesi) {
-      return { scheduledMuhafiz: muhafizList, unscheduledMuhafiz: [] as Muhafiz[] };
+      return { scheduledMuhafiz: activeMuhafizList, unscheduledMuhafiz: [] as Muhafiz[] };
     }
     const scheduled: Muhafiz[] = [];
     const unscheduled: Muhafiz[] = [];
-    muhafizList.forEach((m: Muhafiz) => {
+    activeMuhafizList.forEach((m: Muhafiz) => {
       const mSesiList = m.halaqah?.sesi_halaqahs || m.halaqah?.halaqah_sesi;
       const isInSesi = mSesiList?.some((s: { id_sesi: number }) => s.id_sesi === selectedSesi) ?? false;
       if (isInSesi) scheduled.push(m);
@@ -150,6 +154,18 @@ export default function KelolaMuhafizPage() {
   );
 
   const parsedDate = useMemo(() => parseLocalDate(selectedDate), [selectedDate]);
+
+  const currentSesiObj = useMemo(
+    () => sesiList.find((s: SesiHalaqah) => s.id_sesi === selectedSesi),
+    [sesiList, selectedSesi]
+  );
+
+  const isDateValidForSesi = useMemo(() => {
+    if (!currentSesiObj || !currentSesiObj.hari || currentSesiObj.hari.length === 0) return true;
+    const jsDay = parsedDate.getDay();
+    const mappedDay = jsDay === 0 ? 7 : jsDay;
+    return currentSesiObj.hari.includes(mappedDay);
+  }, [currentSesiObj, parsedDate]);
 
   const handleResendFromDrawer = (email: string) => {
     if (resendMutation.isPending) return;
@@ -374,7 +390,7 @@ export default function KelolaMuhafizPage() {
               variant="outline"
               size="sm"
               className="h-9 text-xs gap-1.5 sm:ml-auto"
-              disabled={scheduledMuhafiz.length === 0 || isLoading}
+              disabled={scheduledMuhafiz.length === 0 || isLoading || !isDateValidForSesi}
               onClick={() => handleMarkAllHadir(scheduledMuhafiz.map((m) => m.id_user))}
             >
               <CheckCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -388,6 +404,24 @@ export default function KelolaMuhafizPage() {
                 <Skeleton className="h-14 w-full rounded-lg" />
                 <Skeleton className="h-14 w-full rounded-lg" />
                 <Skeleton className="h-14 w-full rounded-lg" />
+              </div>
+            ) : !isDateValidForSesi ? (
+              <div className="bg-card rounded-xl border shadow-sm p-12 text-center">
+                <AlertCircle className="mx-auto h-10 w-10 text-amber-500 mb-4" />
+                <p className="text-amber-600 font-medium text-lg">
+                  Sesi {currentSesiObj?.nama_sesi} tidak dijadwalkan pada hari ini.
+                </p>
+                <p className="text-sm text-amber-600 mt-1">
+                  Jadwal sesi ini:{" "}
+                  <span className="font-bold">
+                    {(currentSesiObj?.hari || [])
+                      .map((h) => ["", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"][h])
+                      .join(", ")}
+                  </span>
+                </p>
+                <p className="text-xs text-amber-500 mt-3">
+                  Silakan pilih sesi yang sesuai atau ubah tanggal.
+                </p>
               </div>
             ) : (
               <InputAbsensiAsatidz
@@ -428,7 +462,7 @@ export default function KelolaMuhafizPage() {
               )}
               <Button
                 onClick={handleSaveAllAbsensi}
-                disabled={isSubmitting || isLoading || draftCount === 0}
+                disabled={isSubmitting || isLoading || draftCount === 0 || !isDateValidForSesi}
                 className="w-full sm:w-auto px-6 h-10"
               >
                 {isSubmitting

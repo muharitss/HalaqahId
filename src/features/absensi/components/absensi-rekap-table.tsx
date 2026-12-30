@@ -40,8 +40,15 @@ const STATUS_CONFIG: {
 const getStatusConfig = (status?: AbsensiStatusType | null) =>
   STATUS_CONFIG.find((s) => s.value === status);
 
+function isSesiScheduledOnDate(sesi: { hari?: number[] }, date: Date): boolean {
+  if (!sesi.hari || sesi.hari.length === 0) return true;
+  const jsDay = date.getDay();
+  const isoDay = jsDay === 0 ? 7 : jsDay;
+  return sesi.hari.includes(isoDay);
+}
+
 export function AbsensiRekapTable() {
-  const { halaqahId, viewDate, setViewDate, santriList, filteredSesiList, loadingSantri } = useAbsensi();
+  const { halaqahId, viewDate, setViewDate, santriList, filteredSesiList, loadingSantri, canWriteAbsensi } = useAbsensi();
   const { getPdfDocument } = useAbsensiPdf();
   const [previewOpen, setPreviewOpen] = useState(false);
   const [pdfDocInfo, setPdfDocInfo] = useState<{
@@ -86,6 +93,7 @@ export function AbsensiRekapTable() {
 
   const [openCell, setOpenCell] = useState<string | null>(null);
   const [bulkingDate, setBulkingDate] = useState<string | null>(null);
+  const todayStr = useMemo(() => format(new Date(), "yyyy-MM-dd"), []);
 
   const daysInMonth = useMemo(
     () => eachDayOfInterval({ start: startOfMonth(viewDate), end: endOfMonth(viewDate) }),
@@ -138,10 +146,28 @@ export function AbsensiRekapTable() {
     dateStr: string,
     status: AbsensiStatusType
   ) => {
-    if (sesiId <= 0) return;
+    if (!canWriteAbsensi || sesiId <= 0 || dateStr > todayStr) return;
     setOpenCell(null);
     try {
-      await updateCell({ id_santri: santriId, id_sesi: sesiId, status, tanggal: dateStr });
+      const result = await updateCell({ id_santri: santriId, id_sesi: sesiId, status, tanggal: dateStr });
+      if (result?.offlineQueued) {
+        const queryKey = halaqahId
+          ? absensiKeys.rekapHalaqah(user?.id_user, halaqahId, month, year)
+          : absensiKeys.rekapAll(user?.id_user, month, year);
+        queryClient.setQueryData<MonthlyAbsensiData[]>(queryKey, (old = []) => {
+          const updated = old.map((day) => {
+            if (day.tanggal !== dateStr) return day;
+            const filtered = day.data.filter(
+              (item) => !(Number(item.id_santri) === santriId && Number(item.id_sesi) === sesiId)
+            );
+            return { ...day, data: [...filtered, { id_santri: santriId, id_sesi: sesiId, status }] };
+          });
+          if (!updated.some((d) => d.tanggal === dateStr)) {
+            updated.push({ tanggal: dateStr, data: [{ id_santri: santriId, id_sesi: sesiId, status }] });
+          }
+          return updated;
+        });
+      }
     } catch {
       // Error toast handled by useAbsensiRekapMutation
     }
@@ -154,9 +180,9 @@ export function AbsensiRekapTable() {
     pendingVariables?.tanggal === dateStr;
 
   const handleBulkHadirDateSesi = async (dateStr: string, sesiId: number) => {
-    if (sesiId <= 0) return;
+    if (!canWriteAbsensi || sesiId <= 0 || dateStr > todayStr) return;
+    if (bulkingDate !== null) return;
     const bulkKey = `${dateStr}-${sesiId}`;
-    if (bulkingDate === bulkKey) return;
 
     const queryKey = halaqahId
       ? absensiKeys.rekapHalaqah(user?.id_user, halaqahId, month, year)
@@ -164,6 +190,8 @@ export function AbsensiRekapTable() {
 
     const sesi = filteredSesiList.find((s) => s.id_sesi === sesiId);
     const relevantSantri = santriList.filter((santri) => {
+      if ((santri.status ?? "AKTIF") !== "AKTIF") return false;
+      if (getStatusForCell(santri.id_santri, sesiId, dateStr)) return false;
       if (!sesi) return true;
       return (
         !sesi.halaqahs ||
@@ -171,7 +199,10 @@ export function AbsensiRekapTable() {
         sesi.halaqahs.some((h) => h.id_halaqah === santri.id_halaqah)
       );
     });
-    if (relevantSantri.length === 0) return;
+    if (relevantSantri.length === 0) {
+      toast.info("Semua santri aktif sudah memiliki catatan absensi pada sesi ini");
+      return;
+    }
 
     const previousData = queryClient.getQueryData<MonthlyAbsensiData[]>(queryKey);
 
@@ -204,8 +235,8 @@ export function AbsensiRekapTable() {
         tanggal: dateStr,
       }));
       await absensiService.catatAbsensi(payloads);
-      queryClient.invalidateQueries({ queryKey });
-      toast.success("Semua santri dicatat HADIR");
+      queryClient.invalidateQueries({ queryKey: absensiKeys.all(user?.id_user) });
+      toast.success("Semua santri yang belum tercatat ditandai HADIR");
     } catch (error) {
       queryClient.setQueryData(queryKey, previousData);
       toast.error(getErrorMessage(error, "Gagal menyimpan absensi, perubahan dibatalkan"));
@@ -302,6 +333,13 @@ export function AbsensiRekapTable() {
                 return relevantSesi.map((sesi) => {
                   const bulkKey = `${dateStr}-${sesi.id_sesi}`;
                   const isBulkingThis = bulkingDate === bulkKey;
+                  const isFutureDate = dateStr > todayStr;
+                  const isScheduled = isSesiScheduledOnDate(sesi as { hari?: number[] }, date);
+                  const canBulk =
+                    canWriteAbsensi &&
+                    sesi.id_sesi > 0 &&
+                    !isFutureDate &&
+                    isScheduled;
                   return (
                     <TableHead
                       key={`${date.toString()}-${sesi.id_sesi}`}
@@ -310,22 +348,24 @@ export function AbsensiRekapTable() {
                     >
                       <div className="flex flex-col items-center justify-center h-full py-1 gap-0.5">
                         <span className="truncate max-w-full px-1">{sesi.nama_sesi.substring(0, 3)}</span>
-                        <button
-                          onClick={() => handleBulkHadirDateSesi(dateStr, sesi.id_sesi)}
-                          disabled={sesi.id_sesi <= 0 || isBulkingThis || isUpdating}
-                          title={`Hadir semua santri — ${sesi.nama_sesi} ${format(date, "dd MMM")}`}
-                          className={cn(
-                            "opacity-0 group-hover/sesi:opacity-100 transition-opacity duration-150",
-                            "flex items-center justify-center w-4 h-4 rounded-sm",
-                            "bg-green-500 hover:bg-green-600 text-white disabled:opacity-40 disabled:cursor-not-allowed"
-                          )}
-                        >
-                          {isBulkingThis ? (
-                            <Loader2 className="h-2 w-2 animate-spin" />
-                          ) : (
-                            <CheckCheck className="h-2 w-2" />
-                          )}
-                        </button>
+                        {canBulk && (
+                          <button
+                            onClick={() => handleBulkHadirDateSesi(dateStr, sesi.id_sesi)}
+                            disabled={bulkingDate !== null || isUpdating}
+                            title={`Hadir semua santri yang belum tercatat — ${sesi.nama_sesi} ${format(date, "dd MMM")}`}
+                            className={cn(
+                              "opacity-0 group-hover/sesi:opacity-100 transition-opacity duration-150",
+                              "flex items-center justify-center w-4 h-4 rounded-sm",
+                              "bg-green-500 hover:bg-green-600 text-white disabled:opacity-40 disabled:cursor-not-allowed"
+                            )}
+                          >
+                            {isBulkingThis ? (
+                              <Loader2 className="h-2 w-2 animate-spin" />
+                            ) : (
+                              <CheckCheck className="h-2 w-2" />
+                            )}
+                          </button>
+                        )}
                       </div>
                     </TableHead>
                   );
@@ -433,6 +473,19 @@ export function AbsensiRekapTable() {
                         const config = getStatusConfig(status);
                         const cellKey = `${id_santri}-${sesi.id_sesi}-${dateStr}`;
                         const pending = isCellPending(id_santri, sesi.id_sesi, dateStr);
+                        const isFutureDate = dateStr > todayStr;
+                        const isScheduled = isSesiScheduledOnDate(sesi as { hari?: number[] }, date);
+                        const isEditable =
+                          canWriteAbsensi &&
+                          !isFutureDate &&
+                          isScheduled &&
+                          (santri.status ?? "AKTIF") === "AKTIF";
+                        const isOpen = openCell === cellKey;
+                        const cellTitle = isFutureDate
+                          ? "Tanggal belum terjadi"
+                          : !isScheduled
+                          ? "Sesi tidak dijadwalkan pada hari ini"
+                          : `${santri.nama_santri} · ${format(date, "dd MMM")} · ${sesi.nama_sesi}: ${status ?? "Belum Ada"}`;
 
                         return (
                           <TableCell
@@ -440,65 +493,87 @@ export function AbsensiRekapTable() {
                             className={cn(
                               "p-0 border-r border-b text-center text-[10px] transition-all duration-150",
                               config?.cellClass ?? "text-muted-foreground/30 font-medium",
-                              !pending && "hover:brightness-110 hover:ring-2 hover:ring-inset hover:ring-white/40"
+                              isEditable && !pending && "hover:brightness-110 hover:ring-2 hover:ring-inset hover:ring-white/40",
+                              (!isScheduled || isFutureDate) && !config && "bg-muted/20 text-muted-foreground/25"
                             )}
                           >
-                            <Popover
-                              open={openCell === cellKey}
-                              onOpenChange={(open) => {
-                                if (!isUpdating) setOpenCell(open ? cellKey : null);
-                              }}
-                            >
-                              <PopoverTrigger asChild>
-                                <button
-                                  className="flex h-9 w-full items-center justify-center cursor-pointer disabled:cursor-wait focus:outline-none"
-                                  disabled={pending}
-                                  title={`${santri.nama_santri} · ${format(date, "dd MMM")} · ${sesi.nama_sesi}: ${status ?? "Belum Ada"}`}
-                                >
-                                  {pending ? (
-                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                  ) : (
-                                    config?.initial ?? "-"
-                                  )}
-                                </button>
-                              </PopoverTrigger>
-                              <PopoverContent
-                                className="w-auto p-2 shadow-xl"
-                                align="center"
-                                side="top"
-                                sideOffset={4}
+                            {isOpen && isEditable ? (
+                              <Popover
+                                open
+                                onOpenChange={(open) => {
+                                  if (!open && !isUpdating) setOpenCell(null);
+                                }}
                               >
-                                <div className="flex flex-col gap-1 min-w-0">
-                                  <p className="text-[10px] text-muted-foreground font-medium px-1 pb-1 border-b truncate max-w-[180px]">
-                                    {santri.nama_santri} &middot; {format(date, "dd MMM")} &middot; {sesi.nama_sesi}
-                                  </p>
-                                  <div className="flex gap-1 pt-1">
-                                    {absensiStatusSchema.options.map((st) => {
-                                      const stConfig = getStatusConfig(st);
-                                      const isActive = status === st;
-                                      return (
-                                        <button
-                                          key={st}
-                                          onClick={() => handleCellEdit(id_santri, sesi.id_sesi, dateStr, st)}
-                                          title={stConfig?.label ?? st}
-                                          className={cn(
-                                            "w-9 h-9 rounded-md text-xs font-bold transition-all",
-                                            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                                            stConfig?.btnClass,
-                                            isActive && "ring-2 ring-offset-1 ring-white scale-110 shadow-md"
-                                          )}
-                                        >
-                                          {stConfig?.initial ?? st[0]}
-                                        </button>
-                                      );
-                                    })}
+                                <PopoverTrigger asChild>
+                                  <button
+                                    className="flex h-9 w-full items-center justify-center cursor-pointer disabled:cursor-wait focus:outline-none"
+                                    disabled={pending}
+                                    title={cellTitle}
+                                  >
+                                    {pending ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : (
+                                      config?.initial ?? "-"
+                                    )}
+                                  </button>
+                                </PopoverTrigger>
+                                <PopoverContent
+                                  className="w-auto p-2 shadow-xl"
+                                  align="center"
+                                  side="top"
+                                  sideOffset={4}
+                                >
+                                  <div className="flex flex-col gap-1 min-w-0">
+                                    <p className="text-[10px] text-muted-foreground font-medium px-1 pb-1 border-b truncate max-w-[180px]">
+                                      {santri.nama_santri} &middot; {format(date, "dd MMM")} &middot; {sesi.nama_sesi}
+                                    </p>
+                                    <div className="flex gap-1 pt-1">
+                                      {absensiStatusSchema.options.map((st) => {
+                                        const stConfig = getStatusConfig(st);
+                                        const isActive = status === st;
+                                        return (
+                                          <button
+                                            key={st}
+                                            onClick={() => handleCellEdit(id_santri, sesi.id_sesi, dateStr, st)}
+                                            title={stConfig?.label ?? st}
+                                            className={cn(
+                                              "w-9 h-9 rounded-md text-xs font-bold transition-all",
+                                              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                                              stConfig?.btnClass,
+                                              isActive && "ring-2 ring-offset-1 ring-white scale-110 shadow-md"
+                                            )}
+                                          >
+                                            {stConfig?.initial ?? st[0]}
+                                          </button>
+                                        );
+                                      })}
+                                    </div>
+                                    <p className="text-[9px] text-muted-foreground text-center pt-0.5">
+                                      Klik status untuk menyimpan
+                                    </p>
                                   </div>
-                                  <p className="text-[9px] text-muted-foreground text-center pt-0.5">
-                                    Klik status untuk menyimpan
-                                  </p>
-                                </div>
-                              </PopoverContent>
-                            </Popover>
+                                </PopoverContent>
+                              </Popover>
+                            ) : (
+                              <button
+                                type="button"
+                                className={cn(
+                                  "flex h-9 w-full items-center justify-center focus:outline-none",
+                                  isEditable ? "cursor-pointer disabled:cursor-wait" : "cursor-default"
+                                )}
+                                disabled={pending || !isEditable}
+                                onClick={() => {
+                                  if (isEditable && !isUpdating) setOpenCell(cellKey);
+                                }}
+                                title={cellTitle}
+                              >
+                                {pending ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  config?.initial ?? "-"
+                                )}
+                              </button>
+                            )}
                           </TableCell>
                         );
                       });

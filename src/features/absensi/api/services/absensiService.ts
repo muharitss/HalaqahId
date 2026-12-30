@@ -7,9 +7,20 @@ import {
 } from "@/types/domain/absensi";
 import { type MonthlyAbsensiData } from "../../types";
 
+const MAX_ABSENSI_BATCH = 200;
+
 export const absensiService = {
   catatAbsensi: async (payload: AbsensiPayload | AbsensiPayload[]) => {
     try {
+      if (Array.isArray(payload) && payload.length > MAX_ABSENSI_BATCH) {
+        let lastRes: GlobalResponse<AbsensiRecord> | undefined;
+        for (let i = 0; i < payload.length; i += MAX_ABSENSI_BATCH) {
+          const chunk = payload.slice(i, i + MAX_ABSENSI_BATCH);
+          const res = await axiosClient.post<GlobalResponse<AbsensiRecord>>("/absensi", chunk);
+          lastRes = res.data;
+        }
+        return lastRes!;
+      }
       const res = await axiosClient.post<GlobalResponse<AbsensiRecord>>("/absensi", payload);
       return res.data;
     } catch (error: unknown) {

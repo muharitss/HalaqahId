@@ -100,6 +100,7 @@ export async function dismissOfflineMutation(clientMutationId: string): Promise<
 }
 
 let flushInFlight: Promise<{ synced: number; conflicts: number; rejected: number }> | null = null;
+export const MAX_SYNC_BATCH_SIZE = 100;
 
 async function runFlushOfflineMutations(
   forceResolution?: { clientMutationId: string; resolution: "MERGE" | "OVERWRITE" | "DISCARD" }
@@ -116,48 +117,55 @@ async function runFlushOfflineMutations(
 
   if (pending.length === 0) return { synced: 0, conflicts: 0, rejected: 0 };
 
-  const res = await axiosClient.post("/sync/batch", {
-    mutations: pending.map((m: OfflineQueuedMutation) => ({
-      client_mutation_id: m.client_mutation_id,
-      type: m.type,
-      client_recorded_at: m.client_recorded_at,
-      force_resolution:
-        forceResolution?.clientMutationId === m.client_mutation_id
-          ? forceResolution.resolution
-          : undefined,
-      payload: m.payload,
-    })),
-  });
-
-  const results: SyncBatchItemResult[] = res.data?.data?.results || [];
   let synced = 0;
   let conflicts = 0;
   let rejected = 0;
 
-  for (const item of results) {
-    if (item.status === "APPLIED" || item.status === "DUPLICATE_IDEMPOTENT" || item.status === "DISCARDED") {
-      await updateOfflineMutationStatus(item.client_mutation_id, "SYNCED");
-      synced++;
-    } else if (item.status === "CONFLICT_NEEDS_REVIEW") {
-      await updateOfflineMutationStatus(
-        item.client_mutation_id,
-        "NEEDS_REVIEW",
-        item.server_state
-      );
-      conflicts++;
-    } else if (item.status === "REJECTED") {
-      await updateOfflineMutationStatus(
-        item.client_mutation_id,
-        "REJECTED",
-        undefined,
-        item.reason || "Mutasi ditolak oleh server"
-      );
-      rejected++;
+  try {
+    for (let i = 0; i < pending.length; i += MAX_SYNC_BATCH_SIZE) {
+      const chunk = pending.slice(i, i + MAX_SYNC_BATCH_SIZE);
+      const res = await axiosClient.post("/sync/batch", {
+        mutations: chunk.map((m: OfflineQueuedMutation) => ({
+          client_mutation_id: m.client_mutation_id,
+          type: m.type,
+          client_recorded_at: m.client_recorded_at,
+          force_resolution:
+            forceResolution?.clientMutationId === m.client_mutation_id
+              ? forceResolution.resolution
+              : undefined,
+          payload: m.payload,
+        })),
+      });
+
+      const results: SyncBatchItemResult[] = res.data?.data?.results || [];
+
+      for (const item of results) {
+        if (item.status === "APPLIED" || item.status === "DUPLICATE_IDEMPOTENT" || item.status === "DISCARDED") {
+          await updateOfflineMutationStatus(item.client_mutation_id, "SYNCED");
+          synced++;
+        } else if (item.status === "CONFLICT_NEEDS_REVIEW") {
+          await updateOfflineMutationStatus(
+            item.client_mutation_id,
+            "NEEDS_REVIEW",
+            item.server_state
+          );
+          conflicts++;
+        } else if (item.status === "REJECTED") {
+          await updateOfflineMutationStatus(
+            item.client_mutation_id,
+            "REJECTED",
+            undefined,
+            item.reason || "Mutasi ditolak oleh server"
+          );
+          rejected++;
+        }
+      }
     }
+  } finally {
+    await pruneSyncedOfflineMutations().catch(() => {});
+    notifyOfflineQueueChanged();
   }
 
-  await pruneSyncedOfflineMutations().catch(() => {});
-  notifyOfflineQueueChanged();
   return { synced, conflicts, rejected };
 }
 
