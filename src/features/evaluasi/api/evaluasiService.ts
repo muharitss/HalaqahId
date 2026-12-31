@@ -102,6 +102,81 @@ export interface RaporItem {
   };
 }
 
+export interface RaporOverviewItem extends RaporItem {
+  santri?: {
+    id_santri: number;
+    nama_santri: string;
+    nomor_induk_santri?: string | null;
+    id_halaqah?: number | null;
+    halaqah?: {
+      id_halaqah: number;
+      name_halaqah: string;
+    } | null;
+  } | null;
+  semester?: {
+    id_semester: number;
+    nama: string;
+  } | null;
+  tahun_ajaran?: {
+    id_tahun_ajaran: number;
+    nama: string;
+  } | null;
+}
+
+export interface RaporOverviewSummary {
+  total_santri_aktif: number;
+  total_rapor: number;
+  draft_count: number;
+  published_count: number;
+  arsip_count: number;
+  unique_santri_with_rapor: number;
+  belum_digenerate_count: number;
+  cakupan_persen: number;
+  rata_rata_nilai: number | null;
+  rata_rata_kehadiran: number | null;
+  distribusi_predikat: Record<string, number>;
+}
+
+export interface RaporOverviewPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface RaporOverviewResponse {
+  data: RaporOverviewItem[];
+  summary: RaporOverviewSummary;
+  pagination: RaporOverviewPagination;
+}
+
+export interface RaporOverviewParams {
+  page?: number;
+  limit?: number;
+  id_tahun_ajaran?: number;
+  id_semester?: number;
+  id_halaqah?: number;
+  status?: "DRAFT" | "PUBLISHED" | "ARSIP";
+  is_published?: boolean;
+  search?: string;
+}
+
+export interface BatchPublishRaporPayload {
+  rapor_ids?: number[];
+  id_semester?: number;
+  id_tahun_ajaran?: number;
+  id_halaqah?: number;
+  publish_all_drafts?: boolean;
+  catatan_wali?: string;
+  overwrite_catatan_wali?: boolean;
+}
+
+export interface BatchPublishRaporResult {
+  published_count: number;
+  skipped_count: number;
+  published_ids: number[];
+}
+
 export interface IjazahItem {
   id_ijazah: number;
   id_santri: number;
@@ -243,6 +318,39 @@ export const evaluasiService = {
   publishRapor: async (raporId: number, payload?: { catatan_wali?: string }): Promise<RaporItem> => {
     const res = await axiosClient.put<ApiResponse<RaporItem>>(`/rapor/${raporId}/publish`, payload || {});
     return res.data.data;
+  },
+
+  getRaporOverview: async (params?: RaporOverviewParams): Promise<RaporOverviewResponse> => {
+    const res = await axiosClient.get<{
+      success: boolean;
+      message: string;
+      data: RaporOverviewItem[];
+      summary: RaporOverviewSummary;
+      pagination: RaporOverviewPagination;
+    }>("/rapor/overview", { params });
+    return {
+      data: res.data.data || [],
+      summary: res.data.summary,
+      pagination: res.data.pagination,
+    };
+  },
+
+  batchPublishRapor: async (payload: BatchPublishRaporPayload): Promise<BatchPublishRaporResult> => {
+    const res = await axiosClient.post<ApiResponse<BatchPublishRaporResult>>(
+      "/rapor/batch-publish",
+      payload
+    );
+    return res.data.data;
+  },
+
+  exportRaporCsv: async (
+    params?: Omit<RaporOverviewParams, "page" | "limit">
+  ): Promise<Blob> => {
+    const res = await axiosClient.get<Blob>("/rapor/export", {
+      params,
+      responseType: "blob",
+    });
+    return res.data;
   },
 
   // ── Ijazah ───────────────────────────────────────────────────────────────

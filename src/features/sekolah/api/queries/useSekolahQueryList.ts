@@ -7,7 +7,8 @@ export function useSekolahQueryList(
   limit: number,
   search?: string,
   jenisLembaga?: JenisLembaga | "ALL",
-  idTenant?: number
+  idTenant?: number,
+  options?: { enabled?: boolean }
 ) {
   const normalizedSearch = search?.trim() || undefined;
   const normalizedJenis =
@@ -31,5 +32,6 @@ export function useSekolahQueryList(
         id_tenant: idTenant,
       }),
     placeholderData: (prev) => prev,
+    ...options,
   });
 }

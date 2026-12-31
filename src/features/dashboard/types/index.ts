@@ -90,3 +90,58 @@ export interface KepalaDashboardSummary {
     bulan: AttendancePeriodSummary;
   };
 }
+
+export type AnalyticsPeriodDays = 7 | 14 | 30 | 90;
+
+export type HalaqahHealthStatus = "SEHAT" | "PERLU_PERHATIAN" | "KRITIS" | "KOSONG";
+
+export interface HalaqahAnalyticsItem {
+  id_halaqah: number;
+  name_halaqah: string;
+  jenis: string;
+  muhafiz_utama: string | null;
+  total_santri: number;
+  active_setoran_santri: number;
+  stagnant_santri: number;
+  partisipasi_setoran_persen: number;
+  total_setoran: number;
+  total_halaman: number;
+  rata_setoran_per_santri: number;
+  total_absensi: number;
+  hadir_count: number;
+  alfa_count: number;
+  kehadiran_persen: number | null;
+  skor_kesehatan: number;
+  status_kesehatan: HalaqahHealthStatus;
+}
+
+export interface HalaqahAnalyticsOverview {
+  total_halaqah: number;
+  total_santri_aktif: number;
+  total_setoran_periode: number;
+  total_stagnant_santri: number;
+  rata_partisipasi_persen: number;
+  rata_kehadiran_persen: number | null;
+  halaqah_sehat_count: number;
+  halaqah_perhatian_count: number;
+  halaqah_kritis_count: number;
+}
+
+export interface OperationalAlertsSummary {
+  pending_izin_count: number;
+  draft_rapor_count: number;
+  pending_approval_count: number;
+  total_stagnant_santri: number;
+}
+
+export interface HalaqahAnalyticsResponse {
+  period: {
+    days: number;
+    start_date: string;
+    end_date: string;
+    timezone: string;
+  };
+  overview: HalaqahAnalyticsOverview;
+  operational_alerts: OperationalAlertsSummary;
+  halaqahs: HalaqahAnalyticsItem[];
+}

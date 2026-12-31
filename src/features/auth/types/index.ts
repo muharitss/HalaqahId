@@ -39,10 +39,25 @@ export interface AllUsersParams {
   id_sekolah?: number;
 }
 
+export type AuditSeverityFilter = "ALL" | "SENSITIVE" | "NORMAL";
+
 export interface AuditLogsParams {
   page?: number;
   limit?: number;
   search?: string;
   action?: string;
+  actor_role?: string;
+  severity?: AuditSeverityFilter;
+  start_date?: string;
+  end_date?: string;
   id_sekolah?: number;
+}
+
+export interface AuditLogSummary {
+  total_logs: number;
+  sensitive_count: number;
+  impersonation_count: number;
+  unique_actors: number;
+  available_actions: string[];
+  top_actions: Array<{ action: string; count: number }>;
 }

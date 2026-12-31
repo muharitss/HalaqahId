@@ -11,7 +11,11 @@ import {
   type AssignUserSekolahPayload,
 } from "@/types/domain/sekolah";
 import type { RubrikTemplate } from "@/features/rubrik/types";
-import type { KepalaDashboardSummary } from "@/features/dashboard/types";
+import type {
+  KepalaDashboardSummary,
+  AnalyticsPeriodDays,
+  HalaqahAnalyticsResponse,
+} from "@/features/dashboard/types";
 
 export interface SuperadminHealthData {
   status: string;
@@ -274,6 +278,37 @@ export const sekolahService = {
       return res.data;
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error, "Gagal mengambil ringkasan dashboard"));
+    }
+  },
+
+  getHalaqahAnalytics: async (
+    days: AnalyticsPeriodDays = 30
+  ): Promise<ApiResponse<HalaqahAnalyticsResponse>> => {
+    try {
+      const res = await axiosClient.get<ApiResponse<HalaqahAnalyticsResponse>>(
+        "/sekolah/dashboard/halaqah-analytics",
+        { params: { days } }
+      );
+      return res.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal mengambil analitik kinerja lintas halaqah"));
+    }
+  },
+
+  exportHalaqahAnalyticsCsv: async (
+    days: AnalyticsPeriodDays = 30
+  ): Promise<Blob> => {
+    try {
+      const res = await axiosClient.get<Blob>(
+        "/sekolah/dashboard/halaqah-analytics/export",
+        {
+          params: { days },
+          responseType: "blob",
+        }
+      );
+      return res.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal mengekspor CSV analitik halaqah"));
     }
   },
 

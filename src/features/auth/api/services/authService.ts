@@ -8,6 +8,7 @@ import {
 import { type GlobalResponse, type GlobalResponseWithPagination } from "@/types/api/response";
 import { 
   type AuditLog, 
+  type AuditLogSummary,
   type GlobalUser, 
   type AllUsersParams, 
   type AuditLogsParams 
@@ -128,6 +129,26 @@ export const authService = {
       "/audit-logs",
       { params }
     );
+    return response.data;
+  },
+
+  getAuditLogSummary: async (
+    params?: Omit<AuditLogsParams, "page" | "limit">
+  ): Promise<GlobalResponse<AuditLogSummary>> => {
+    const response = await axiosClient.get<GlobalResponse<AuditLogSummary>>(
+      "/audit-logs/summary",
+      { params }
+    );
+    return response.data;
+  },
+
+  exportAuditLogsCsv: async (
+    params?: Omit<AuditLogsParams, "page" | "limit">
+  ): Promise<Blob> => {
+    const response = await axiosClient.get<Blob>("/audit-logs/export", {
+      params,
+      responseType: "blob",
+    });
     return response.data;
   },
 
