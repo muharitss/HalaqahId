@@ -60,7 +60,7 @@ export function resolveNotificationTarget(
 ): NotificationTargetRoute | null {
   const category = classifyNotification(item);
   const canManage =
-    role === Role.SUPERADMIN || Boolean(role && isKepalaRole(role));
+    role === Role.SUPERADMIN || Boolean(role && isKepalaRole(role as Role));
 
   if (category === "IZIN") {
     if (canManage) {
