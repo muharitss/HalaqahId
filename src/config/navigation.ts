@@ -38,6 +38,7 @@ import {
   Code2,
   Lock,
   UserCircle,
+  UserPlus,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -406,6 +407,33 @@ export function getNavigationGroups(
             ],
           },
           {
+            id: "ppdb",
+            label: "PPDB & Penempatan",
+            path: "/kepala-muhafidz/ppdb",
+            icon: UserPlus,
+            subItems: [
+              {
+                label: "Pipeline Seleksi",
+                path: "/kepala-muhafidz/ppdb",
+                icon: UserPlus,
+                exact: true,
+                keywords: "ppdb psb pendaftaran baru verifikasi berkas kuota",
+              },
+              {
+                label: "Tes Penempatan",
+                path: "/kepala-muhafidz/ppdb/tes-penempatan",
+                icon: ClipboardCheck,
+                keywords: "placement test tahsin tahfidz rubrik penguji",
+              },
+              {
+                label: "Kelulusan & Konversi",
+                path: "/kepala-muhafidz/ppdb/kelulusan",
+                icon: GraduationCap,
+                keywords: "lulus pengumuman wa konversi nis otomatis",
+              },
+            ],
+          },
+          {
             id: "santri",
             label: "Kelola Santri",
             termCode: "SANTRI",
@@ -583,6 +611,13 @@ export function getNavigationGroups(
               keywords: "ujian tasmi munaqasyah nilai remedial jadwal",
             },
           ],
+        },
+        {
+          id: "tes-penempatan",
+          label: "Tes Penempatan",
+          path: "/muhafidz/tes-penempatan",
+          icon: UserPlus,
+          keywords: "ppdb psb placement test bacaan awal penguji",
         },
         {
           id: "santri",

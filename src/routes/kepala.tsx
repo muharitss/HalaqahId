@@ -90,6 +90,7 @@ const ApprovalsPage = lazy(() => import("@/features/ekosistem/pages/ApprovalsPag
 const SubscriptionPage = lazy(() => import("@/features/ekosistem/pages/SubscriptionPage"));
 const DeveloperPage = lazy(() => import("@/features/ekosistem/pages/DeveloperPage"));
 const PrivacyPage = lazy(() => import("@/features/ekosistem/pages/PrivacyPage"));
+const PpdbAdminWorkspacePage = lazy(() => import("@/features/ppdb/pages/PpdbAdminWorkspacePage"));
 const KeuanganDashboardPage = lazy(() =>
   import("@/features/keuangan/pages/KeuanganDashboardPage")
 );
@@ -295,6 +296,9 @@ export const kepalaRoutes: RouteObject[] = [
   { path: "/kepala-muhafidz/subscription", element: <SubscriptionPage /> },
   { path: "/kepala-muhafidz/developer", element: <DeveloperPage /> },
   { path: "/kepala-muhafidz/privacy", element: <PrivacyPage /> },
+  { path: "/kepala-muhafidz/ppdb", element: <PpdbAdminWorkspacePage defaultTab="pipeline" /> },
+  { path: "/kepala-muhafidz/ppdb/tes-penempatan", element: <PpdbAdminWorkspacePage defaultTab="tes" /> },
+  { path: "/kepala-muhafidz/ppdb/kelulusan", element: <PpdbAdminWorkspacePage defaultTab="kelulusan" /> },
   {
     path: "/kepala-muhafidz/keuangan",
     element: (

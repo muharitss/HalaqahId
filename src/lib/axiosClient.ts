@@ -25,6 +25,7 @@ const PUBLIC_PAGE_PREFIXES = [
   "/display",
   "/portal",
   "/ijazah/verify",
+  "/ppdb",
   "/privacy-policy",
   "/aplikasi-halaqah",
   "/aplikasi-tahfidz",
@@ -63,7 +64,12 @@ axiosClient.interceptors.request.use(
           requestPath === "/seo/check")) ||
       (requestMethod === "post" && requestPath === "/landing/contact");
 
-    if (isPublicBlogRequest || isPublicPlatformRequest || requestPath.startsWith("/onboarding/")) {
+    if (
+      isPublicBlogRequest ||
+      isPublicPlatformRequest ||
+      requestPath.startsWith("/onboarding/") ||
+      requestPath.startsWith("/ppdb/public/")
+    ) {
       return config;
     }
 

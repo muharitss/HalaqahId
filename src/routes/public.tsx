@@ -9,6 +9,9 @@ const PortalDashboard = lazy(() => import("@/features/portal/pages/PortalDashboa
 const PublicDisplay = lazy(() => import("@/features/display/pages/PublicDisplay"));
 const SantriDetail = lazy(() => import("@/features/display/pages/SantriDetail"));
 const VerifyIjazahPage = lazy(() => import("@/features/evaluasi/pages/VerifyIjazahPage"));
+const PublicPpdbLandingPage = lazy(() => import("@/features/ppdb/pages/PublicPpdbLandingPage"));
+const PublicPpdbRegisterPage = lazy(() => import("@/features/ppdb/pages/PublicPpdbRegisterPage"));
+const PublicPpdbStatusPage = lazy(() => import("@/features/ppdb/pages/PublicPpdbStatusPage"));
 
 // Public Marketing & SEO Pages
 const LandingPage = lazy(() => import("@/features/landing/pages/LandingPage"));
@@ -71,6 +74,32 @@ export const publicRoutes: RouteObject[] = [
         element: <PortalDashboard />,
       },
     ],
+  },
+
+  // ── Public: PPDB / PSB Online (tanpa login) ──────────────────────────────
+  {
+    path: "/ppdb/:slug",
+    element: (
+      <PublicSuspense>
+        <PublicPpdbLandingPage />
+      </PublicSuspense>
+    ),
+  },
+  {
+    path: "/ppdb/:slug/daftar",
+    element: (
+      <PublicSuspense>
+        <PublicPpdbRegisterPage />
+      </PublicSuspense>
+    ),
+  },
+  {
+    path: "/ppdb/:slug/status",
+    element: (
+      <PublicSuspense>
+        <PublicPpdbStatusPage />
+      </PublicSuspense>
+    ),
   },
 
   // ── Public: Verifikasi Ijazah (dari branch alfin) ────────────────────────
