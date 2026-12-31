@@ -54,7 +54,7 @@ export default function DashboardLayout() {
                 <BrandLogo
                   src={headerLogo.src}
                   alt={headerLogo.alt}
-                  className="h-9 w-9 rounded-lg bg-background border shadow-xs shrink-0"
+                  className="h-9 w-9 shrink-0"
                   fallback={
                     <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                       <BookOpen className="h-4 w-4" />

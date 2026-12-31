@@ -101,16 +101,16 @@ export function AppSidebar() {
       >
         <div
           className={cn(
-            "flex h-8 w-8 items-center justify-center rounded-lg overflow-hidden shrink-0 transition-opacity",
+            "flex h-8 w-8 items-center justify-center shrink-0 transition-opacity",
             state === "collapsed" && "hover:opacity-80"
           )}
         >
           <BrandLogo
             src={headerLogo.src}
             alt={headerLogo.alt}
-            className="h-full w-full bg-background"
+            className="h-full w-full"
             fallback={
-              <div className="flex h-full w-full items-center justify-center bg-primary text-primary-foreground">
+              <div className="flex h-full w-full items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <BookOpen className="h-4 w-4" />
               </div>
             }
