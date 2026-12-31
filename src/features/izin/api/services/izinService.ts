@@ -15,7 +15,15 @@ export const izinService = {
   ): Promise<
     GlobalResponseWithPagination<IzinSantri[]> & {
       pagination?: GlobalResponseWithPagination<IzinSantri[]>["pagination"] & {
-        counts?: { all: number; pending: number; disetujui: number; ditolak: number };
+        counts?: {
+          all?: number;
+          pending?: number;
+          disetujui?: number;
+          ditolak?: number;
+          PENDING?: number;
+          DISETUJUI?: number;
+          DITOLAK?: number;
+        };
       };
     }
   > => {
