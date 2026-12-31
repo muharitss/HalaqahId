@@ -1,5 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { portalService, PORTAL_TOKEN_KEY } from "../services/portalService";
+import type { PortalCreateIzinPayload } from "../../types";
 
 export const portalQueryKeys = {
   all: ["portal"] as const,
@@ -13,6 +15,8 @@ export const portalQueryKeys = {
   rapor: () => [...portalQueryKeys.all, "rapor"] as const,
   ijazah: () => [...portalQueryKeys.all, "ijazah"] as const,
   pengumuman: () => [...portalQueryKeys.all, "pengumuman"] as const,
+  izin: () => [...portalQueryKeys.all, "izin"] as const,
+  weeklyDigest: () => [...portalQueryKeys.all, "weekly-digest"] as const,
   learningPlan: () => [...portalQueryKeys.all, "learning-plan"] as const,
   mutasyabihat: (q?: string) => [...portalQueryKeys.all, "mutasyabihat", q || ""] as const,
   mushafPage: (page: number, mushaf: string) =>
@@ -100,6 +104,55 @@ export const usePortalPengumuman = (enabled: boolean = true) => {
     queryFn: () => portalService.getPengumuman(),
     enabled: enabled && hasPortalToken(),
     staleTime: 2 * 60 * 1000,
+  });
+};
+
+export const usePortalIzin = (enabled: boolean = true) => {
+  return useQuery({
+    queryKey: portalQueryKeys.izin(),
+    queryFn: () => portalService.getIzin(),
+    enabled: enabled && hasPortalToken(),
+    staleTime: 60 * 1000,
+  });
+};
+
+export const usePortalWeeklyDigest = (enabled: boolean = true) => {
+  return useQuery({
+    queryKey: portalQueryKeys.weeklyDigest(),
+    queryFn: () => portalService.getWeeklyDigest(),
+    enabled: enabled && hasPortalToken(),
+    staleTime: 2 * 60 * 1000,
+  });
+};
+
+export const usePortalAjukanIzinMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: PortalCreateIzinPayload) =>
+      portalService.ajukanIzin(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: portalQueryKeys.izin() });
+      void queryClient.invalidateQueries({ queryKey: portalQueryKeys.weeklyDigest() });
+      toast.success("Pengajuan izin terkirim dan menunggu persetujuan ustadz.");
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : "Gagal mengirim pengajuan izin");
+    },
+  });
+};
+
+export const usePortalMarkPengumumanReadMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (idPengumuman: number) =>
+      portalService.markPengumumanRead(idPengumuman),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: portalQueryKeys.pengumuman() });
+      void queryClient.invalidateQueries({ queryKey: portalQueryKeys.weeklyDigest() });
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : "Gagal menandai pengumuman dibaca");
+    },
   });
 };
 

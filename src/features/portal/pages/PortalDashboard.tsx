@@ -14,6 +14,9 @@ import {
   ScrollText,
   GraduationCap,
   Repeat,
+  Home,
+  FileCheck2,
+  Check,
 } from "lucide-react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -31,7 +34,10 @@ import {
   PortalUjianView,
   PortalLearningHub,
   PortalLatihanMandiri,
+  PortalParentDigest,
+  PortalIzinView,
 } from "../components";
+import { countUnreadPortalPengumuman } from "../utils/parentDigestUtils";
 import type { LatihanSubMode, PracticeLaunchTarget, SelfPracticeSession } from "../types";
 import {
   getPracticedSurahIdsToday,
@@ -43,7 +49,7 @@ import {
 export function PortalDashboard() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState("belajar");
+  const [activeTab, setActiveTab] = useState("ringkasan");
   const [practiceTarget, setPracticeTarget] = useState<PracticeLaunchTarget>({
     page: 582,
     mode: "mushaf",
@@ -75,9 +81,25 @@ export function PortalDashboard() {
     isLoadingIjazah,
     pengumuman = [],
     isLoadingPengumuman,
+    izin,
+    isLoadingIzin,
+    weeklyDigest,
+    isLoadingWeeklyDigest,
+    isErrorWeeklyDigest,
+    refetchWeeklyDigest,
+    ajukanIzin,
+    isSubmittingIzin,
+    markPengumumanRead,
+    isMarkingPengumumanRead,
     learningPlan,
     isLoadingLearningPlan,
   } = usePortal();
+
+  const unreadPengumumanCount = useMemo(
+    () => countUnreadPortalPengumuman(pengumuman),
+    [pengumuman]
+  );
+  const pendingIzinCount = izin?.summary?.pending ?? 0;
 
   const currentSantriName = santri?.nama_santri || session?.santri.nama_santri;
   const currentNis = santri?.nomor_induk_santri || session?.santri.nomor_induk_santri;
@@ -197,6 +219,27 @@ export function PortalDashboard() {
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
           <TabsList className="flex w-full overflow-x-auto sm:flex-wrap h-auto p-1 bg-muted rounded-xl gap-1 justify-start">
             <TabsTrigger
+              value="ringkasan"
+              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5 shrink-0"
+            >
+              <Home className="h-3.5 w-3.5" />
+              <span>Ringkasan Wali</span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="izin"
+              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5 shrink-0"
+            >
+              <FileCheck2 className="h-3.5 w-3.5" />
+              <span>Izin</span>
+              {pendingIzinCount > 0 && (
+                <Badge variant="default" className="px-1.5 py-0 text-[10px] h-4 tabular-nums">
+                  {pendingIzinCount}
+                </Badge>
+              )}
+            </TabsTrigger>
+
+            <TabsTrigger
               value="belajar"
               className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5 shrink-0"
             >
@@ -266,8 +309,34 @@ export function PortalDashboard() {
             >
               <Megaphone className="h-3.5 w-3.5" />
               <span>Info</span>
+              {unreadPengumumanCount > 0 && (
+                <Badge variant="default" className="px-1.5 py-0 text-[10px] h-4 tabular-nums">
+                  {unreadPengumumanCount}
+                </Badge>
+              )}
             </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="ringkasan" className="mt-0 focus-visible:outline-hidden">
+            <PortalParentDigest
+              digest={weeklyDigest}
+              waliName={waliName}
+              isLoading={isLoadingWeeklyDigest}
+              isError={isErrorWeeklyDigest}
+              onRetry={() => void refetchWeeklyDigest()}
+              onNavigateTab={setActiveTab}
+              onMarkPengumumanRead={(id) => markPengumumanRead(id)}
+            />
+          </TabsContent>
+
+          <TabsContent value="izin" className="mt-0 focus-visible:outline-hidden">
+            <PortalIzinView
+              izin={izin}
+              isLoading={isLoadingIzin}
+              isSubmitting={isSubmittingIzin}
+              onSubmitIzin={ajukanIzin}
+            />
+          </TabsContent>
 
           <TabsContent value="belajar" className="mt-0 focus-visible:outline-hidden">
             <PortalLearningHub
@@ -400,23 +469,78 @@ export function PortalDashboard() {
             {isLoadingPengumuman ? (
               <Skeleton className="h-28 w-full rounded-xl" />
             ) : pengumuman.length === 0 ? (
-              <Card className="p-10 text-center text-xs text-muted-foreground">
+              <Card className="p-10 text-center text-xs text-muted-foreground shadow-xs">
                 Belum ada pengumuman aktif dari lembaga.
               </Card>
             ) : (
-              pengumuman.map((item) => (
-                <Card key={item.id_pengumuman}>
-                  <CardContent className="p-4 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <h4 className="font-semibold text-sm">{item.judul}</h4>
-                      <Badge variant={item.prioritas === "URGENT" ? "destructive" : "secondary"}>
-                        {item.prioritas}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground whitespace-pre-wrap">{item.isi}</p>
-                  </CardContent>
-                </Card>
-              ))
+              pengumuman.map((item) => {
+                const isUnread = item.is_read !== true;
+                return (
+                  <Card
+                    key={item.id_pengumuman}
+                    className={`shadow-xs ${
+                      isUnread ? "border-foreground/25" : "border-border"
+                    }`}
+                  >
+                    <CardContent className="p-4 space-y-2">
+                      <div className="flex items-start justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2 min-w-0">
+                          {isUnread && (
+                            <span
+                              className="h-2 w-2 rounded-full bg-primary shrink-0"
+                              aria-label="Belum dibaca"
+                            />
+                          )}
+                          <h4 className="font-semibold text-sm text-foreground">
+                            {item.judul}
+                          </h4>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          {isUnread && (
+                            <Badge variant="default" className="text-[10px] h-5">
+                              Baru
+                            </Badge>
+                          )}
+                          <Badge
+                            variant={item.prioritas === "URGENT" ? "destructive" : "secondary"}
+                            className="text-[10px] h-5"
+                          >
+                            {item.prioritas}
+                          </Badge>
+                        </div>
+                      </div>
+                      <p className="text-xs sm:text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
+                        {item.isi}
+                      </p>
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t text-[11px] text-muted-foreground">
+                        <span className="tabular-nums">
+                          {new Date(item.created_at).toLocaleDateString("id-ID", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                          {item.creator?.name ? ` · ${item.creator.name}` : ""}
+                        </span>
+                        {isUnread ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={isMarkingPengumumanRead}
+                            className="h-7 px-2.5 text-xs gap-1"
+                            onClick={() => markPengumumanRead(item.id_pengumuman)}
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            <span>Tandai sudah dibaca</span>
+                          </Button>
+                        ) : (
+                          <span className="text-muted-foreground">Sudah dibaca</span>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })
             )}
           </TabsContent>
         </Tabs>
