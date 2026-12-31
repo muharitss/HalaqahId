@@ -7,12 +7,30 @@ import type {
   UpdateProgramPayload,
   CreateLevelPayload,
   UpdateLevelPayload,
+  CurriculumPreset,
+  ApplyCurriculumPresetResult,
 } from "../../types";
 
 export const programService = {
   // ==================== PROGRAM TAHFIDZ ====================
   getAllPrograms: async (): Promise<ApiResponse<ProgramTahfidz[]>> => {
     const res = await axiosClient.get<ApiResponse<ProgramTahfidz[]>>("/program");
+    return res.data;
+  },
+
+  getPresets: async (): Promise<ApiResponse<CurriculumPreset[]>> => {
+    const res = await axiosClient.get<ApiResponse<CurriculumPreset[]>>("/program/presets");
+    return res.data;
+  },
+
+  applyPreset: async (payload: {
+    preset_code: string;
+    include_target?: boolean;
+  }): Promise<ApiResponse<ApplyCurriculumPresetResult>> => {
+    const res = await axiosClient.post<ApiResponse<ApplyCurriculumPresetResult>>(
+      "/program/presets/apply",
+      payload
+    );
     return res.data;
   },
 

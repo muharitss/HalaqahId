@@ -1,8 +1,11 @@
 export * from "./types";
 export * from "./api/onboarding.api";
 export * from "./utils/onboarding-validation";
+export * from "./utils/readiness";
 export * from "./hooks/useSlugChecker";
 export * from "./hooks/useOnboardingWizard";
+export * from "./hooks/useSetupReadiness";
 export * from "./components/SlugChecker";
 export * from "./components/OnboardingWizard";
+export * from "./components/SetupReadinessChecklist";
 export { OnboardingPage } from "./pages/OnboardingPage";

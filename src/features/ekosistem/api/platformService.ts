@@ -12,6 +12,51 @@ export interface PlanItem {
   is_active: boolean;
 }
 
+export interface QuotaMetric {
+  current: number;
+  limit: number | null;
+  percent?: number | null;
+  status?: "unlimited" | "normal" | "warning" | "exceeded";
+  is_exceeded: boolean;
+  is_near_limit?: boolean;
+}
+
+export interface AiQuotaMetric {
+  enabled: boolean;
+  current: number;
+  limit: number | null;
+  period: "bulanan";
+  status: "unlimited" | "locked";
+}
+
+export interface RecommendedPlan {
+  kode_plan: string;
+  nama_plan: string;
+  harga_bulanan: number;
+  batas_santri: number | null;
+  batas_halaqah: number | null;
+  reason: string;
+  is_current_plan: boolean;
+}
+
+export interface InvoiceItem {
+  id_invoice: number;
+  id_subscription?: number;
+  nomor_invoice: string;
+  jumlah: number;
+  status: "PENDING" | "PAID" | "EXPIRED" | "FAILED" | string;
+  due_date: string;
+  paid_at?: string | null;
+  payment_method?: string | null;
+  created_at: string;
+  meta?: {
+    id_plan?: number;
+    kode_plan?: string;
+    duration_months?: number;
+    provider?: string;
+  } | null;
+}
+
 export interface SubscriptionUsage {
   tenant_id: number;
   subscription_status: string;
@@ -19,10 +64,13 @@ export interface SubscriptionUsage {
   plan_code: string;
   days_remaining: number;
   usage: {
-    santri: { current: number; limit: number | null; is_exceeded: boolean };
-    halaqah: { current: number; limit: number | null; is_exceeded: boolean };
+    santri: QuotaMetric;
+    halaqah: QuotaMetric;
+    muhafiz?: QuotaMetric;
+    ai_verifikasi?: AiQuotaMetric;
     sekolah_count: number;
   };
+  recommended_plan?: RecommendedPlan | null;
 }
 
 export interface CurrentSubscription {
@@ -31,6 +79,17 @@ export interface CurrentSubscription {
   mulai?: string | null;
   selesai?: string | null;
   plan?: PlanItem | null;
+  invoices?: InvoiceItem[];
+}
+
+export interface SubscribeResponse {
+  status: string;
+  message: string;
+  invoice?: InvoiceItem;
+  checkout_url?: string;
+  payment_token?: string;
+  payment_provider?: string;
+  requires_payment?: boolean;
 }
 
 export interface RolePermissionEntry {
@@ -112,14 +171,17 @@ export const platformService = {
     return res.data.data;
   },
 
-  subscribe: async (payload: { kode_plan: string; duration_months?: number }): Promise<{
-    status: string;
-    message: string;
-    invoice?: { nomor_invoice: string; jumlah: number; status: string };
-  }> => {
-    const res = await axiosClient.post<
-      ApiResponse<{ status: string; message: string; invoice?: { nomor_invoice: string; jumlah: number; status: string } }>
-    >("/subscription", payload);
+  getInvoices: async (): Promise<InvoiceItem[]> => {
+    const res = await axiosClient.get<ApiResponse<InvoiceItem[]>>("/subscription/invoices");
+    return res.data.data || [];
+  },
+
+  subscribe: async (payload: {
+    kode_plan: string;
+    duration_months?: number;
+    provider?: "midtrans" | "xendit";
+  }): Promise<SubscribeResponse> => {
+    const res = await axiosClient.post<ApiResponse<SubscribeResponse>>("/subscription", payload);
     return res.data.data;
   },
 

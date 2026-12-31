@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +24,7 @@ interface HariLiburFormProps {
   initialData?: HariLibur | null;
   onSubmit: (payload: CreateHariLiburPayload | UpdateHariLiburPayload) => Promise<void>;
   isSubmitting?: boolean;
+  inline?: boolean;
 }
 
 export function HariLiburForm({
@@ -31,6 +33,7 @@ export function HariLiburForm({
   initialData,
   onSubmit,
   isSubmitting = false,
+  inline = false,
 }: HariLiburFormProps) {
   const [tanggal, setTanggal] = useState("");
   const [keterangan, setKeterangan] = useState("");
@@ -66,9 +69,87 @@ export function HariLiburForm({
       });
       onOpenChange(false);
     } catch {
-      // Keep modal open on error; toast handled by mutation onError
+      // Keep open on error; toast handled by mutation onError
     }
   };
+
+  const fields = (
+    <div className="space-y-4">
+      {error && (
+        <div
+          role="alert"
+          className="p-3 text-xs font-medium text-destructive bg-destructive/10 border border-destructive/20 rounded-md"
+        >
+          {error}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="tgl-libur" className="text-xs font-medium">
+            Tanggal
+          </Label>
+          <Input
+            id="tgl-libur"
+            type="date"
+            value={tanggal}
+            onChange={(e) => setTanggal(e.target.value)}
+            required
+          />
+        </div>
+
+        <div className="space-y-1.5 sm:col-span-2">
+          <Label htmlFor="ket-libur" className="text-xs font-medium">
+            Keterangan / Nama Hari Libur
+          </Label>
+          <Input
+            id="ket-libur"
+            placeholder="Contoh: Hari Raya Idul Fitri"
+            value={keterangan}
+            onChange={(e) => setKeterangan(e.target.value)}
+            required
+          />
+        </div>
+      </div>
+    </div>
+  );
+
+  if (inline) {
+    if (!open) return null;
+    return (
+      <Card className="shadow-sm border bg-card">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">
+            {initialData ? "Edit Hari Libur" : "Tambah Hari Libur Manual"}
+          </CardTitle>
+          <CardDescription className="text-xs">
+            {initialData
+              ? "Perbarui tanggal atau keterangan hari libur sekolah."
+              : "Catat hari libur atau cuti bersama di kalender akademik."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {fields}
+            <div className="flex items-center justify-end gap-2 pt-3 border-t">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onOpenChange(false)}
+                disabled={isSubmitting}
+              >
+                Batal
+              </Button>
+              <Button type="submit" size="sm" disabled={isSubmitting}>
+                {isSubmitting ? "Menyimpan..." : initialData ? "Simpan Perubahan" : "Simpan Hari Libur"}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -85,35 +166,7 @@ export function HariLiburForm({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4 py-4">
-            {error && (
-              <div className="p-3 text-xs font-medium text-destructive bg-destructive/10 border border-destructive/20 rounded-md">
-                {error}
-              </div>
-            )}
-
-            <div className="space-y-2">
-              <Label htmlFor="tgl-libur">Tanggal</Label>
-              <Input
-                id="tgl-libur"
-                type="date"
-                value={tanggal}
-                onChange={(e) => setTanggal(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="ket-libur">Keterangan / Nama Hari Libur</Label>
-              <Input
-                id="ket-libur"
-                placeholder="Contoh: Hari Raya Idul Fitri"
-                value={keterangan}
-                onChange={(e) => setKeterangan(e.target.value)}
-                required
-              />
-            </div>
-          </div>
+          <div className="py-4">{fields}</div>
 
           <DialogFooter>
             <Button

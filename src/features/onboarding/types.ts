@@ -53,3 +53,40 @@ export interface OnboardingFormData {
   jenis_lembaga: string;
   alamat_sekolah: string;
 }
+
+export type SetupReadinessStepKey =
+  | "profil_sekolah"
+  | "tahun_ajaran"
+  | "program_level"
+  | "halaqah_muhafiz"
+  | "santri_pertama"
+  | "setoran_pertama";
+
+export interface SetupReadinessStep {
+  key: SetupReadinessStepKey;
+  title: string;
+  description: string;
+  action_label: string;
+  action_path: string;
+  completed: boolean;
+}
+
+export interface SetupReadinessResult {
+  id_sekolah: number;
+  nama_sekolah: string;
+  completed_steps: number;
+  total_steps: number;
+  progress_percent: number;
+  is_ready: boolean;
+  next_step_key: SetupReadinessStepKey | null;
+  counts: {
+    tahun_ajaran_aktif: number;
+    program: number;
+    level: number;
+    halaqah: number;
+    muhafiz: number;
+    santri: number;
+    setoran: number;
+  };
+  steps: SetupReadinessStep[];
+}

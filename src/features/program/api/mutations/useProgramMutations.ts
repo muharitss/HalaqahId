@@ -15,6 +15,7 @@ export function useProgramMutations() {
 
   const invalidatePrograms = (idProgram?: number) => {
     queryClient.invalidateQueries({ queryKey: programKeys.lists() });
+    queryClient.invalidateQueries({ queryKey: ["onboarding-readiness"] });
     if (idProgram) {
       queryClient.invalidateQueries({ queryKey: programKeys.detail(idProgram) });
       queryClient.invalidateQueries({ queryKey: programKeys.levels(idProgram) });
@@ -133,6 +134,22 @@ export function useProgramMutations() {
     },
   });
 
+  const applyPresetMutation = useMutation({
+    mutationFn: (payload: { preset_code: string; include_target?: boolean }) =>
+      programService.applyPreset(payload),
+    onSuccess: (res) => {
+      invalidatePrograms(res.data?.program?.id_program);
+      queryClient.invalidateQueries({ queryKey: ["targets"] });
+      toast.success(
+        res.message ||
+          `Preset kurikulum "${res.data?.program?.nama_program ?? ""}" berhasil diterapkan`
+      );
+    },
+    onError: (err: unknown) => {
+      toast.error(getErrorMessage(err, "Gagal menerapkan preset kurikulum"));
+    },
+  });
+
   return {
     createProgramMutation,
     updateProgramMutation,
@@ -141,5 +158,6 @@ export function useProgramMutations() {
     updateLevelMutation,
     deleteLevelMutation,
     reorderLevelsMutation,
+    applyPresetMutation,
   };
 }

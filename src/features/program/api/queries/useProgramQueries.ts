@@ -4,11 +4,23 @@ import { programService } from "../services/programService";
 export const programKeys = {
   all: ["program"] as const,
   lists: () => [...programKeys.all, "list"] as const,
+  presets: () => [...programKeys.all, "presets"] as const,
   detail: (id: number) => [...programKeys.all, "detail", id] as const,
   levels: (idProgram: number) => [...programKeys.all, "levels", idProgram] as const,
   levelDetail: (idProgram: number, idLevel: number) =>
     [...programKeys.all, "levelDetail", idProgram, idLevel] as const,
 };
+
+export function useCurriculumPresets() {
+  return useQuery({
+    queryKey: programKeys.presets(),
+    queryFn: async () => {
+      const res = await programService.getPresets();
+      return res.data || [];
+    },
+    staleTime: 5 * 60_000,
+  });
+}
 
 export function useProgramList() {
   return useQuery({

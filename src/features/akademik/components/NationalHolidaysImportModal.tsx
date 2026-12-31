@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogDescription,
 } from "@/components/ui/dialog";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -18,7 +19,8 @@ import {
 } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { formatDateOnlyId } from "../utils/date";
-import type { NationalHolidayItem } from "../types";
+import { isHolidayAlreadyRecorded } from "../utils/academic-helpers";
+import type { HariLibur, NationalHolidayItem } from "../types";
 
 // Standard Indonesian National & Islamic Holidays
 export const PRESET_NATIONAL_HOLIDAYS: Record<number, NationalHolidayItem[]> = {
@@ -64,6 +66,8 @@ interface NationalHolidaysImportModalProps {
   onOpenChange: (open: boolean) => void;
   onImport: (items: NationalHolidayItem[]) => Promise<void>;
   isImporting?: boolean;
+  inline?: boolean;
+  existingHolidays?: HariLibur[];
 }
 
 export function NationalHolidaysImportModal({
@@ -71,6 +75,8 @@ export function NationalHolidaysImportModal({
   onOpenChange,
   onImport,
   isImporting = false,
+  inline = false,
+  existingHolidays = [],
 }: NationalHolidaysImportModalProps) {
   const availableYears = Object.keys(PRESET_NATIONAL_HOLIDAYS)
     .map(Number)
@@ -80,31 +86,32 @@ export function NationalHolidaysImportModal({
     ? currentYear
     : (availableYears[0] ?? 2026);
   const [selectedYear, setSelectedYear] = useState<number>(defaultYear);
-  const holidayPresets = PRESET_NATIONAL_HOLIDAYS[selectedYear] || [];
+  const holidayPresets = useMemo(
+    () => PRESET_NATIONAL_HOLIDAYS[selectedYear] || [],
+    [selectedYear]
+  );
 
-  const [selectedItems, setSelectedItems] = useState<Record<string, boolean>>(() => {
+  const [selectedItems, setSelectedItems] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (!open) return;
     const initial: Record<string, boolean> = {};
     holidayPresets.forEach((item) => {
-      initial[`${item.tanggal}-${item.keterangan}`] = true;
+      const alreadyExists = isHolidayAlreadyRecorded(item, existingHolidays);
+      initial[`${item.tanggal}-${item.keterangan}`] = !alreadyExists;
     });
-    return initial;
-  });
+    setSelectedItems(initial);
+  }, [open, holidayPresets, existingHolidays]);
 
   const handleYearChange = (yearStr: string) => {
-    const yr = parseInt(yearStr, 10);
-    setSelectedYear(yr);
-    const presets = PRESET_NATIONAL_HOLIDAYS[yr] || [];
-    const updated: Record<string, boolean> = {};
-    presets.forEach((item) => {
-      updated[`${item.tanggal}-${item.keterangan}`] = true;
-    });
-    setSelectedItems(updated);
+    setSelectedYear(parseInt(yearStr, 10));
   };
 
   const handleToggleAll = (checked: boolean) => {
     const updated: Record<string, boolean> = {};
     holidayPresets.forEach((item) => {
-      updated[`${item.tanggal}-${item.keterangan}`] = checked;
+      const alreadyExists = isHolidayAlreadyRecorded(item, existingHolidays);
+      updated[`${item.tanggal}-${item.keterangan}`] = alreadyExists ? false : checked;
     });
     setSelectedItems(updated);
   };
@@ -113,12 +120,16 @@ export function NationalHolidaysImportModal({
     setSelectedItems((prev) => ({ ...prev, [key]: checked }));
   };
 
-  const selectedCount = holidayPresets.filter(
+  const importablePresets = holidayPresets.filter(
+    (item) => !isHolidayAlreadyRecorded(item, existingHolidays)
+  );
+  const selectedCount = importablePresets.filter(
     (item) => selectedItems[`${item.tanggal}-${item.keterangan}`]
   ).length;
+  const alreadyRecordedCount = holidayPresets.length - importablePresets.length;
 
   const handleConfirmImport = async () => {
-    const toImport = holidayPresets.filter(
+    const toImport = importablePresets.filter(
       (item) => selectedItems[`${item.tanggal}-${item.keterangan}`]
     );
     if (toImport.length === 0) return;
@@ -126,13 +137,149 @@ export function NationalHolidaysImportModal({
       await onImport(toImport);
       onOpenChange(false);
     } catch {
-      // Keep modal open; mutation onError shows toast
+      // Keep open; mutation onError shows toast
     }
   };
 
+  const bodyContent = (
+    <div className="space-y-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium text-foreground">Tahun:</span>
+          <Select
+            value={selectedYear.toString()}
+            onValueChange={handleYearChange}
+          >
+            <SelectTrigger className="w-28 h-8 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {availableYears.map((yr) => (
+                <SelectItem key={yr} value={yr.toString()}>
+                  {yr}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {alreadyRecordedCount > 0 && (
+            <span className="text-xs text-muted-foreground">
+              ({alreadyRecordedCount} sudah tercatat)
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="text-xs font-normal tabular-nums">
+            {selectedCount} dari {importablePresets.length} dipilih
+          </Badge>
+          {importablePresets.length > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-xs h-8"
+              onClick={() => handleToggleAll(selectedCount !== importablePresets.length)}
+            >
+              {selectedCount === importablePresets.length
+                ? "Batal Pilih Semua"
+                : "Pilih Semua"}
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[340px] overflow-y-auto pr-1">
+        {holidayPresets.map((item) => {
+          const key = `${item.tanggal}-${item.keterangan}`;
+          const alreadyExists = isHolidayAlreadyRecorded(item, existingHolidays);
+          const isChecked = !alreadyExists && !!selectedItems[key];
+          return (
+            <label
+              key={key}
+              className={`flex items-start gap-3 p-2.5 rounded-lg border text-sm transition-colors ${
+                alreadyExists
+                  ? "bg-muted/30 border-border opacity-70 cursor-not-allowed"
+                  : isChecked
+                    ? "bg-muted/50 border-foreground/30 cursor-pointer"
+                    : "bg-background border-border hover:bg-muted/20 cursor-pointer"
+              }`}
+            >
+              <Checkbox
+                checked={isChecked}
+                disabled={alreadyExists}
+                onCheckedChange={(c) => handleToggleItem(key, c === true)}
+                className="mt-0.5"
+              />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-medium text-xs text-foreground">
+                    {item.keterangan}
+                  </span>
+                  {alreadyExists && (
+                    <Badge variant="secondary" className="text-[10px] py-0 h-4">
+                      Sudah tercatat
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {formatDateOnlyId(item.tanggal, {
+                    weekday: "long",
+                    year: "numeric",
+                    month: "long",
+                    day: "numeric",
+                  })}
+                </p>
+              </div>
+            </label>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const footerActions = (
+    <div className="flex items-center justify-end gap-2 pt-3 border-t">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => onOpenChange(false)}
+        disabled={isImporting}
+      >
+        Batal
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        onClick={handleConfirmImport}
+        disabled={isImporting || selectedCount === 0}
+      >
+        {isImporting ? "Mengimpor..." : `Import ${selectedCount} Hari Libur`}
+      </Button>
+    </div>
+  );
+
+  if (inline) {
+    if (!open) return null;
+    return (
+      <Card className="shadow-sm border bg-card">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Import Hari Libur Nasional</CardTitle>
+          <CardDescription className="text-xs">
+            Pilih tahun dan daftar hari libur nasional Indonesia untuk diimpor sekaligus. Tanggal yang sudah tercatat dilewati otomatis.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {bodyContent}
+          {footerActions}
+        </CardContent>
+      </Card>
+    );
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl max-h-[85vh] flex flex-col">
+      <DialogContent className="sm:max-w-2xl max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Import Hari Libur Nasional</DialogTitle>
           <DialogDescription>
@@ -140,95 +287,9 @@ export function NationalHolidaysImportModal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-center justify-between gap-4 py-2 border-b">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium">Tahun:</span>
-            <Select
-              value={selectedYear.toString()}
-              onValueChange={handleYearChange}
-            >
-              <SelectTrigger className="w-28 h-8">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {availableYears.map((yr) => (
-                  <SelectItem key={yr} value={yr.toString()}>
-                    {yr}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+        <div className="flex-1 overflow-y-auto py-2">{bodyContent}</div>
 
-          <div className="flex items-center gap-2">
-            <Badge variant="outline" className="text-xs">
-              {selectedCount} dari {holidayPresets.length} dipilih
-            </Badge>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="text-xs h-8"
-              onClick={() => handleToggleAll(selectedCount !== holidayPresets.length)}
-            >
-              {selectedCount === holidayPresets.length ? "Batal Pilih Semua" : "Pilih Semua"}
-            </Button>
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto space-y-2 py-3 pr-1 max-h-[45vh]">
-          {holidayPresets.map((item) => {
-            const key = `${item.tanggal}-${item.keterangan}`;
-            const isChecked = !!selectedItems[key];
-            return (
-              <div
-                key={key}
-                onClick={() => handleToggleItem(key, !isChecked)}
-                className={`flex items-start gap-3 p-2.5 rounded-lg border text-sm transition-colors cursor-pointer ${
-                  isChecked
-                    ? "bg-primary/5 border-primary/30"
-                    : "bg-background border-border/60 opacity-60 hover:opacity-100"
-                }`}
-              >
-                <Checkbox
-                  checked={isChecked}
-                  onClick={(e) => e.stopPropagation()}
-                  onCheckedChange={(c) => handleToggleItem(key, c === true)}
-                  className="mt-0.5"
-                />
-                <div className="flex-1">
-                  <p className="font-medium text-foreground">{item.keterangan}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {formatDateOnlyId(item.tanggal, {
-                      weekday: "long",
-                      year: "numeric",
-                      month: "long",
-                      day: "numeric",
-                    })}
-                  </p>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <DialogFooter className="border-t pt-3">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={isImporting}
-          >
-            Batal
-          </Button>
-          <Button
-            type="button"
-            onClick={handleConfirmImport}
-            disabled={isImporting || selectedCount === 0}
-          >
-            {isImporting ? "Mengimpor..." : `Import ${selectedCount} Hari Libur`}
-          </Button>
-        </DialogFooter>
+        <DialogFooter>{footerActions}</DialogFooter>
       </DialogContent>
     </Dialog>
   );
