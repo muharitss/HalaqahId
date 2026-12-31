@@ -17,7 +17,19 @@ export const pengumumanFormSchema = z
     target_id: z.number().optional().nullable(),
   })
   .superRefine((data, ctx) => {
-    if (
+    if (data.target_type === "SANTRI") {
+      if (
+        data.target_id !== null &&
+        data.target_id !== undefined &&
+        (!Number.isInteger(data.target_id) || data.target_id <= 0)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["target_id"],
+          message: "Pilih santri tujuan yang valid",
+        });
+      }
+    } else if (
       data.target_type !== "ALL" &&
       (!data.target_id || !Number.isInteger(data.target_id) || data.target_id <= 0)
     ) {

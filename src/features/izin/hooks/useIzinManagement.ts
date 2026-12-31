@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { santriService } from "@/features/santri/api/services/santriService";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -6,6 +7,10 @@ import { usePermission } from "@/lib/hooks/usePermission";
 import { isKepalaRole, Role } from "@/types/domain/enums";
 import { useIzinList } from "../api/queries/useIzinQueries";
 import { useIzinMutations } from "../api/mutations/useIzinMutations";
+import {
+  normalizeIzinCounts,
+  parseIzinStatusParam,
+} from "../utils/izinHelpers";
 import {
   type IzinFilterState,
   type IzinStatusTab,
@@ -15,6 +20,7 @@ import type { AjukanIzinFormValues } from "../validation/izin.schema";
 
 export function useIzinManagement() {
   const user = useAuthStore((s) => s.user);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   // Permission evaluation: Kepala, Superadmin, or explicit izin:approve permission
   const hasApprovePerm = usePermission("izin:approve");
@@ -23,16 +29,26 @@ export function useIzinManagement() {
   );
   const canApprove = hasApprovePerm || isSuperadminOrKepala;
 
-  // Filter state
-  const [filterState, setFilterState] = useState<IzinFilterState>({
-    statusTab: "ALL",
+  const urlStatusParam = searchParams.get("status");
+
+  // Filter state — default to Menunggu Persetujuan for approvers when URL has no status
+  const [filterState, setFilterState] = useState<IzinFilterState>(() => ({
+    statusTab: parseIzinStatusParam(urlStatusParam, canApprove),
     idSantri: undefined,
     tanggal: undefined,
     page: 1,
     limit: 50,
-  });
+  }));
 
-  // Query parameters derived from filter state
+  useEffect(() => {
+    if (urlStatusParam) {
+      const next = parseIzinStatusParam(urlStatusParam, canApprove);
+      setFilterState((prev) =>
+        prev.statusTab === next ? prev : { ...prev, statusTab: next, page: 1 }
+      );
+    }
+  }, [urlStatusParam, canApprove]);
+
   const queryParams = useMemo(() => {
     return {
       status: filterState.statusTab === "ALL" ? undefined : filterState.statusTab,
@@ -43,7 +59,6 @@ export function useIzinManagement() {
     };
   }, [filterState]);
 
-  // Fetch Izin list
   const {
     data: izinResponse,
     isLoading: isLoadingIzin,
@@ -51,23 +66,15 @@ export function useIzinManagement() {
     refetch: refetchIzin,
   } = useIzinList(queryParams);
 
-  const counts = useMemo(() => {
-    const serverCounts = (
-      izinResponse?.pagination as
-        | { counts?: { all: number; pending: number; disetujui: number; ditolak: number } }
-        | undefined
-    )?.counts;
-    return (
-      serverCounts ?? {
-        all: izinResponse?.pagination?.total ?? 0,
-        pending: 0,
-        disetujui: 0,
-        ditolak: 0,
-      }
-    );
-  }, [izinResponse?.pagination]);
+  const counts = useMemo(
+    () =>
+      normalizeIzinCounts(
+        izinResponse?.pagination?.counts,
+        izinResponse?.pagination?.total ?? 0
+      ),
+    [izinResponse?.pagination]
+  );
 
-  // Fetch Santri options for select & filter
   const { data: santriList = [] } = useQuery({
     queryKey: ["santri", "options-list"],
     queryFn: async () => {
@@ -80,8 +87,8 @@ export function useIzinManagement() {
     staleTime: 5 * 60 * 1000,
   });
 
-  // Dialog states
   const [isAjukanOpen, setIsAjukanOpen] = useState(false);
+  const [processingIzinId, setProcessingIzinId] = useState<number | null>(null);
   const [approvalDialog, setApprovalDialog] = useState<{
     open: boolean;
     type: "approve" | "reject";
@@ -92,12 +99,17 @@ export function useIzinManagement() {
     item: null,
   });
 
-  // Mutations
   const { ajukanIzinMutation, approveIzinMutation, rejectIzinMutation } = useIzinMutations();
 
-  // Handlers
   const setStatusTab = (statusTab: IzinStatusTab) => {
     setFilterState((prev) => ({ ...prev, statusTab, page: 1 }));
+    const nextParams = new URLSearchParams(searchParams);
+    if (statusTab === "ALL") {
+      nextParams.set("status", "ALL");
+    } else {
+      nextParams.set("status", statusTab);
+    }
+    setSearchParams(nextParams, { replace: true });
   };
 
   const setSantriFilter = (idSantri?: number) => {
@@ -122,19 +134,11 @@ export function useIzinManagement() {
   };
 
   const openApproveDialog = (item: IzinSantri) => {
-    setApprovalDialog({
-      open: true,
-      type: "approve",
-      item,
-    });
+    setApprovalDialog({ open: true, type: "approve", item });
   };
 
   const openRejectDialog = (item: IzinSantri) => {
-    setApprovalDialog({
-      open: true,
-      type: "reject",
-      item,
-    });
+    setApprovalDialog({ open: true, type: "reject", item });
   };
 
   const closeApprovalDialog = () => {
@@ -158,28 +162,57 @@ export function useIzinManagement() {
     );
   };
 
+  const handleQuickApprove = (item: IzinSantri, catatan_approval?: string) => {
+    setProcessingIzinId(item.id_izin);
+    approveIzinMutation.mutate(
+      {
+        id: item.id_izin,
+        payload: catatan_approval?.trim()
+          ? { catatan_approval: catatan_approval.trim() }
+          : undefined,
+      },
+      {
+        onSettled: () => setProcessingIzinId(null),
+      }
+    );
+  };
+
+  const handleQuickReject = (item: IzinSantri, catatan_approval?: string) => {
+    setProcessingIzinId(item.id_izin);
+    rejectIzinMutation.mutate(
+      {
+        id: item.id_izin,
+        payload: catatan_approval?.trim()
+          ? { catatan_approval: catatan_approval.trim() }
+          : undefined,
+      },
+      {
+        onSettled: () => setProcessingIzinId(null),
+      }
+    );
+  };
+
   const handleConfirmApproval = (catatan_approval?: string) => {
     if (!approvalDialog.item) return;
 
     const id = approvalDialog.item.id_izin;
     const isApprove = approvalDialog.type === "approve";
+    setProcessingIzinId(id);
 
     if (isApprove) {
       approveIzinMutation.mutate(
         { id, payload: { catatan_approval } },
         {
-          onSuccess: () => {
-            closeApprovalDialog();
-          },
+          onSuccess: () => closeApprovalDialog(),
+          onSettled: () => setProcessingIzinId(null),
         }
       );
     } else {
       rejectIzinMutation.mutate(
         { id, payload: { catatan_approval } },
         {
-          onSuccess: () => {
-            closeApprovalDialog();
-          },
+          onSuccess: () => closeApprovalDialog(),
+          onSettled: () => setProcessingIzinId(null),
         }
       );
     }
@@ -196,6 +229,7 @@ export function useIzinManagement() {
     canApprove,
     isAjukanOpen,
     approvalDialog,
+    processingIzinId,
     isSubmittingAjukan: ajukanIzinMutation.isPending,
     isSubmittingApproval:
       approveIzinMutation.isPending || rejectIzinMutation.isPending,
@@ -210,6 +244,8 @@ export function useIzinManagement() {
     openRejectDialog,
     closeApprovalDialog,
     handleAjukanSubmit,
+    handleQuickApprove,
+    handleQuickReject,
     handleConfirmApproval,
   };
 }

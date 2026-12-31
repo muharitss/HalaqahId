@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { izinService } from "../services/izinService";
 import { izinKeys } from "../queries/izinQueryKeys";
+import { formatAbsensiSyncToast } from "../../utils/izinHelpers";
 import type { AjukanIzinRequest, ApprovalIzinRequest } from "../../types";
 
 export function useIzinMutations() {
@@ -9,8 +10,9 @@ export function useIzinMutations() {
 
   const invalidateIzinAndAbsensi = () => {
     queryClient.invalidateQueries({ queryKey: izinKeys.all });
-    // Invalidate absensi cache because approving auto-generates/updates absensi records
+    // Invalidate absensi and notification caches because approving syncs absensi & resolves alerts
     queryClient.invalidateQueries({ queryKey: ["absensi"] });
+    queryClient.invalidateQueries({ queryKey: ["notifikasi"] });
   };
 
   const ajukanIzinMutation = useMutation({
@@ -30,7 +32,11 @@ export function useIzinMutations() {
       izinService.approveIzin(id, payload),
     onSuccess: (res) => {
       invalidateIzinAndAbsensi();
-      toast.success(res?.message || "Izin berhasil disetujui dan absensi otomatis diperbarui");
+      const syncMsg = formatAbsensiSyncToast(
+        res?.data?.absensi_sync,
+        res?.data?.jenis
+      );
+      toast.success(syncMsg);
     },
     onError: (err: unknown) => {
       const msg = err instanceof Error ? err.message : "Gagal menyetujui izin";

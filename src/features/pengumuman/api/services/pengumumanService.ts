@@ -5,6 +5,7 @@ import type {
   CreatePengumumanPayload,
   UpdatePengumumanPayload,
   PengumumanFilterQuery,
+  PengumumanReadReceipts,
   UnreadCountResponseData,
 } from "../../types";
 
@@ -70,6 +71,15 @@ export const pengumumanService = {
   ): Promise<GlobalResponse<{ success: boolean }>> => {
     const res = await axiosClient.post<GlobalResponse<{ success: boolean }>>(
       `/pengumuman/${id}/read`
+    );
+    return res.data;
+  },
+
+  getReadReceipts: async (
+    id: number
+  ): Promise<GlobalResponse<PengumumanReadReceipts>> => {
+    const res = await axiosClient.get<GlobalResponse<PengumumanReadReceipts>>(
+      `/pengumuman/${id}/reads`
     );
     return res.data;
   },

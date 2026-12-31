@@ -19,6 +19,10 @@ import type {
   PortalRaporRecord,
   PortalIjazahRecord,
   PortalPengumumanRecord,
+  PortalIzinListResponse,
+  PortalIzinRecord,
+  PortalCreateIzinPayload,
+  PortalWeeklyDigest,
   PortalLearningPlan,
   PortalMutasyabihatPair,
   PortalMushafPage,
@@ -251,6 +255,66 @@ export const portalService = {
       return response.data.data || [];
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error, "Gagal memuat pengumuman santri"));
+    }
+  },
+
+  // 10b. Tandai pengumuman sudah dibaca wali
+  async markPengumumanRead(idPengumuman: number): Promise<{ id_pengumuman: number; is_read: boolean }> {
+    try {
+      const response = await portalClient.post<
+        GlobalResponse<{ id_pengumuman: number; is_read: boolean }>
+      >(`/portal/pengumuman/${idPengumuman}/read`);
+      return response.data.data || { id_pengumuman: idPengumuman, is_read: true };
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal menandai pengumuman dibaca"));
+    }
+  },
+
+  // 10c. Daftar pengajuan izin santri di Portal Wali
+  async getIzin(): Promise<PortalIzinListResponse> {
+    try {
+      const response = await portalClient.get<GlobalResponse<PortalIzinListResponse>>(
+        "/portal/izin"
+      );
+      return (
+        response.data.data || {
+          data: [],
+          summary: { total: 0, pending: 0, disetujui: 0, ditolak: 0 },
+        }
+      );
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal memuat riwayat izin santri"));
+    }
+  },
+
+  // 10d. Ajukan izin santri dari Portal Wali
+  async ajukanIzin(payload: PortalCreateIzinPayload): Promise<PortalIzinRecord> {
+    try {
+      const response = await portalClient.post<GlobalResponse<PortalIzinRecord>>(
+        "/portal/izin",
+        payload
+      );
+      if (!response.data.data) {
+        throw new Error(response.data.message || "Gagal mengirim pengajuan izin");
+      }
+      return response.data.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal mengirim pengajuan izin"));
+    }
+  },
+
+  // 10e. Ringkasan pekanan khusus orang tua
+  async getWeeklyDigest(): Promise<PortalWeeklyDigest> {
+    try {
+      const response = await portalClient.get<GlobalResponse<PortalWeeklyDigest>>(
+        "/portal/weekly-digest"
+      );
+      if (!response.data.data) {
+        throw new Error("Ringkasan pekanan tidak tersedia");
+      }
+      return response.data.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal memuat ringkasan pekanan wali"));
     }
   },
 

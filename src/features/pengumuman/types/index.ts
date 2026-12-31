@@ -15,6 +15,56 @@ export interface PengumumanTarget {
   id_pengumuman?: number;
   target_type: TargetTypePengumuman;
   target_id?: number | null;
+  target_label?: string;
+}
+
+export type NotificationCategory =
+  | "IZIN"
+  | "PENGUMUMAN"
+  | "SETORAN"
+  | "ABSENSI"
+  | "LAINNYA";
+
+export type NotificationActionType =
+  | "REVIEW_IZIN"
+  | "VIEW_IZIN"
+  | "VIEW_PENGUMUMAN"
+  | "NONE";
+
+export interface NotifikasiItem {
+  id_notifikasi: number;
+  judul: string;
+  pesan: string;
+  channel: string;
+  status: string;
+  is_read: boolean;
+  read_at?: string | null;
+  created_at: string;
+  data?: Record<string, unknown> | null;
+  template?: { key?: string | null; judul?: string | null } | null;
+  category?: NotificationCategory;
+  action_type?: NotificationActionType;
+  entity_id?: number | null;
+}
+
+export interface PengumumanReceiptEntry {
+  type: "STAFF" | "WALI";
+  id: number;
+  name: string;
+  subtitle: string;
+  read_at?: string;
+}
+
+export interface PengumumanReadReceipts {
+  id_pengumuman: number;
+  total_target: number;
+  total_read: number;
+  total_unread: number;
+  read_percentage: number;
+  staff_summary: { total_target: number; total_read: number };
+  wali_summary: { total_target: number; total_read: number };
+  readers: PengumumanReceiptEntry[];
+  unread_recipients: PengumumanReceiptEntry[];
 }
 
 export interface PengumumanCreator {

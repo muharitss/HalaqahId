@@ -9,6 +9,10 @@ import {
   usePortalRapor,
   usePortalIjazah,
   usePortalPengumuman,
+  usePortalIzin,
+  usePortalWeeklyDigest,
+  usePortalAjukanIzinMutation,
+  usePortalMarkPengumumanReadMutation,
   usePortalLearningPlan,
 } from "../api/queries/usePortalQueries";
 
@@ -26,6 +30,10 @@ export function usePortal() {
   const raporQuery = usePortalRapor(isAuthenticated);
   const ijazahQuery = usePortalIjazah(isAuthenticated);
   const pengumumanQuery = usePortalPengumuman(isAuthenticated);
+  const izinQuery = usePortalIzin(isAuthenticated);
+  const weeklyDigestQuery = usePortalWeeklyDigest(isAuthenticated);
+  const ajukanIzinMutation = usePortalAjukanIzinMutation();
+  const markPengumumanReadMutation = usePortalMarkPengumumanReadMutation();
   const learningPlanQuery = usePortalLearningPlan(isAuthenticated);
 
   return {
@@ -67,6 +75,21 @@ export function usePortal() {
 
     pengumuman: pengumumanQuery.data,
     isLoadingPengumuman: pengumumanQuery.isLoading,
+
+    izin: izinQuery.data,
+    isLoadingIzin: izinQuery.isLoading,
+    refetchIzin: izinQuery.refetch,
+
+    weeklyDigest: weeklyDigestQuery.data,
+    isLoadingWeeklyDigest: weeklyDigestQuery.isLoading,
+    isErrorWeeklyDigest: weeklyDigestQuery.isError,
+    refetchWeeklyDigest: weeklyDigestQuery.refetch,
+
+    ajukanIzin: ajukanIzinMutation.mutateAsync,
+    isSubmittingIzin: ajukanIzinMutation.isPending,
+
+    markPengumumanRead: markPengumumanReadMutation.mutate,
+    isMarkingPengumumanRead: markPengumumanReadMutation.isPending,
 
     learningPlan: learningPlanQuery.data,
     isLoadingLearningPlan: learningPlanQuery.isLoading,

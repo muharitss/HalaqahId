@@ -297,7 +297,117 @@ export interface PortalPengumumanRecord {
   prioritas: "NORMAL" | "PENTING" | "URGENT" | string;
   is_pinned: boolean;
   created_at: string;
+  is_read?: boolean;
   creator?: { id_user: number; name: string } | null;
+}
+
+export type PortalIzinJenis = "SAKIT" | "IZIN" | "KELUARGA" | "LAINNYA";
+export type PortalIzinStatus = "PENDING" | "DISETUJUI" | "DITOLAK";
+export type PortalAbsensiSyncStatus =
+  | "MENUNGGU_PERSETUJUAN"
+  | "TERCATAT_SAKIT"
+  | "TERCATAT_IZIN"
+  | "TIDAK_TERCATAT";
+
+export interface PortalIzinRecord {
+  id_izin: number;
+  id_santri?: number;
+  jenis: PortalIzinJenis;
+  alasan: string;
+  status: PortalIzinStatus;
+  catatan_approval?: string | null;
+  tanggal_mulai: string;
+  tanggal_selesai: string;
+  created_at?: string;
+  absensi_sync_status: PortalAbsensiSyncStatus;
+  approver?: { id_user: number; name: string; role: string } | null;
+}
+
+export interface PortalIzinListResponse {
+  data: PortalIzinRecord[];
+  summary: {
+    total: number;
+    pending: number;
+    disetujui: number;
+    ditolak: number;
+  };
+}
+
+export interface PortalCreateIzinPayload {
+  jenis: PortalIzinJenis;
+  alasan: string;
+  tanggal_mulai: string;
+  tanggal_selesai: string;
+}
+
+export interface PortalDigestDailyItem {
+  date: string;
+  label: string;
+  count: number;
+  total_baris: number;
+}
+
+export interface PortalDigestTeacherNote {
+  id_setoran: number;
+  tanggal: string;
+  materi: string;
+  kategori: string;
+  muhafiz_name: string | null;
+  catatan: string;
+}
+
+export interface PortalWeeklyDigest {
+  periode_mulai: string;
+  periode_selesai: string;
+  timezone: string;
+  santri_name: string;
+  halaqah_name: string | null;
+  muhafiz_name: string | null;
+  setoran: {
+    total_7d: number;
+    previous_7d: number;
+    delta: number;
+    trend: "NAIK" | "STABIL" | "TURUN";
+    ziyadah_count: number;
+    murajaah_count: number;
+    total_baris_7d: number;
+    active_days_7d: number;
+    daily_breakdown: PortalDigestDailyItem[];
+  };
+  kehadiran: {
+    total_sesi: number;
+    hadir: number;
+    izin: number;
+    sakit: number;
+    alfa: number;
+    rate_percent: number | null;
+  };
+  catatan_ustadz: PortalDigestTeacherNote[];
+  izin_summary: {
+    pending: number;
+    disetujui: number;
+    ditolak: number;
+  };
+  izin_terbaru: Array<{
+    id_izin: number;
+    jenis: PortalIzinJenis;
+    status: PortalIzinStatus;
+    alasan: string;
+    tanggal_mulai: string;
+    tanggal_selesai: string;
+    catatan_approval: string | null;
+    approver_name: string | null;
+  }>;
+  pengumuman_belum_dibaca: {
+    count: number;
+    items: Array<{
+      id_pengumuman: number;
+      judul: string;
+      prioritas: string;
+      is_pinned: boolean;
+      created_at: string;
+    }>;
+  };
 }
 
 // ── Learning Hub & Self-Practice Types ──────────────────────────────────────

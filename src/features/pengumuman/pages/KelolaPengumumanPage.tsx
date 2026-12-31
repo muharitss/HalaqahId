@@ -172,7 +172,7 @@ export function KelolaPengumumanPage() {
             Kelola Pengumuman
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Publikasikan pengumuman ke seluruh civitas, per{" "}
+            Publikasikan pengumuman ke seluruh civitas, wali santri, per{" "}
             <Term code="HALAQAH" className="lowercase" />, atau per{" "}
             <Term code="SANTRI" className="lowercase" />.
           </p>
@@ -285,11 +285,9 @@ export function KelolaPengumumanPage() {
             <SelectContent>
               <SelectItem value="ALL">Semua Target</SelectItem>
               <SelectItem value="HALAQAH">
-                <Term code="HALAQAH" />
+                Per <Term code="HALAQAH" />
               </SelectItem>
-              <SelectItem value="SANTRI">
-                <Term code="SANTRI" />
-              </SelectItem>
+              <SelectItem value="SANTRI">Wali / <Term code="SANTRI" /></SelectItem>
               <SelectItem value="ROLE">Role</SelectItem>
             </SelectContent>
           </Select>

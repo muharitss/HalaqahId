@@ -1,8 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
-import { Pin } from "lucide-react";
+import { Pin, FileText } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -32,6 +32,11 @@ import {
   defaultPengumumanFormValues,
   type PengumumanFormValues,
 } from "../modules/form/validation/pengumumanSchema";
+import {
+  PENGUMUMAN_TEMPLATES,
+  type AudienceScopeOption,
+  type PengumumanTemplate,
+} from "../constants/pengumumanTemplates";
 import type { PengumumanItem } from "../types";
 
 interface PengumumanDialogProps {
@@ -55,17 +60,44 @@ export function PengumumanDialog({
     handleSubmit,
     reset,
     setValue,
+    setError,
     formState: { errors },
   } = useForm<PengumumanFormValues>({
     resolver: zodResolver(pengumumanFormSchema),
     defaultValues: defaultPengumumanFormValues,
   });
 
+  const [audienceOption, setAudienceOption] = useState<AudienceScopeOption>("ALL");
   const targetType = useWatch({ control, name: "target_type" });
   const isPinned = useWatch({ control, name: "is_pinned" });
   const prioritas = useWatch({ control, name: "prioritas" });
   const targetId = useWatch({ control, name: "target_id" });
   const judul = useWatch({ control, name: "judul" }) || "";
+
+  const handleAudienceChange = (val: AudienceScopeOption) => {
+    setAudienceOption(val);
+    if (val === "ALL") {
+      setValue("target_type", "ALL", { shouldValidate: true });
+      setValue("target_id", null, { shouldValidate: true });
+    } else if (val === "WALI_ALL") {
+      setValue("target_type", "SANTRI", { shouldValidate: true });
+      setValue("target_id", null, { shouldValidate: true });
+    } else if (val === "HALAQAH") {
+      setValue("target_type", "HALAQAH", { shouldValidate: true });
+      setValue("target_id", null, { shouldValidate: true });
+    } else if (val === "SANTRI_ONE") {
+      setValue("target_type", "SANTRI", { shouldValidate: true });
+      setValue("target_id", null, { shouldValidate: true });
+    }
+  };
+
+  const applyTemplate = (tpl: PengumumanTemplate) => {
+    setValue("judul", tpl.judul, { shouldValidate: true });
+    setValue("isi", tpl.isi, { shouldValidate: true });
+    setValue("prioritas", tpl.prioritas, { shouldValidate: true });
+    setValue("is_pinned", tpl.is_pinned, { shouldValidate: true });
+    handleAudienceChange(tpl.audience);
+  };
 
   const { data: halaqahList = [], isLoading: isLoadingHalaqah } = useQuery({
     queryKey: ["halaqah", "list-select"],
@@ -79,7 +111,7 @@ export function PengumumanDialog({
       const res = await santriService.getAll();
       return Array.isArray(res) ? res : [];
     },
-    enabled: open && targetType === "SANTRI",
+    enabled: open && audienceOption === "SANTRI_ONE",
   });
 
   useEffect(() => {
@@ -100,17 +132,33 @@ export function PengumumanDialog({
           target_type: primaryTarget?.target_type || "ALL",
           target_id: primaryTarget?.target_id ?? null,
         });
+        if (primaryTarget?.target_type === "HALAQAH") {
+          setAudienceOption("HALAQAH");
+        } else if (primaryTarget?.target_type === "SANTRI") {
+          setAudienceOption(primaryTarget.target_id ? "SANTRI_ONE" : "WALI_ALL");
+        } else {
+          setAudienceOption("ALL");
+        }
       } else {
         reset(defaultPengumumanFormValues);
+        setAudienceOption("ALL");
       }
     }
   }, [open, itemToEdit, reset]);
 
   const handleFormSubmit = (data: PengumumanFormValues) => {
+    if (audienceOption === "SANTRI_ONE" && (!data.target_id || data.target_id <= 0)) {
+      setError("target_id", { message: "Pilih santri tujuan terlebih dahulu" });
+      return;
+    }
     onSubmit({
       ...data,
       target_id:
-        data.target_type === "ALL" ? null : data.target_id ? Number(data.target_id) : null,
+        data.target_type === "ALL"
+          ? null
+          : data.target_id
+          ? Number(data.target_id)
+          : null,
     });
   };
 
@@ -129,6 +177,28 @@ export function PengumumanDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-4 pt-1">
+          {/* Template Cepat Ma'had */}
+          {!itemToEdit && (
+            <div className="space-y-1.5 rounded-lg border border-border bg-muted/30 p-3">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                <span>Template Cepat Ma&apos;had</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {PENGUMUMAN_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => applyTemplate(tpl)}
+                    className="rounded-md border border-border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-muted transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {tpl.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Judul */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
@@ -178,25 +248,22 @@ export function PengumumanDialog({
                 Target Penerima
               </Label>
               <Select
-                value={targetType}
-                onValueChange={(val) => {
-                  setValue(
-                    "target_type",
-                    val as "ALL" | "HALAQAH" | "LEVEL" | "SANTRI" | "ROLE" | "USER"
-                  );
-                  setValue("target_id", null);
-                }}
+                value={audienceOption}
+                onValueChange={(val) =>
+                  handleAudienceChange(val as AudienceScopeOption)
+                }
               >
                 <SelectTrigger id="target_type" className="h-9">
                   <SelectValue placeholder="Pilih target" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="ALL">Semua Pengguna</SelectItem>
+                  <SelectItem value="ALL">Semua — Staf &amp; Wali Santri</SelectItem>
+                  <SelectItem value="WALI_ALL">Wali Santri — Portal Wali</SelectItem>
                   <SelectItem value="HALAQAH">
-                    <Term code="HALAQAH" /> Tertentu
+                    Per <Term code="HALAQAH" />
                   </SelectItem>
-                  <SelectItem value="SANTRI">
-                    <Term code="SANTRI" /> Tertentu
+                  <SelectItem value="SANTRI_ONE">
+                    <Term code="SANTRI" /> / Wali Tertentu
                   </SelectItem>
                 </SelectContent>
               </Select>
@@ -243,14 +310,16 @@ export function PengumumanDialog({
             </div>
           )}
 
-          {targetType === "SANTRI" && (
+          {audienceOption === "SANTRI_ONE" && (
             <div className="space-y-1.5 p-3 rounded-lg bg-muted/40 border">
               <Label htmlFor="target_id" className="text-xs font-semibold">
                 Pilih <Term code="SANTRI" /> Tujuan
               </Label>
               <Select
                 value={targetId ? String(targetId) : ""}
-                onValueChange={(val) => setValue("target_id", Number(val))}
+                onValueChange={(val) =>
+                  setValue("target_id", Number(val), { shouldValidate: true })
+                }
               >
                 <SelectTrigger id="target_id" className="h-9 bg-background">
                   <SelectValue placeholder="Pilih salah satu santri..." />
@@ -276,6 +345,9 @@ export function PengumumanDialog({
                   )}
                 </SelectContent>
               </Select>
+              {errors.target_id && (
+                <p className="text-xs text-destructive">{errors.target_id.message}</p>
+              )}
             </div>
           )}
 

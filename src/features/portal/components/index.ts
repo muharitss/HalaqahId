@@ -5,3 +5,5 @@ export * from "./PortalAbsensiView";
 export * from "./PortalUjianView";
 export * from "./PortalLearningHub";
 export * from "./PortalLatihanMandiri";
+export * from "./PortalParentDigest";
+export * from "./PortalIzinView";
