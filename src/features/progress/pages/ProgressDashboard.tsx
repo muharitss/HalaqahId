@@ -1,13 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -15,7 +8,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,7 +18,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { RefreshCw, BookOpen, BarChart3, Users } from "lucide-react";
+import { RefreshCw, BookOpen } from "lucide-react";
 import { Term } from "@/components/ui/Term";
 import { useTerminology } from "@/hooks/useTerminology";
 import { useAuth } from "@/features/auth/hooks/useAuth";
@@ -43,9 +35,13 @@ import { useProgressMutations } from "../api/mutations/useProgressMutations";
 import {
   ProgressOverviewCards,
   QuranProgressGrid,
-  ProgressChart,
   UpdateSurahProgressModal,
+  ProgressPrintSummary,
 } from "../components";
+import {
+  buildClientJuzBreakdown,
+  buildShareableProgressSummary,
+} from "../utils/quranJuzMap";
 import type { SurahProgressItem } from "../types";
 
 export function ProgressDashboard() {
@@ -55,31 +51,29 @@ export function ProgressDashboard() {
   const [selectedHalaqahId, setSelectedHalaqahId] = useState<string>("ALL");
   const [selectedSantriId, setSelectedSantriId] = useState<number | undefined>(undefined);
   const [selectedSurah, setSelectedSurah] = useState<SurahProgressItem | null>(null);
+  const [selectedJuz, setSelectedJuz] = useState<number | "ALL">("ALL");
   const [modalOpen, setModalOpen] = useState(false);
   const [backfillConfirmOpen, setBackfillConfirmOpen] = useState(false);
   const [isBackfilling, setIsBackfilling] = useState(false);
 
-  // Reset selections when switching sekolah so stale IDs don't trigger 403s
   useEffect(() => {
     setSelectedHalaqahId("ALL");
     setSelectedSantriId(undefined);
     setSelectedSurah(null);
+    setSelectedJuz("ALL");
     setModalOpen(false);
   }, [activeSekolah?.id_sekolah]);
 
-  // Fetch halaqah list
   const { data: halaqahList = [] } = useQuery({
     queryKey: ["halaqah", "list"],
     queryFn: () => halaqahManagementService.getAllHalaqah(),
   });
 
-  // Fetch santri list
   const { data: rawSantriList = [], isLoading: isLoadingSantri } = useQuery({
     queryKey: ["santri", "all"],
     queryFn: () => santriService.getAll(),
   });
 
-  // Filter santri based on halaqah
   const filteredSantriList = useMemo(() => {
     if (selectedHalaqahId === "ALL") return rawSantriList;
     return rawSantriList.filter(
@@ -87,18 +81,17 @@ export function ProgressDashboard() {
     );
   }, [rawSantriList, selectedHalaqahId]);
 
-  // Auto-select first santri if none selected
   useEffect(() => {
     if (filteredSantriList.length > 0) {
       if (!selectedSantriId || !filteredSantriList.some((s) => s.id_santri === selectedSantriId)) {
         setSelectedSantriId(filteredSantriList[0].id_santri);
+        setSelectedJuz("ALL");
       }
     } else {
       setSelectedSantriId(undefined);
     }
   }, [filteredSantriList, selectedSantriId]);
 
-  // Fetch progress & summary for selected santri
   const { data: summaryData = null, isLoading: isLoadingSummary } =
     useSantriProgressSummary(selectedSantriId);
   const { data: suratList = [], isLoading: isLoadingSurat } =
@@ -106,9 +99,27 @@ export function ProgressDashboard() {
 
   const { backfillMutation } = useProgressMutations(selectedSantriId);
 
+  const juzBreakdown = useMemo(() => {
+    if (summaryData?.summary.juz_breakdown && summaryData.summary.juz_breakdown.length === 30) {
+      return summaryData.summary.juz_breakdown;
+    }
+    return buildClientJuzBreakdown(suratList, summaryData?.summary.daftar_juz_selesai || []);
+  }, [summaryData, suratList]);
+
   const handleOpenSurahDetail = (surah: SurahProgressItem) => {
     setSelectedSurah(surah);
     setModalOpen(true);
+  };
+
+  const handleCopySummary = async () => {
+    if (!summaryData) return;
+    const text = buildShareableProgressSummary(summaryData, activeSekolah?.nama_sekolah);
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success("Ringkasan progres berhasil disalin ke clipboard");
+    } catch {
+      toast.error("Tidak dapat menyalin ringkasan secara otomatis");
+    }
   };
 
   const handleBackfill = async () => {
@@ -128,51 +139,25 @@ export function ProgressDashboard() {
     }
   };
 
-  const currentSantri = filteredSantriList.find((s) => s.id_santri === selectedSantriId);
-
   return (
-    <div className="w-full space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0">
-            Progress Hafalan <Term code="SANTRI" />
-          </h3>
-          <p className="text-sm text-muted-foreground mt-1 mb-0">
-            Visualisasi peta capaian hafalan 30 Juz dan 114 surat Al-Quran per <Term code="SANTRI" />.
-          </p>
-        </div>
+    <div className="w-full space-y-5">
+      <div className="space-y-5 print:hidden">
+        {/* Header with inline Halaqah & Santri selectors matching FigCraft Page 03 */}
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+          <div className="space-y-3 min-w-0">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#09090B] dark:text-foreground">
+              Peta Progres Al-Qur&rsquo;an
+            </h1>
 
-        {/* Action: Sinkronkan dari Setoran */}
-        {selectedSantriId && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setBackfillConfirmOpen(true)}
-            disabled={isBackfilling}
-            className="gap-2 shadow-sm self-start sm:self-auto"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isBackfilling ? "animate-spin" : ""}`} />
-            Sinkronkan Setoran
-          </Button>
-        )}
-      </div>
-
-      {/* Filter Bar: Halaqah & Santri */}
-      <Card className="border-border/60 shadow-sm">
-        <CardContent className="p-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 items-center">
-            {/* Halaqah Filter */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                <Users className="h-3.5 w-3.5" />
-                Pilih <Term code="HALAQAH" />
-              </label>
+            <div className="flex flex-wrap items-center gap-2.5">
               <Select
                 value={selectedHalaqahId}
                 onValueChange={(val) => setSelectedHalaqahId(val)}
               >
-                <SelectTrigger className="h-9 text-xs">
+                <SelectTrigger
+                  aria-label={`Pilih ${labelHalaqah}`}
+                  className="h-9 w-auto min-w-[160px] rounded-lg bg-white dark:bg-card border-[#E4E4E7] dark:border-border text-xs font-medium text-[#09090B] dark:text-foreground"
+                >
                   <SelectValue placeholder={`Semua ${labelHalaqah}`} />
                 </SelectTrigger>
                 <SelectContent>
@@ -184,98 +169,109 @@ export function ProgressDashboard() {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
 
-            {/* Santri Filter */}
-            <div className="space-y-1.5 sm:col-span-1 md:col-span-2">
-              <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                <BookOpen className="h-3.5 w-3.5" />
-                Pilih <Term code="SANTRI" />
-              </label>
               <Select
                 value={selectedSantriId?.toString() || ""}
-                onValueChange={(val) => setSelectedSantriId(Number(val))}
+                onValueChange={(val) => {
+                  setSelectedSantriId(Number(val));
+                  setSelectedJuz("ALL");
+                }}
                 disabled={isLoadingSantri || filteredSantriList.length === 0}
               >
-                <SelectTrigger className="h-9 text-xs font-medium">
-                  <SelectValue placeholder={isLoadingSantri ? `Memuat data ${labelSantri.toLowerCase()}...` : `Pilih ${labelSantri}`} />
+                <SelectTrigger
+                  aria-label={`Pilih ${labelSantri}`}
+                  className="h-9 w-auto min-w-[210px] rounded-lg bg-white dark:bg-card border-[#E4E4E7] dark:border-border text-xs font-semibold text-[#09090B] dark:text-foreground"
+                >
+                  <SelectValue
+                    placeholder={
+                      isLoadingSantri
+                        ? `Memuat data ${labelSantri.toLowerCase()}...`
+                        : `Pilih ${labelSantri}`
+                    }
+                  />
                 </SelectTrigger>
                 <SelectContent className="max-h-[300px]">
                   {filteredSantriList.map((s) => (
                     <SelectItem key={s.id_santri} value={s.id_santri.toString()}>
-                      {s.nama_santri} {s.nomor_induk_santri ? `(${s.nomor_induk_santri})` : ""}
+                      {s.nama_santri}
+                      {s.nomor_induk_santri ? ` (${s.nomor_induk_santri})` : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Main Content */}
-      {!selectedSantriId ? (
-        <Card className="p-12 text-center space-y-3 border-dashed">
-          <BookOpen className="h-10 w-10 text-muted-foreground mx-auto opacity-50" />
-          <p className="text-sm font-semibold text-muted-foreground">
-            Pilih seorang <Term code="SANTRI" /> untuk melihat peta progres hafalannya.
-          </p>
-        </Card>
-      ) : (
-        <div className="space-y-6">
-          {/* Overview Metric Cards */}
-          <ProgressOverviewCards
-            summaryData={summaryData}
-            isLoading={isLoadingSummary}
-          />
-
-          {/* Visual Tabs: Quran Grid vs Charts */}
-          <Tabs defaultValue="grid" className="w-full space-y-4">
-            <div className="flex items-center justify-between border-b pb-2">
-              <TabsList className="h-9">
-                <TabsTrigger value="grid" className="gap-1.5 text-xs">
-                  <BookOpen className="h-3.5 w-3.5" />
-                  Peta 114 Surat
-                </TabsTrigger>
-                <TabsTrigger value="charts" className="gap-1.5 text-xs">
-                  <BarChart3 className="h-3.5 w-3.5" />
-                  Grafik & Capaian 30 Juz
-                </TabsTrigger>
-              </TabsList>
-
-              {currentSantri && (
-                <div className="text-xs text-muted-foreground hidden sm:block">
-                  Santri: <span className="font-semibold text-foreground">{currentSantri.nama_santri}</span>
-                </div>
+          {selectedSantriId && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {summaryData && (
+                <>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleCopySummary()}
+                    className="h-9 rounded-lg bg-white dark:bg-card border-[#E4E4E7] dark:border-border text-xs font-medium text-[#09090B] dark:text-foreground"
+                  >
+                    Salin Ringkasan
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => window.print()}
+                    className="h-9 rounded-lg bg-white dark:bg-card border-[#E4E4E7] dark:border-border text-xs font-medium text-[#09090B] dark:text-foreground"
+                  >
+                    Cetak A4
+                  </Button>
+                </>
               )}
+              <Button
+                size="sm"
+                onClick={() => setBackfillConfirmOpen(true)}
+                disabled={isBackfilling}
+                className="h-9 rounded-lg bg-[#336400] hover:bg-[#285000] text-white text-xs font-semibold gap-1.5"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${isBackfilling ? "animate-spin" : ""}`} />
+                Sinkronkan
+              </Button>
             </div>
-
-            <TabsContent value="grid" className="space-y-4 pt-1">
-              <Card className="border-border/60 shadow-sm">
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-base">Peta Status 114 Surat Al-Quran</CardTitle>
-                  <CardDescription className="text-xs">
-                    Klik pada kotak surat untuk melihat rincian atau mengubah status hafalan secara manual.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <QuranProgressGrid
-                    suratList={suratList}
-                    isLoading={isLoadingSurat}
-                    onSelectSurah={handleOpenSurahDetail}
-                  />
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="charts" className="space-y-4 pt-1">
-              <ProgressChart summaryData={summaryData} />
-            </TabsContent>
-          </Tabs>
+          )}
         </div>
+
+        {!selectedSantriId ? (
+          <div className="rounded-xl border border-dashed border-[#E4E4E7] dark:border-border bg-white dark:bg-card p-12 text-center space-y-3">
+            <BookOpen className="h-10 w-10 text-[#52525B] mx-auto opacity-50" aria-hidden="true" />
+            <p className="text-sm font-semibold text-[#52525B] dark:text-muted-foreground">
+              Pilih seorang <Term code="SANTRI" /> untuk melihat peta progres hafalannya.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            <ProgressOverviewCards
+              summaryData={summaryData}
+              isLoading={isLoadingSummary}
+            />
+
+            <QuranProgressGrid
+              suratList={suratList}
+              isLoading={isLoadingSurat}
+              onSelectSurah={handleOpenSurahDetail}
+              juzBreakdown={juzBreakdown}
+              selectedJuz={selectedJuz}
+              onSelectJuz={setSelectedJuz}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Print-only A4 Summary */}
+      {summaryData && (
+        <ProgressPrintSummary
+          summaryData={summaryData}
+          juzBreakdown={juzBreakdown}
+          sekolahName={activeSekolah?.nama_sekolah}
+        />
       )}
 
-      {/* Edit Surah Progress Modal */}
       <UpdateSurahProgressModal
         open={modalOpen}
         onOpenChange={setModalOpen}
@@ -283,7 +279,6 @@ export function ProgressDashboard() {
         santriId={selectedSantriId}
       />
 
-      {/* Confirm Backfill Dialog */}
       <AlertDialog
         open={backfillConfirmOpen}
         onOpenChange={setBackfillConfirmOpen}
@@ -298,6 +293,7 @@ export function ProgressDashboard() {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isBackfilling}>Batal</AlertDialogCancel>
             <AlertDialogAction
+              className="bg-[#336400] hover:bg-[#285000] text-white"
               onClick={(e) => {
                 e.preventDefault();
                 void handleBackfill();

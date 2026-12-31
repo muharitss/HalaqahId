@@ -57,13 +57,15 @@ export function useSantriDetail() {
   const [viewDate, setViewDate] = useState<Date>(new Date());
   const month = viewDate.getMonth() + 1;
   const year = viewDate.getFullYear();
-  const { data, isLoading, isError, error: rawError, refetch } = useSantriDetailQuery(
-    slug,
-    id,
-    month,
-    year,
-    token || undefined
-  );
+  const {
+    data,
+    isLoading,
+    isFetching,
+    dataUpdatedAt,
+    isError,
+    error: rawError,
+    refetch,
+  } = useSantriDetailQuery(slug, id, month, year, token || undefined);
 
   const daysInMonth = useMemo(() => {
     return eachDayOfInterval({
@@ -106,6 +108,9 @@ export function useSantriDetail() {
     setToken: updateToken,
     data,
     loading: isLoading,
+    isFetching,
+    dataUpdatedAt,
+    isError,
     error,
     isAuthError,
     viewDate,

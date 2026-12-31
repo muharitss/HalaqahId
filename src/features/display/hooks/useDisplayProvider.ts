@@ -46,7 +46,10 @@ export function useDisplayProvider() {
     });
   };
 
-  const { data, isLoading, error, refetch } = useSantriList(slug, token || undefined);
+  const { data, isLoading, isFetching, dataUpdatedAt, error, refetch } = useSantriList(
+    slug,
+    token || undefined
+  );
 
   const santriList = useMemo((): DisplaySantri[] => {
     return Array.isArray(data) ? data : [];
@@ -62,6 +65,8 @@ export function useDisplayProvider() {
     setToken: updateToken,
     santriList,
     isLoading,
+    isFetching,
+    dataUpdatedAt,
     error,
     refreshSantri,
   };

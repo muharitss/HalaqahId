@@ -1,22 +1,43 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { GitBranch, Plus, Pencil, Trash2, ArrowDown, Loader2, ExternalLink, AlertCircle } from "lucide-react";
+import { format } from "date-fns";
+import { id as idLocale } from "date-fns/locale";
+import {
+  Plus,
+  Pencil,
+  Trash2,
+  Loader2,
+  ExternalLink,
+  AlertCircle,
+  Search,
+  ChevronUp,
+} from "lucide-react";
 import { evaluasiService, type SanadItem } from "../api/evaluasiService";
 import { santriService } from "@/features/santri/api/services/santriService";
 import { getErrorMessage } from "@/utils/error";
 import {
+  buildVisibleSanadRows,
+  filterSanadItems,
+  parseSanadChain,
+  type SanadNodeRole,
+} from "../utils/sanadChain";
+import {
   SubscriptionPaywallBanner,
   extractSubscriptionError,
 } from "@/components/custom/SubscriptionPaywallBanner";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -35,12 +56,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-function parseSanadChain(raw: string): string[] {
-  return raw
-    .split(/\n|->|→|»/g)
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
+const COLLAPSE_THRESHOLD = 8;
 
 function isSafeHttpsUrl(url?: string | null): url is string {
   if (!url) return false;
@@ -51,9 +67,30 @@ function isSafeHttpsUrl(url?: string | null): url is string {
   }
 }
 
+const ROLE_BADGE_META: Record<
+  Exclude<SanadNodeRole, "PERIWAYAT">,
+  { label: string; className: string }
+> = {
+  SUMBER: {
+    label: "Sumber Sanad",
+    className: "bg-[#336400] text-white",
+  },
+  GURU: {
+    label: "Mujiz Lembaga",
+    className: "bg-[#F4F4F5] border border-[#E4E4E7] text-[#09090B]",
+  },
+  SANTRI: {
+    label: "Penerima Sanad",
+    className: "bg-[#336400] text-white",
+  },
+};
+
 export default function SanadPage() {
   const queryClient = useQueryClient();
   const [selectedSantriId, setSelectedSantriId] = useState<string>("");
+  const [search, setSearch] = useState("");
+  const [qiraatFilter, setQiraatFilter] = useState("ALL");
+  const [expandedIds, setExpandedIds] = useState<Record<number, boolean>>({});
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<SanadItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<SanadItem | null>(null);
@@ -88,6 +125,32 @@ export default function SanadPage() {
   });
 
   const paywallInfo = extractSubscriptionError(sanadError);
+
+  const qiraatOptions = useMemo(() => {
+    return Array.from(
+      new Set(sanadList.map((s) => s.qiraat).filter((v): v is string => Boolean(v)))
+    ).sort();
+  }, [sanadList]);
+
+  const filteredSanad = useMemo(
+    () => filterSanadItems(sanadList, { search, qiraat: qiraatFilter }),
+    [sanadList, search, qiraatFilter]
+  );
+
+  const activeSummaryPill = useMemo(() => {
+    const first = filteredSanad[0] || sanadList[0];
+    if (!first) return null;
+    const parts = [
+      first.qiraat ? `Riwayat ${first.qiraat}` : null,
+      first.jalur_riwayat ? `Thariq ${first.jalur_riwayat}` : null,
+    ].filter(Boolean);
+    return parts.length > 0 ? parts.join(" · ") : null;
+  }, [filteredSanad, sanadList]);
+
+  const formParsedNodes = useMemo(
+    () => parseSanadChain(form.rantai_sanad),
+    [form.rantai_sanad]
+  );
 
   const saveMutation = useMutation({
     mutationFn: () => {
@@ -151,41 +214,67 @@ export default function SanadPage() {
     setModalOpen(true);
   };
 
+  const toggleExpand = (id: number) => {
+    setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const hasSearch = Boolean(search.trim());
+
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-5">
+    <div className="space-y-5">
+      {/* Header matching FigCraft Page 06 */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 print:hidden">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <GitBranch className="h-6 w-6 text-primary" />
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#09090B] dark:text-foreground">
             Silsilah &amp; Sanad Al-Qur&rsquo;an
           </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Dokumentasi mata rantai sanad qira&rsquo;at yang bersambung hingga santri.
+          <p className="text-sm text-[#52525B] dark:text-muted-foreground mt-1">
+            Penelusuran mata rantai periwayatan bacaan Al-Qur&rsquo;an yang bersambung hingga Rasulullah ﷺ.
           </p>
         </div>
 
-        <Button size="sm" disabled={!activeSantriId} onClick={() => openModal()}>
-          <Plus className="h-4 w-4 mr-1.5" /> Catat Sanad
-        </Button>
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {sanadList.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => window.print()}
+              className="h-9 rounded-lg bg-white dark:bg-card border-[#E4E4E7] dark:border-border text-xs font-medium"
+            >
+              Cetak Silsilah
+            </Button>
+          )}
+          <Button
+            size="sm"
+            disabled={!activeSantriId}
+            onClick={() => openModal()}
+            className="h-9 rounded-lg bg-[#336400] hover:bg-[#285000] text-white text-xs font-semibold"
+          >
+            <Plus className="h-4 w-4 mr-1.5" /> Catat Sanad
+          </Button>
+        </div>
       </div>
 
       {paywallInfo ? (
-        <SubscriptionPaywallBanner title="Modul Sanad Memerlukan Paket Aktif" errorInfo={paywallInfo} />
+        <SubscriptionPaywallBanner
+          title="Modul Sanad Memerlukan Paket Aktif"
+          errorInfo={paywallInfo}
+        />
       ) : (
-        <Card>
-          <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-base">Daftar Sanad Santri</CardTitle>
-              <CardDescription className="text-xs">
-                Pilih santri untuk melihat dan memperbarui rantai silsilah sanad.
-              </CardDescription>
-            </div>
-            <div className="w-full sm:w-72">
+        <div className="space-y-5">
+          {/* Toolbar Row: Santri, Riwayat Pill, Qiraat Filter & Search */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 print:hidden">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Select
                 value={activeSantriId ? String(activeSantriId) : ""}
                 onValueChange={setSelectedSantriId}
               >
-                <SelectTrigger><SelectValue placeholder="Pilih santri..." /></SelectTrigger>
+                <SelectTrigger
+                  aria-label="Pilih santri"
+                  className="h-9 w-auto min-w-[180px] rounded-lg bg-white dark:bg-card border-[#E4E4E7] dark:border-border text-xs font-semibold"
+                >
+                  <SelectValue placeholder="Pilih santri..." />
+                </SelectTrigger>
                 <SelectContent>
                   {santriList.map((s) => (
                     <SelectItem key={s.id_santri} value={String(s.id_santri)}>
@@ -194,88 +283,304 @@ export default function SanadPage() {
                   ))}
                 </SelectContent>
               </Select>
+
+              {activeSummaryPill && (
+                <span className="inline-flex items-center rounded-full bg-[#E2F6D4] px-3.5 py-1.5 text-xs font-semibold text-[#336400]">
+                  {activeSummaryPill}
+                </span>
+              )}
+
+              {qiraatOptions.length > 1 && (
+                <Select value={qiraatFilter} onValueChange={setQiraatFilter}>
+                  <SelectTrigger
+                    aria-label="Filter qiraat"
+                    className="h-9 w-auto min-w-[160px] rounded-lg bg-white dark:bg-card border-[#E4E4E7] dark:border-border text-xs font-medium"
+                  >
+                    <SelectValue placeholder="Semua Qiraat" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ALL">Semua Qiraat</SelectItem>
+                    {qiraatOptions.map((q) => (
+                      <SelectItem key={q} value={q}>
+                        {q}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {sanadError && (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription className="flex items-center justify-between gap-2 text-xs">
-                  <span>{getErrorMessage(sanadError, "Gagal memuat data sanad")}</span>
-                  <Button variant="outline" size="sm" onClick={() => refetch()}>
-                    Coba Lagi
-                  </Button>
-                </AlertDescription>
-              </Alert>
+
+            {sanadList.length > 0 && (
+              <div className="relative w-full md:w-72">
+                <Search
+                  className={`absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 ${
+                    hasSearch ? "text-[#92400E]" : "text-[#52525B]"
+                  }`}
+                  aria-hidden="true"
+                />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari nama ulama atau periwayat..."
+                  aria-label="Cari silsilah sanad"
+                  className={`pl-9 h-9 rounded-lg text-xs bg-white dark:bg-card transition-colors ${
+                    hasSearch
+                      ? "border-[#D97706] ring-1 ring-[#D97706]/30 text-[#92400E] font-semibold focus-visible:ring-[#D97706]/40"
+                      : "border-[#E4E4E7] dark:border-border"
+                  }`}
+                />
+              </div>
             )}
-            {isLoading ? (
-              <div className="py-10 flex items-center justify-center gap-2 text-muted-foreground text-sm">
-                <Loader2 className="h-4 w-4 animate-spin" /> Memuat silsilah sanad...
-              </div>
-            ) : sanadError ? null : sanadList.length === 0 ? (
-              <div className="py-10 text-center text-xs text-muted-foreground border rounded-md border-dashed">
-                Belum ada catatan sanad untuk santri ini.
-              </div>
-            ) : (
-              sanadList.map((item) => {
-                const nodes = parseSanadChain(item.rantai_sanad);
-                return (
-                  <div key={item.id_sanad} className="rounded-lg border p-4 space-y-4">
-                    <div className="flex items-start justify-between gap-2 flex-wrap">
-                      <div>
-                        <h3 className="font-semibold text-base">{item.nama_sanad}</h3>
-                        <div className="flex items-center gap-2 mt-1 flex-wrap">
-                          {item.qiraat && <Badge variant="secondary">{item.qiraat}</Badge>}
-                          {item.jalur_riwayat && <Badge variant="outline">{item.jalur_riwayat}</Badge>}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-1">
+          </div>
+
+          {sanadError && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription className="flex items-center justify-between gap-2 text-xs">
+                <span>{getErrorMessage(sanadError, "Gagal memuat data sanad")}</span>
+                <Button variant="outline" size="sm" onClick={() => refetch()}>
+                  Coba Lagi
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {isLoading ? (
+            <div className="rounded-xl border border-[#E4E4E7] bg-white py-12 flex items-center justify-center gap-2 text-[#52525B] text-sm">
+              <Loader2 className="h-4 w-4 animate-spin text-[#336400]" />
+              Memuat silsilah sanad...
+            </div>
+          ) : sanadError ? null : sanadList.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#E4E4E7] bg-white dark:bg-card py-12 text-center text-xs text-[#52525B]">
+              Belum ada catatan sanad untuk santri ini.
+            </div>
+          ) : filteredSanad.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#E4E4E7] bg-white dark:bg-card py-10 text-center text-xs text-[#52525B]">
+              Tidak ada silsilah sanad yang cocok dengan pencarian atau filter.
+            </div>
+          ) : (
+            filteredSanad.map((item) => {
+              const nodes = parseSanadChain(item.rantai_sanad, item.guru?.name);
+              const isExpanded = Boolean(expandedIds[item.id_sanad]);
+              const rows = buildVisibleSanadRows(nodes, {
+                expanded: isExpanded,
+                search,
+                collapseThreshold: COLLAPSE_THRESHOLD,
+              });
+
+              const formattedDate = item.tanggal_diberikan
+                ? format(new Date(item.tanggal_diberikan), "dd MMMM yyyy", {
+                    locale: idLocale,
+                  })
+                : null;
+
+              return (
+                <section
+                  key={item.id_sanad}
+                  className="rounded-xl border border-[#E4E4E7] dark:border-border bg-white dark:bg-card p-5 sm:p-6 space-y-5"
+                >
+                  {/* Lineage Card Header */}
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-base sm:text-lg font-bold text-[#09090B] dark:text-foreground tabular-nums">
+                      {item.nama_sanad} · {nodes.length} Generasi Bersambung
+                    </h2>
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#E2F6D4] px-3 py-1 text-xs font-semibold text-[#336400]">
+                        <span aria-hidden="true">✓</span> Terverifikasi Lembaga
+                      </span>
+
+                      <div className="flex items-center gap-0.5 print:hidden">
                         {isSafeHttpsUrl(item.file_sanad_url) && (
-                          <Button asChild variant="ghost" size="icon" className="h-8 w-8" title="Lihat Dokumen Sanad">
-                            <a href={item.file_sanad_url} target="_blank" rel="noopener noreferrer">
+                          <Button
+                            asChild
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-[#52525B] hover:text-[#09090B]"
+                            title="Lihat Dokumen Sanad"
+                          >
+                            <a
+                              href={item.file_sanad_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              aria-label="Buka dokumen sanad"
+                            >
                               <ExternalLink className="h-3.5 w-3.5" />
                             </a>
                           </Button>
                         )}
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openModal(item)}>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 text-[#52525B] hover:text-[#09090B]"
+                          aria-label="Edit sanad"
+                          onClick={() => openModal(item)}
+                        >
                           <Pencil className="h-3.5 w-3.5" />
                         </Button>
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 text-destructive"
+                          className="h-8 w-8 text-[#991B1B] hover:bg-[#FEF2F2]"
+                          aria-label="Hapus sanad"
                           onClick={() => setDeleteTarget(item)}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       </div>
                     </div>
-
-                    <div className="rounded-md bg-muted/30 p-3 space-y-2">
-                      {nodes.map((node, idx) => (
-                        <div key={`${item.id_sanad}-node-${idx}`} className="flex flex-col items-start">
-                          <div className="px-3 py-1.5 rounded-md border bg-card text-xs font-medium flex items-center gap-2">
-                            <span className="text-[10px] font-mono text-muted-foreground">#{idx + 1}</span>
-                            <span>{node}</span>
-                          </div>
-                          {idx < nodes.length - 1 && (
-                            <ArrowDown className="h-3.5 w-3.5 text-muted-foreground ml-4 my-1" />
-                          )}
-                        </div>
-                      ))}
-                    </div>
-
-                    {item.keterangan && (
-                      <p className="text-xs text-muted-foreground">{item.keterangan}</p>
-                    )}
                   </div>
-                );
-              })
-            )}
-          </CardContent>
-        </Card>
+
+                  {/* Vertical Connected Spine */}
+                  <div className="relative space-y-3">
+                    <div
+                      aria-hidden="true"
+                      className="absolute left-[17px] top-4 bottom-4 w-px bg-[#E4E4E7] dark:bg-border"
+                    />
+
+                    {rows.map((row, rowIdx) => {
+                      if (row.kind === "collapsed") {
+                        return (
+                          <div
+                            key={`${item.id_sanad}-collapsed-${rowIdx}`}
+                            className="relative pl-13 py-1 print:hidden"
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleExpand(item.id_sanad)}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-[#F4F4F5] dark:bg-muted border border-[#E4E4E7] dark:border-border px-4 py-1.5 text-xs font-medium text-[#52525B] dark:text-muted-foreground hover:text-[#09090B] hover:border-[#52525B] transition-colors cursor-pointer tabular-nums"
+                            >
+                              <span aria-hidden="true">···</span>
+                              <span>
+                                {row.count} generasi periwayat bersambung · Tampilkan semua ({row.count})
+                              </span>
+                              <span aria-hidden="true">···</span>
+                            </button>
+                          </div>
+                        );
+                      }
+
+                      const { node, isMatch } = row;
+                      const isEndpoint =
+                        node.role === "SUMBER" || node.role === "SANTRI";
+
+                      const circleClass = isMatch
+                        ? "bg-[#FEF3C7] border-2 border-[#D97706] text-[#92400E]"
+                        : isEndpoint
+                        ? "bg-[#336400] text-white"
+                        : node.role === "GURU"
+                        ? "bg-white dark:bg-card border-2 border-[#5EA500] text-[#336400]"
+                        : "bg-white dark:bg-card border border-[#E4E4E7] dark:border-border text-[#09090B] dark:text-foreground";
+
+                      const cardClass = isMatch
+                        ? "bg-[#FEF3C7] border-[#D97706]"
+                        : isEndpoint
+                        ? "bg-[#E2F6D4] border-[#5EA500]"
+                        : "bg-white dark:bg-card border-[#E4E4E7] dark:border-border";
+
+                      const nameClass = isMatch
+                        ? "text-[#92400E] font-bold"
+                        : "text-[#09090B] dark:text-foreground font-bold";
+
+                      const subline =
+                        node.role === "SANTRI"
+                          ? [
+                              formattedDate ? `Tercatat ${formattedDate}` : null,
+                              item.jalur_riwayat ? `Jalur ${item.jalur_riwayat}` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")
+                          : node.role === "GURU"
+                          ? [
+                              item.qiraat ? `Pemegang Sanad Qiraat ${item.qiraat}` : null,
+                              item.sekolah?.nama_sekolah || null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")
+                          : null;
+
+                      const roleBadge =
+                        node.role !== "PERIWAYAT"
+                          ? ROLE_BADGE_META[node.role]
+                          : null;
+
+                      return (
+                        <div
+                          key={`${item.id_sanad}-gen-${node.generasi}`}
+                          className="relative flex items-center gap-4"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={`h-9 w-9 rounded-full flex items-center justify-center text-xs font-bold tabular-nums shrink-0 z-10 ${circleClass}`}
+                          >
+                            {node.generasi}
+                          </span>
+
+                          <div
+                            className={`flex-1 rounded-xl border px-4 py-3 ${cardClass}`}
+                          >
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className={`text-sm ${nameClass}`}>
+                                {node.nama}
+                              </span>
+                              {roleBadge && (
+                                <span
+                                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${roleBadge.className}`}
+                                >
+                                  {roleBadge.label}
+                                </span>
+                              )}
+                              {isMatch && (
+                                <span className="inline-flex items-center rounded-full bg-[#92400E] text-white px-2.5 py-0.5 text-[11px] font-semibold">
+                                  Cocok pencarian
+                                </span>
+                              )}
+                            </div>
+
+                            {subline && (
+                              <p
+                                className={`text-xs mt-1 tabular-nums ${
+                                  isMatch
+                                    ? "text-[#92400E]"
+                                    : isEndpoint
+                                    ? "text-[#336400]"
+                                    : "text-[#52525B] dark:text-muted-foreground"
+                                }`}
+                              >
+                                {subline}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {nodes.length > COLLAPSE_THRESHOLD && isExpanded && !hasSearch && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 text-xs text-[#52525B] hover:text-[#09090B] print:hidden"
+                      onClick={() => toggleExpand(item.id_sanad)}
+                    >
+                      <ChevronUp className="h-3.5 w-3.5 mr-1" /> Ringkas tampilan
+                    </Button>
+                  )}
+
+                  {item.keterangan && (
+                    <p className="text-xs text-[#52525B] dark:text-muted-foreground border-t border-[#E4E4E7] dark:border-border pt-3">
+                      {item.keterangan}
+                    </p>
+                  )}
+                </section>
+              );
+            })
+          )}
+        </div>
       )}
 
+      {/* Add / Edit Dialog */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent>
           <DialogHeader>
@@ -307,12 +612,19 @@ export default function SanadPage() {
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Rantai Sanad (pisahkan dengan baris baru atau &lsquo;-&gt;&rsquo;)</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs">
+                  Rantai Sanad (pisahkan dengan baris baru atau &lsquo;-&gt;&rsquo;)
+                </Label>
+                <span className="text-[11px] text-[#52525B] tabular-nums">
+                  {formParsedNodes.length} mata rantai terdeteksi
+                </span>
+              </div>
               <Textarea
                 rows={4}
                 value={form.rantai_sanad}
                 onChange={(e) => setForm((p) => ({ ...p, rantai_sanad: e.target.value }))}
-                placeholder="Rasulullah SAW -> Jibril AS -> ... -> Syaikh -> Santri"
+                placeholder="Allah SWT -> Jibril AS -> Rasulullah SAW -> ... -> Syaikh -> Santri"
               />
             </div>
             <div className="space-y-1.5">
@@ -333,10 +645,17 @@ export default function SanadPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setModalOpen(false)}>Batal</Button>
+            <Button variant="outline" onClick={() => setModalOpen(false)}>
+              Batal
+            </Button>
             <Button
-              disabled={!form.nama_sanad.trim() || !form.rantai_sanad.trim() || saveMutation.isPending}
+              disabled={
+                !form.nama_sanad.trim() ||
+                !form.rantai_sanad.trim() ||
+                saveMutation.isPending
+              }
               onClick={() => saveMutation.mutate()}
+              className="bg-[#336400] hover:bg-[#285000] text-white"
             >
               Simpan
             </Button>
@@ -344,12 +663,19 @@ export default function SanadPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={Boolean(deleteTarget)} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+      <AlertDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Hapus Data Sanad?</AlertDialogTitle>
             <AlertDialogDescription>
-              Silsilah sanad <span className="font-semibold text-foreground">{deleteTarget?.nama_sanad}</span> akan dihapus dari catatan santri.
+              Silsilah sanad{" "}
+              <span className="font-semibold text-foreground">
+                {deleteTarget?.nama_sanad}
+              </span>{" "}
+              akan dihapus dari catatan santri.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

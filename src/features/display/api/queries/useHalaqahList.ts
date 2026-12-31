@@ -1,24 +1,24 @@
 import { useQuery } from "@tanstack/react-query";
 import { displayService } from "../services/displayService";
-import { toast } from "sonner";
-import { getErrorMessage } from "@/utils/error";
 
-export function useHalaqahList(slug: string | undefined, token?: string | null) {
+export function useHalaqahList(
+  slug: string | undefined,
+  token?: string | null,
+  refetchInterval: number | false = 60_000
+) {
   return useQuery({
     queryKey: ["display-halaqah-list", slug, token],
     queryFn: async () => {
       if (!slug) return [];
-      try {
-        return await displayService.getHalaqahList(slug, token || undefined);
-      } catch (err: unknown) {
-        console.error("Gagal load daftar halaqah:", err);
-        const status = (err as any)?.response?.status;
-        if (status !== 401 && status !== 403) {
-          toast.error(getErrorMessage(err, "Gagal memuat daftar halaqah"));
-        }
-        throw err;
-      }
+      return await displayService.getHalaqahList(slug, token || undefined);
     },
-    enabled: !!slug,
+    enabled: !!slug && !!token,
+    placeholderData: (prev) => prev,
+    refetchInterval,
+    retry: (failureCount, err) => {
+      const status = (err as { response?: { status?: number } })?.response?.status;
+      if (status === 401 || status === 403 || status === 404) return false;
+      return failureCount < 1;
+    },
   });
 }

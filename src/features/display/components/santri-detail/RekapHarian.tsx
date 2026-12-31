@@ -1,24 +1,55 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getDate, isSameDay, parseISO, format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { MonthSelector } from "../MonthSelector";
-import { CalendarDays } from "lucide-react";
 
-const STATUS_CONFIG = {
-  HADIR: { label: "Hadir", color: "#10b981", bg: "bg-emerald-500", initial: "H", lightBg: "bg-emerald-100 dark:bg-emerald-500/20", text: "text-emerald-700 dark:text-emerald-400" },
-  IZIN: { label: "Izin", color: "#3b82f6", bg: "bg-blue-500", initial: "I", lightBg: "bg-blue-100 dark:bg-blue-500/20", text: "text-blue-700 dark:text-blue-400" },
-  SAKIT: { label: "Sakit", color: "#f59e0b", bg: "bg-amber-500", initial: "S", lightBg: "bg-amber-100 dark:bg-amber-500/20", text: "text-amber-700 dark:text-amber-400" },
-  TERLAMBAT: { label: "Terlambat", color: "#f97316", bg: "bg-orange-500", initial: "T", lightBg: "bg-orange-100 dark:bg-orange-500/20", text: "text-orange-700 dark:text-orange-400" },
-  ALFA: { label: "Alfa", color: "#ef4444", bg: "bg-red-500", initial: "A", lightBg: "bg-red-100 dark:bg-red-500/20", text: "text-red-700 dark:text-red-400" },
+const STATUS_STYLE: Record<
+  string,
+  {
+    label: string;
+    symbol: string;
+    cell: string;
+    todayCell: string;
+  }
+> = {
+  HADIR: {
+    label: "Hadir",
+    symbol: "✓",
+    cell: "bg-[#E2F6D4] border-[#5EA500] text-[#336400]",
+    todayCell: "bg-[#336400] border-[#336400] text-white",
+  },
+  IZIN: {
+    label: "Izin",
+    symbol: "◐",
+    cell: "bg-[#FEF3C7] border-[#D97706] text-[#92400E]",
+    todayCell: "bg-[#FEF3C7] border-[#92400E] text-[#92400E]",
+  },
+  SAKIT: {
+    label: "Sakit",
+    symbol: "◐",
+    cell: "bg-[#FEF3C7] border-[#D97706] text-[#92400E]",
+    todayCell: "bg-[#FEF3C7] border-[#92400E] text-[#92400E]",
+  },
+  TERLAMBAT: {
+    label: "Terlambat",
+    symbol: "◐",
+    cell: "bg-[#FEF3C7] border-[#D97706] text-[#92400E]",
+    todayCell: "bg-[#FEF3C7] border-[#92400E] text-[#92400E]",
+  },
+  ALFA: {
+    label: "Alfa",
+    symbol: "✕",
+    cell: "bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]",
+    todayCell: "bg-[#FEF2F2] border-[#991B1B] text-[#991B1B]",
+  },
 };
 
 interface AbsensiEntry {
   id_absensi: number;
   tanggal: string;
   status: string;
-  keterangan: string;
+  keterangan?: string;
 }
 
 interface RekapHarianProps {
@@ -36,104 +67,127 @@ export function RekapHarian({
   viewDate,
   onViewDateChange,
 }: RekapHarianProps) {
-  const stats = daysInMonth.reduce((acc, date) => {
-    const record = riwayatAbsensi.find(r => isSameDay(parseISO(r.tanggal), date));
-    if (record && record.status in STATUS_CONFIG) {
-      acc[record.status as keyof typeof STATUS_CONFIG]++;
-    }
-    return acc;
-  }, { HADIR: 0, IZIN: 0, SAKIT: 0, TERLAMBAT: 0, ALFA: 0 });
+  const counts = daysInMonth.reduce(
+    (acc, date) => {
+      const record = riwayatAbsensi.find((r) =>
+        isSameDay(parseISO(r.tanggal), date)
+      );
+      if (!record) {
+        acc.EMPTY++;
+      } else if (record.status === "HADIR") {
+        acc.HADIR++;
+      } else if (record.status === "ALFA") {
+        acc.ALFA++;
+      } else if (record.status in STATUS_STYLE) {
+        acc.IZIN_SAKIT++;
+      } else {
+        acc.EMPTY++;
+      }
+      return acc;
+    },
+    { HADIR: 0, IZIN_SAKIT: 0, ALFA: 0, EMPTY: 0 }
+  );
 
-  // Create a 7-column calendar grid
+  // Monday-first 7-column calendar matching FigCraft
   const firstDay = daysInMonth[0];
-  const startDayOfWeek = firstDay.getDay(); // 0=Sun
-  const dayLabels = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+  const startDayOfWeek = firstDay ? (firstDay.getDay() + 6) % 7 : 0;
+  const dayLabels = ["Sn", "Sl", "Rb", "Km", "Jm", "Sb", "Mg"];
 
   return (
-    <Card className="border border-border/60 bg-card shadow-sm lg:col-span-2">
-      <CardHeader className="flex flex-row items-center justify-between pb-3 space-y-0">
-        <CardTitle className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-          <CalendarDays className="h-3.5 w-3.5 text-primary" />
-          Rekap Kehadiran
-        </CardTitle>
+    <section className="rounded-xl border border-[#E4E4E7] dark:border-border bg-white dark:bg-card p-5 space-y-4 lg:col-span-5">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-base font-bold text-[#09090B] dark:text-foreground truncate">
+          Rekap Kehadiran · {format(viewDate, "MMM yyyy", { locale: localeId })}
+        </h2>
         <MonthSelector value={viewDate} onChange={onViewDateChange} />
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {/* Month Label */}
-        <p className="text-sm font-semibold text-foreground">
-          {format(viewDate, "MMMM yyyy", { locale: localeId })}
-        </p>
+      </div>
 
-        {isLoading ? (
-          <div className="grid grid-cols-7 gap-1.5">
-            {Array.from({ length: 35 }).map((_, i) => (
-              <Skeleton key={i} className="h-9 w-full rounded-lg" />
-            ))}
-          </div>
-        ) : (
-          <>
-            {/* Calendar Grid */}
-            <div className="space-y-1.5">
-              {/* Day headers */}
-              <div className="grid grid-cols-7 gap-1.5">
-                {dayLabels.map(d => (
-                  <div key={d} className="h-7 flex items-center justify-center text-[10px] font-semibold text-muted-foreground uppercase">
-                    {d}
-                  </div>
-                ))}
-              </div>
-
-              {/* Calendar cells */}
-              <div className="grid grid-cols-7 gap-1.5">
-                {/* Empty cells for offset */}
-                {Array.from({ length: startDayOfWeek }).map((_, i) => (
-                  <div key={`empty-${i}`} className="h-9" />
-                ))}
-
-                {daysInMonth.map((date) => {
-                  const record = riwayatAbsensi.find(r => isSameDay(parseISO(r.tanggal), date));
-                  const statusKey = record?.status as keyof typeof STATUS_CONFIG | undefined;
-                  const config = statusKey ? STATUS_CONFIG[statusKey] : null;
-                  const isToday = isSameDay(date, new Date());
-
-                  return (
-                    <div
-                      key={date.toString()}
-                      className={cn(
-                        "h-9 rounded-lg flex flex-col items-center justify-center text-[11px] font-semibold transition-all relative",
-                        config
-                          ? `${config.lightBg} ${config.text}`
-                          : "bg-muted/30 text-muted-foreground/40",
-                        isToday && "ring-2 ring-primary/40 ring-offset-1 ring-offset-background"
-                      )}
-                      title={config ? `${config.label}${record?.keterangan ? ` - ${record.keterangan}` : ''}` : undefined}
-                    >
-                      <span className="leading-none">{getDate(date)}</span>
-                      {config && (
-                        <span className="text-[7px] font-bold leading-none mt-0.5 opacity-70">{config.initial}</span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+      {isLoading ? (
+        <div className="grid grid-cols-7 gap-1.5">
+          {Array.from({ length: 35 }).map((_, i) => (
+            <Skeleton key={i} className="h-10 w-full rounded-lg" />
+          ))}
+        </div>
+      ) : (
+        <>
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-7 gap-1.5">
+              {dayLabels.map((d) => (
+                <div
+                  key={d}
+                  className="h-6 flex items-center justify-center text-[11px] font-semibold text-[#52525B] dark:text-muted-foreground"
+                >
+                  {d}
+                </div>
+              ))}
             </div>
 
-            {/* Summary Stats */}
-            <div className="flex flex-wrap gap-3 pt-2 border-t border-border/50">
-              {Object.entries(STATUS_CONFIG).map(([key, config]) => {
-                const count = stats[key as keyof typeof stats];
+            <div className="grid grid-cols-7 gap-1.5">
+              {Array.from({ length: startDayOfWeek }).map((_, i) => (
+                <div key={`empty-${i}`} className="h-10" />
+              ))}
+
+              {daysInMonth.map((date) => {
+                const record = riwayatAbsensi.find((r) =>
+                  isSameDay(parseISO(r.tanggal), date)
+                );
+                const style = record?.status ? STATUS_STYLE[record.status] : null;
+                const isToday = isSameDay(date, new Date());
+
                 return (
-                  <div key={key} className="flex items-center gap-2">
-                    <div className={cn("h-3 w-3 rounded-sm", config.bg)} />
-                    <span className="text-[11px] font-medium text-muted-foreground">{config.label}</span>
-                    <span className="text-[11px] font-bold text-foreground">{count}</span>
+                  <div
+                    key={date.toISOString()}
+                    className={cn(
+                      "h-10 rounded-lg border flex flex-col items-center justify-center text-xs font-semibold tabular-nums transition-colors",
+                      style
+                        ? isToday
+                          ? style.todayCell
+                          : style.cell
+                        : "bg-[#F4F4F5] dark:bg-muted border-transparent text-[#52525B] dark:text-muted-foreground",
+                      isToday && "ring-2 ring-[#336400]/30"
+                    )}
+                    title={
+                      style
+                        ? `${format(date, "dd MMM yyyy", { locale: localeId })}: ${style.label}${record?.keterangan ? ` - ${record.keterangan}` : ""}`
+                        : `${format(date, "dd MMM yyyy", { locale: localeId })}: Tanpa catatan`
+                    }
+                    aria-label={
+                      style
+                        ? `${getDate(date)} ${style.label}`
+                        : `${getDate(date)} tanpa catatan`
+                    }
+                  >
+                    <span className="leading-none">{getDate(date)}</span>
+                    <span
+                      aria-hidden="true"
+                      className="text-[9px] leading-none mt-0.5 font-bold"
+                    >
+                      {style ? style.symbol : "○"}
+                    </span>
                   </div>
                 );
               })}
             </div>
-          </>
-        )}
-      </CardContent>
-    </Card>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 border-t border-[#E4E4E7] dark:border-border text-xs font-medium tabular-nums">
+            <span className="inline-flex items-center gap-1 text-[#336400] dark:text-[#7ccf00]">
+              <span aria-hidden="true">✓</span> Hadir ({counts.HADIR})
+            </span>
+            <span className="inline-flex items-center gap-1 text-[#92400E] dark:text-amber-300">
+              <span aria-hidden="true">◐</span> Izin/Sakit ({counts.IZIN_SAKIT})
+            </span>
+            {counts.ALFA > 0 && (
+              <span className="inline-flex items-center gap-1 text-[#991B1B] dark:text-red-300">
+                <span aria-hidden="true">✕</span> Alfa ({counts.ALFA})
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1 text-[#52525B] dark:text-muted-foreground">
+              <span aria-hidden="true">○</span> Tanpa Catatan ({counts.EMPTY})
+            </span>
+          </div>
+        </>
+      )}
+    </section>
   );
 }

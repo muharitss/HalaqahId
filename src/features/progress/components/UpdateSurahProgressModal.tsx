@@ -90,7 +90,11 @@ export function UpdateSurahProgressModal({
             <span>
               {surah.id_surat}. {surah.nama_latin}
             </span>
-            <span className="font-serif text-primary text-base font-bold">
+            <span
+              dir="rtl"
+              style={{ fontFamily: "'Scheherazade New', 'Amiri', serif" }}
+              className="text-[#336400] dark:text-[#7ccf00] text-xl font-bold"
+            >
               {surah.nama_surat}
             </span>
           </DialogTitle>
@@ -195,7 +199,12 @@ export function UpdateSurahProgressModal({
             >
               Batal
             </Button>
-            <Button type="submit" size="sm" disabled={isSubmitting}>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={isSubmitting}
+              className="bg-[#336400] hover:bg-[#285000] text-white"
+            >
               {isSubmitting ? "Menyimpan..." : "Simpan Perubahan"}
             </Button>
           </DialogFooter>
