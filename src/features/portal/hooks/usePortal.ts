@@ -14,6 +14,7 @@ import {
   usePortalAjukanIzinMutation,
   usePortalMarkPengumumanReadMutation,
   usePortalLearningPlan,
+  usePortalTagihan,
 } from "../api/queries/usePortalQueries";
 
 export function usePortal() {
@@ -35,6 +36,7 @@ export function usePortal() {
   const ajukanIzinMutation = usePortalAjukanIzinMutation();
   const markPengumumanReadMutation = usePortalMarkPengumumanReadMutation();
   const learningPlanQuery = usePortalLearningPlan(isAuthenticated);
+  const tagihanQuery = usePortalTagihan(isAuthenticated);
 
   return {
     // Auth & Session
@@ -94,6 +96,10 @@ export function usePortal() {
     learningPlan: learningPlanQuery.data,
     isLoadingLearningPlan: learningPlanQuery.isLoading,
     refetchLearningPlan: learningPlanQuery.refetch,
+
+    tagihan: tagihanQuery.data,
+    isLoadingTagihan: tagihanQuery.isLoading,
+    refetchTagihan: tagihanQuery.refetch,
   };
 }
 

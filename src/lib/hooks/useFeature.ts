@@ -7,6 +7,7 @@ export const DEFAULT_CORE_FEATURES: Record<string, boolean> = {
   TARGET: true,
   BLOG: true,
   PORTAL_WALI: true,
+  KEUANGAN: true,
 };
 
 /**

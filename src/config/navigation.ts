@@ -38,6 +38,7 @@ import {
   Code2,
   Lock,
   UserCircle,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -440,6 +441,38 @@ export function getNavigationGroups(
                 path: "/kepala-muhafidz/akademik/hari-libur",
                 icon: CalendarOff,
                 keywords: "libur nasional cuti kalender",
+              },
+            ],
+          },
+          {
+            id: "keuangan",
+            label: "Keuangan & SPP",
+            path: "/kepala-muhafidz/keuangan",
+            icon: Wallet,
+            featureCode: "KEUANGAN",
+            permission: "keuangan:view",
+            keywords: "spp syahriah infaq tagihan pembayaran kuitansi beasiswa bendahara",
+            subItems: [
+              {
+                label: "Tagihan & Kas",
+                path: "/kepala-muhafidz/keuangan",
+                icon: Wallet,
+                exact: true,
+                keywords: "dashboard kas masuk tunggakan halaqah generate",
+              },
+              {
+                label: "Verifikasi Transfer",
+                path: "/kepala-muhafidz/keuangan/verifikasi",
+                icon: CheckSquare,
+                permission: ["keuangan:view", "keuangan:verify-payment"],
+                keywords: "bukti transfer tunai cicilan kuitansi antrean",
+              },
+              {
+                label: "Pengaturan & Beasiswa",
+                path: "/kepala-muhafidz/keuangan/pengaturan",
+                icon: Sliders,
+                permission: "keuangan:view",
+                keywords: "tarif jenis tagihan yatim dhuafa diskon saudara rekening qris wa",
               },
             ],
           },

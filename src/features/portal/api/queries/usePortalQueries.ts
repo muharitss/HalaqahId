@@ -21,6 +21,7 @@ export const portalQueryKeys = {
   mutasyabihat: (q?: string) => [...portalQueryKeys.all, "mutasyabihat", q || ""] as const,
   mushafPage: (page: number, mushaf: string) =>
     [...portalQueryKeys.all, "mushaf-page", mushaf, page] as const,
+  tagihan: () => [...portalQueryKeys.all, "tagihan"] as const,
 };
 
 const hasPortalToken = (): boolean => {
@@ -186,5 +187,14 @@ export const usePortalMushafPage = (
     staleTime: Infinity,
     gcTime: 60 * 60 * 1000,
     retry: 2,
+  });
+};
+
+export const usePortalTagihan = (enabled: boolean = true) => {
+  return useQuery({
+    queryKey: portalQueryKeys.tagihan(),
+    queryFn: () => portalService.getTagihan(),
+    enabled: enabled && hasPortalToken(),
+    staleTime: 60 * 1000,
   });
 };

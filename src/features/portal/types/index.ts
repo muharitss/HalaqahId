@@ -580,3 +580,46 @@ export interface PracticeLaunchTarget {
   mode?: LatihanSubMode;
   nonce: number;
 }
+
+export interface PortalTagihanPembayaran {
+  id_pembayaran: number;
+  nomor_kuitansi: string | null;
+  nominal_bayar: number;
+  metode: "TUNAI" | "TRANSFER_MANUAL" | "QRIS" | "VIRTUAL_ACCOUNT";
+  status_verifikasi: "MENUNGGU" | "TERVERIFIKASI" | "DITOLAK" | "DIBATALKAN";
+  bank_pengirim?: string | null;
+  catatan?: string | null;
+  alasan_tolak_atau_void?: string | null;
+  tanggal_bayar: string;
+  diverifikasi_at?: string | null;
+}
+
+export interface PortalTagihanItem {
+  id_tagihan: number;
+  nomor_tagihan: string;
+  judul_tagihan: string;
+  periode_bulan: string | null;
+  jatuh_tempo: string;
+  nominal_awal: number;
+  nominal_potongan: number;
+  nominal_netto: number;
+  total_terbayar: number;
+  sisa_tagihan: number;
+  status: "BEASISWA" | "BELUM_BAYAR" | "MENUNGGU_VERIFIKASI" | "CICILAN" | "LUNAS" | "BATAL";
+  keterangan_potongan: string | null;
+  pembayaran: PortalTagihanPembayaran[];
+}
+
+export interface PortalTagihanResponse {
+  label_spp: string;
+  active_count: number;
+  payment_info: {
+    daftar_rekening_bank: Array<{ bank: string; nomor_rekening: string; atas_nama: string }>;
+    online_payment_enabled: boolean;
+    payment_gateway_provider: string;
+    biaya_admin_ditanggung: string;
+    kontak_bendahara_wa: string | null;
+    nama_bendahara: string;
+  };
+  tagihan: PortalTagihanItem[];
+}

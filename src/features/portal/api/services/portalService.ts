@@ -26,7 +26,9 @@ import type {
   PortalLearningPlan,
   PortalMutasyabihatPair,
   PortalMushafPage,
+  PortalTagihanResponse,
 } from "../../types";
+import type { KuitansiDigital } from "@/features/keuangan/types";
 
 export const PORTAL_TOKEN_KEY = "portal_token";
 export const PORTAL_SESSION_KEY = "portal_session";
@@ -370,6 +372,97 @@ export const portalService = {
       return response.data.data;
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error, `Gagal memuat halaman mushaf ${page}`));
+    }
+  },
+
+  // 14. Tagihan & Pembayaran SPP / Syahriah Santri
+  async getTagihan(): Promise<PortalTagihanResponse> {
+    try {
+      const response = await portalClient.get<GlobalResponse<PortalTagihanResponse>>(
+        "/portal/tagihan"
+      );
+      return (
+        response.data.data || {
+          label_spp: "Syahriah",
+          active_count: 0,
+          payment_info: {
+            daftar_rekening_bank: [],
+            online_payment_enabled: false,
+            payment_gateway_provider: "OFF",
+            biaya_admin_ditanggung: "WALI",
+            kontak_bendahara_wa: null,
+            nama_bendahara: "Bendahara Lembaga",
+          },
+          tagihan: [],
+        }
+      );
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal memuat tagihan santri"));
+    }
+  },
+
+  async createTagihanCheckout(
+    idTagihan: number,
+    payload: { metode: "QRIS" | "VIRTUAL_ACCOUNT"; nominal_bayar?: number }
+  ): Promise<{
+    id_pembayaran: number;
+    payment_ref: string;
+    provider: string;
+    checkout_url: string;
+    payment_token: string;
+    nominal_bayar: number;
+  }> {
+    try {
+      const response = await portalClient.post(`/portal/tagihan/${idTagihan}/checkout`, payload);
+      return response.data.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal membuat tautan pembayaran"));
+    }
+  },
+
+  async createTagihanBuktiUploadUrl(
+    idTagihan: number,
+    payload: { file_name: string; content_type: string }
+  ): Promise<{ url: string; uploadUrl?: string; storageKey: string }> {
+    try {
+      const response = await portalClient.post(
+        `/portal/tagihan/${idTagihan}/bukti-upload-url`,
+        payload
+      );
+      return response.data.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal menyiapkan unggahan bukti transfer"));
+    }
+  },
+
+  async submitTagihanTransferManual(
+    idTagihan: number,
+    payload: {
+      nominal_bayar: number;
+      bukti_transfer_key: string;
+      bank_pengirim?: string;
+      catatan?: string;
+    }
+  ) {
+    try {
+      const response = await portalClient.post(`/portal/tagihan/${idTagihan}/transfer`, payload);
+      return response.data.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal mengirim bukti transfer"));
+    }
+  },
+
+  async getTagihanKuitansi(idPembayaran: number): Promise<KuitansiDigital> {
+    try {
+      const response = await portalClient.get<GlobalResponse<KuitansiDigital>>(
+        `/portal/tagihan/kuitansi/${idPembayaran}`
+      );
+      if (!response.data.data) {
+        throw new Error("Kuitansi tidak ditemukan");
+      }
+      return response.data.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal memuat kuitansi digital"));
     }
   },
 };

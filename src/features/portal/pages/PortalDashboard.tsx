@@ -17,6 +17,7 @@ import {
   Home,
   FileCheck2,
   Check,
+  Wallet,
 } from "lucide-react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -36,6 +37,7 @@ import {
   PortalLatihanMandiri,
   PortalParentDigest,
   PortalIzinView,
+  PortalTagihanView,
 } from "../components";
 import { countUnreadPortalPengumuman } from "../utils/parentDigestUtils";
 import type { LatihanSubMode, PracticeLaunchTarget, SelfPracticeSession } from "../types";
@@ -93,6 +95,9 @@ export function PortalDashboard() {
     isMarkingPengumumanRead,
     learningPlan,
     isLoadingLearningPlan,
+    tagihan,
+    isLoadingTagihan,
+    refetchTagihan,
   } = usePortal();
 
   const unreadPengumumanCount = useMemo(
@@ -240,6 +245,19 @@ export function PortalDashboard() {
             </TabsTrigger>
 
             <TabsTrigger
+              value="tagihan"
+              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5 shrink-0"
+            >
+              <Wallet className="h-3.5 w-3.5" />
+              <span>Tagihan</span>
+              {(tagihan?.active_count || 0) > 0 && (
+                <Badge variant="default" className="px-1.5 py-0 text-[10px] h-4 tabular-nums">
+                  {tagihan?.active_count}
+                </Badge>
+              )}
+            </TabsTrigger>
+
+            <TabsTrigger
               value="belajar"
               className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5 shrink-0"
             >
@@ -335,6 +353,14 @@ export function PortalDashboard() {
               isLoading={isLoadingIzin}
               isSubmitting={isSubmittingIzin}
               onSubmitIzin={ajukanIzin}
+            />
+          </TabsContent>
+
+          <TabsContent value="tagihan" className="mt-0 focus-visible:outline-hidden">
+            <PortalTagihanView
+              data={tagihan}
+              isLoading={isLoadingTagihan}
+              onRefresh={() => void refetchTagihan()}
             />
           </TabsContent>
 

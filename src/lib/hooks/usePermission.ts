@@ -26,6 +26,12 @@ const PERMISSION_ALIASES: Record<string, string[]> = {
   "izin.apply": ["izin:apply", "izin.apply"],
   "izin.view": ["izin:view", "izin.view"],
   "izin.approve": ["izin:approve", "izin.approve"],
+
+  "keuangan.view": ["keuangan:view", "keuangan.view"],
+  "keuangan.manage_billing": ["keuangan:manage-billing", "keuangan.manage_billing"],
+  "keuangan.verify_payment": ["keuangan:verify-payment", "keuangan.verify_payment"],
+  "keuangan.void_payment": ["keuangan:void-payment", "keuangan.void_payment"],
+  "keuangan.export": ["keuangan:export", "keuangan.export"],
 };
 
 /**

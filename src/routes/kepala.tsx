@@ -90,6 +90,15 @@ const ApprovalsPage = lazy(() => import("@/features/ekosistem/pages/ApprovalsPag
 const SubscriptionPage = lazy(() => import("@/features/ekosistem/pages/SubscriptionPage"));
 const DeveloperPage = lazy(() => import("@/features/ekosistem/pages/DeveloperPage"));
 const PrivacyPage = lazy(() => import("@/features/ekosistem/pages/PrivacyPage"));
+const KeuanganDashboardPage = lazy(() =>
+  import("@/features/keuangan/pages/KeuanganDashboardPage")
+);
+const VerifikasiTransferPage = lazy(() =>
+  import("@/features/keuangan/pages/VerifikasiTransferPage")
+);
+const PengaturanKeuanganPage = lazy(() =>
+  import("@/features/keuangan/pages/PengaturanKeuanganPage")
+);
 
 export const kepalaRoutes: RouteObject[] = [
   {
@@ -286,4 +295,28 @@ export const kepalaRoutes: RouteObject[] = [
   { path: "/kepala-muhafidz/subscription", element: <SubscriptionPage /> },
   { path: "/kepala-muhafidz/developer", element: <DeveloperPage /> },
   { path: "/kepala-muhafidz/privacy", element: <PrivacyPage /> },
+  {
+    path: "/kepala-muhafidz/keuangan",
+    element: (
+      <FeatureRouteGuard code="KEUANGAN">
+        <KeuanganDashboardPage />
+      </FeatureRouteGuard>
+    ),
+  },
+  {
+    path: "/kepala-muhafidz/keuangan/verifikasi",
+    element: (
+      <FeatureRouteGuard code="KEUANGAN">
+        <VerifikasiTransferPage />
+      </FeatureRouteGuard>
+    ),
+  },
+  {
+    path: "/kepala-muhafidz/keuangan/pengaturan",
+    element: (
+      <FeatureRouteGuard code="KEUANGAN">
+        <PengaturanKeuanganPage />
+      </FeatureRouteGuard>
+    ),
+  },
 ];

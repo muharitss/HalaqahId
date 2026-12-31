@@ -7,3 +7,4 @@ export * from "./PortalLearningHub";
 export * from "./PortalLatihanMandiri";
 export * from "./PortalParentDigest";
 export * from "./PortalIzinView";
+export * from "./PortalTagihanView";
