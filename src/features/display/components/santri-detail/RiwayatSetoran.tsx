@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 
 interface RiwayatSetoranProps {
   data: SetoranRecord[];
+  tvMode?: boolean;
 }
 
 const KATEGORI_CONFIG: Record<string, { className: string }> = {
@@ -19,7 +20,8 @@ const KATEGORI_CONFIG: Record<string, { className: string }> = {
   BACAAN: { className: "bg-cyan-500/10 text-cyan-700 border-cyan-200 dark:border-cyan-500/30 dark:text-cyan-400" },
 };
 
-export function RiwayatSetoran({ data }: RiwayatSetoranProps) {
+export function RiwayatSetoran({ data, tvMode = false }: RiwayatSetoranProps) {
+  const hasKeterangan = data.some((s) => Boolean(s.keterangan && s.keterangan.trim()));
   return (
     <Card className="border border-border/60 bg-card shadow-sm overflow-hidden">
       <CardHeader className="flex flex-row items-center justify-between py-4 space-y-0">
@@ -45,12 +47,14 @@ export function RiwayatSetoran({ data }: RiwayatSetoranProps) {
                 <TableHead className="text-[10px] font-semibold uppercase tracking-wider h-9 text-muted-foreground">
                   <div className="flex items-center gap-1.5"><Hash className="h-3 w-3" /> Juz / Ayat</div>
                 </TableHead>
-                <TableHead className="text-[10px] font-semibold uppercase tracking-wider h-9 text-muted-foreground">
-                  <div className="flex items-center gap-1.5"><Type className="h-3 w-3" /> Kategori</div>
+                <TableHead className="text-xs font-semibold h-10 text-muted-foreground">
+                  <div className="flex items-center gap-1.5"><Type className="h-3.5 w-3.5" /> Kategori</div>
                 </TableHead>
-                <TableHead className="text-[10px] font-semibold uppercase tracking-wider h-9 text-muted-foreground">
-                  <div className="flex items-center gap-1.5"><FileText className="h-3 w-3" /> Keterangan</div>
-                </TableHead>
+                {hasKeterangan && (
+                  <TableHead className="text-xs font-semibold h-10 text-muted-foreground">
+                    <div className="flex items-center gap-1.5"><FileText className="h-3.5 w-3.5" /> Keterangan</div>
+                  </TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -72,40 +76,44 @@ export function RiwayatSetoran({ data }: RiwayatSetoranProps) {
                         {s.tanggal ? format(parseISO(s.tanggal), "dd MMM yyyy", { locale: localeId }) : "-"}
                       </TableCell>
                       <TableCell className="py-3">
-                        <span className="text-sm font-semibold text-foreground">
+                        <span className={`${tvMode ? "text-base" : "text-sm"} font-semibold text-foreground`}>
                           {s.surat}
                         </span>
                       </TableCell>
                       <TableCell className="py-3">
                         <div className="flex items-center gap-2">
                           {s.juz != null && (
-                            <Badge variant="secondary" className="text-[10px] font-semibold px-2 py-0 h-5 bg-primary/8 text-primary border-0 rounded-md">
+                            <Badge variant="secondary" className="text-xs font-medium px-2 py-0.5 tabular-nums rounded-full">
                               Juz {s.juz}
                             </Badge>
                           )}
-                          <span className="text-[11px] text-muted-foreground font-medium">Ayat {s.ayat}</span>
+                          <span className={`${tvMode ? "text-sm" : "text-xs"} text-muted-foreground font-medium tabular-nums`}>
+                            Ayat {s.ayat}
+                          </span>
                         </div>
                       </TableCell>
                       <TableCell className="py-3">
                         <Badge
                           variant="outline"
                           className={cn(
-                            "text-[10px] font-semibold px-2 py-0.5 uppercase tracking-tight rounded-md",
+                            "text-xs font-medium px-2 py-0.5 rounded-full",
                             kategoriConfig?.className || "bg-muted text-muted-foreground border-border"
                           )}
                         >
                           {kategoriNama || "-"}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-[11px] text-muted-foreground max-w-[200px] truncate py-3">
-                        {s.keterangan || "-"}
-                      </TableCell>
+                      {hasKeterangan && (
+                        <TableCell className="text-xs text-muted-foreground max-w-[200px] truncate py-3">
+                          {s.keterangan || "-"}
+                        </TableCell>
+                      )}
                     </TableRow>
                   );
                 })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-40 text-center">
+                  <TableCell colSpan={hasKeterangan ? 5 : 4} className="h-40 text-center">
                     <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
                       <div className="h-14 w-14 rounded-2xl bg-muted/40 flex items-center justify-center">
                         <BookOpen className="h-7 w-7 opacity-30" />

@@ -1,5 +1,25 @@
 export type StatusProgress = "BELUM" | "PROSES" | "SELESAI" | "LANCAR";
 
+export interface JuzProgressItem {
+  juz: number;
+  status: "BELUM" | "PROSES" | "SELESAI";
+  persentase: number;
+  total_surat: number;
+  total_surat_selesai: number;
+  total_surat_proses: number;
+  total_surat_belum: number;
+}
+
+export interface KhatamProjectionData {
+  status: "KHATAM" | "PROYEKSI_TERSEDIA" | "BELUM_CUKUP_DATA";
+  sumber: "SNAPSHOT" | "SETORAN_30_HARI" | "BELUM_ADA";
+  sisa_halaman: number;
+  halaman_per_hari: number;
+  halaman_per_pekan: number;
+  estimasi_hari: number | null;
+  estimasi_tanggal_khatam: string | null;
+}
+
 export interface SurahProgressItem {
   id_surat: number;
   nama_surat: string;
@@ -7,6 +27,7 @@ export interface SurahProgressItem {
   jumlah_ayat: number;
   tempat_turun: string | null;
   arti: string | null;
+  juz_list?: number[];
   status: StatusProgress;
   persentase: number;
   ayat_terakhir: number | null;
@@ -35,6 +56,8 @@ export interface ProgressSummaryData {
     persentase_keseluruhan: number;
     last_setoran: string | null;
     last_murajaah: string | null;
+    juz_breakdown?: JuzProgressItem[];
+    proyeksi_khatam?: KhatamProjectionData;
   };
 }
 

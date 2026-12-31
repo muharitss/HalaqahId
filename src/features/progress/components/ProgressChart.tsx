@@ -8,20 +8,26 @@ import {
   Tooltip as RechartsTooltip,
   Legend,
 } from "recharts";
-import type { ProgressSummaryData } from "../types";
+import type { JuzProgressItem, ProgressSummaryData } from "../types";
 
 interface ProgressChartProps {
   summaryData: ProgressSummaryData | null;
+  juzBreakdown?: JuzProgressItem[];
+  onSelectJuz?: (juz: number) => void;
 }
 
 const COLORS = {
-  LANCAR: "#0284c7",  // sky-600
-  SELESAI: "#059669", // emerald-600
-  PROSES: "#d97706",  // amber-600
-  BELUM: "#94a3b8",   // slate-400
+  LANCAR: "#0284c7",
+  SELESAI: "#5ea500",
+  PROSES: "#d97706",
+  BELUM: "#a1a1aa",
 };
 
-export function ProgressChart({ summaryData }: ProgressChartProps) {
+export function ProgressChart({
+  summaryData,
+  juzBreakdown = [],
+  onSelectJuz,
+}: ProgressChartProps) {
   const s = summaryData?.summary;
 
   const pieData = useMemo(() => {
@@ -35,22 +41,24 @@ export function ProgressChart({ summaryData }: ProgressChartProps) {
     ].filter((item) => item.value > 0);
   }, [s]);
 
-  // Juz completion array (1 - 30)
-  const completedJuzSet = useMemo(() => {
-    return new Set(s?.daftar_juz_selesai || []);
-  }, [s?.daftar_juz_selesai]);
+  const completedJuzSet = useMemo(() => new Set(s?.daftar_juz_selesai || []), [s?.daftar_juz_selesai]);
+
+  const metaByJuz = useMemo(() => {
+    const map = new Map<number, JuzProgressItem>();
+    for (const item of juzBreakdown) map.set(item.juz, item);
+    return map;
+  }, [juzBreakdown]);
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-      {/* Chart 1: Status Distribution Donut Chart */}
-      <Card className="border-border/60 shadow-sm">
+    <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+      <Card className="md:col-span-5 border-border shadow-sm">
         <CardHeader className="pb-2">
           <CardTitle className="text-sm">Distribusi Status 114 Surat</CardTitle>
           <CardDescription className="text-xs">
             Proporsi tingkat ketuntasan hafalan per kategori status.
           </CardDescription>
         </CardHeader>
-        <CardContent className="h-[240px] flex items-center justify-center">
+        <CardContent className="h-[260px] flex items-center justify-center">
           {pieData.length === 0 ? (
             <div className="text-xs text-muted-foreground">Belum ada data progres hafalan.</div>
           ) : (
@@ -60,9 +68,9 @@ export function ProgressChart({ summaryData }: ProgressChartProps) {
                   data={pieData}
                   cx="50%"
                   cy="50%"
-                  innerRadius={55}
-                  outerRadius={80}
-                  paddingAngle={3}
+                  innerRadius={56}
+                  outerRadius={82}
+                  paddingAngle={2}
                   dataKey="value"
                 >
                   {pieData.map((entry, index) => (
@@ -70,7 +78,7 @@ export function ProgressChart({ summaryData }: ProgressChartProps) {
                   ))}
                 </Pie>
                 <RechartsTooltip
-                  formatter={(val: any) => [`${val} Surat`, "Jumlah"]}
+                  formatter={(val: unknown) => [`${String(val)} Surat`, "Jumlah"]}
                   contentStyle={{
                     borderRadius: "8px",
                     fontSize: "12px",
@@ -91,44 +99,60 @@ export function ProgressChart({ summaryData }: ProgressChartProps) {
         </CardContent>
       </Card>
 
-      {/* Chart 2: 30 Juz Visual Matrix */}
-      <Card className="border-border/60 shadow-sm">
+      <Card className="md:col-span-7 border-border shadow-sm">
         <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Status Ketuntasan 30 Juz</CardTitle>
+          <CardTitle className="text-sm">Peta Ketuntasan 30 Juz</CardTitle>
           <CardDescription className="text-xs">
-            Indikator juz yang sudah diselesaikan secara lengkap (30 Juz Al-Quran).
+            {onSelectJuz
+              ? "Klik kotak juz untuk memfilter daftar surat pada juz tersebut."
+              : "Indikator status capaian pada masing-masing dari 30 Juz Al-Quran."}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-5 sm:grid-cols-6 gap-2 pt-2">
+          <div className="grid grid-cols-5 sm:grid-cols-6 gap-2 pt-1">
             {Array.from({ length: 30 }, (_, i) => i + 1).map((juzNum) => {
-              const isCompleted = completedJuzSet.has(juzNum);
+              const meta = metaByJuz.get(juzNum);
+              const isCompleted = meta ? meta.status === "SELESAI" : completedJuzSet.has(juzNum);
+              const isProses = !isCompleted && meta?.status === "PROSES";
+              const pct = meta ? meta.persentase : isCompleted ? 100 : 0;
+
               return (
-                <div
+                <button
                   key={juzNum}
-                  className={`p-2 rounded-lg text-center border transition-all text-xs font-semibold ${
+                  type="button"
+                  onClick={() => onSelectJuz?.(juzNum)}
+                  className={`p-2 rounded-lg text-center border transition-colors tabular-nums ${
+                    onSelectJuz ? "cursor-pointer hover:border-primary/60" : "cursor-default"
+                  } ${
                     isCompleted
-                      ? "bg-emerald-500/15 border-emerald-400 text-emerald-800 dark:text-emerald-300 font-bold"
-                      : "bg-muted/40 border-border text-muted-foreground"
+                      ? "bg-emerald-50 border-emerald-300 text-emerald-900 dark:bg-emerald-950/30 dark:border-emerald-800 dark:text-emerald-300"
+                      : isProses
+                      ? "bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-950/30 dark:border-amber-800 dark:text-amber-300"
+                      : "bg-card border-border text-muted-foreground"
                   }`}
-                  title={isCompleted ? `Juz ${juzNum}: Selesai Tuntas ✓` : `Juz ${juzNum}: Belum Selesai`}
+                  title={`Juz ${juzNum}: ${isCompleted ? "Selesai Tuntas" : isProses ? `Dalam Proses (${pct}%)` : "Belum Dimulai"}`}
                 >
-                  <div className="text-[10px] opacity-75 font-normal">Juz</div>
-                  <div className="text-sm">{juzNum}</div>
-                </div>
+                  <div className="text-[10px] font-medium opacity-80">
+                    Juz {isCompleted ? "✓" : isProses ? "◐" : "○"}
+                  </div>
+                  <div className="text-sm font-bold leading-tight">{juzNum}</div>
+                  <div className="w-full h-1 bg-muted rounded-full overflow-hidden mt-1">
+                    <div
+                      className={`h-full ${
+                        isCompleted ? "bg-primary" : isProses ? "bg-amber-600" : "bg-transparent"
+                      }`}
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                </button>
               );
             })}
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 text-[11px] text-muted-foreground">
-            <div className="flex items-center gap-1.5">
-              <div className="h-3 w-3 rounded bg-emerald-500/20 border border-emerald-400" />
-              <span>Selesai Tuntas ({completedJuzSet.size})</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="h-3 w-3 rounded bg-muted/50 border border-border" />
-              <span>Belum Selesai ({30 - completedJuzSet.size})</span>
-            </div>
+          <div className="flex flex-wrap items-center justify-end gap-4 pt-3 text-xs text-muted-foreground">
+            <span>✓ Selesai ({juzBreakdown.filter((j) => j.status === "SELESAI").length || completedJuzSet.size})</span>
+            <span>◐ Proses ({juzBreakdown.filter((j) => j.status === "PROSES").length})</span>
+            <span>○ Belum ({juzBreakdown.length > 0 ? juzBreakdown.filter((j) => j.status === "BELUM").length : 30 - completedJuzSet.size})</span>
           </div>
         </CardContent>
       </Card>

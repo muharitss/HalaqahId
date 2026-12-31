@@ -18,7 +18,7 @@ interface AbsensiEntry {
   id_absensi: number;
   tanggal: string;
   status: string;
-  keterangan: string;
+  keterangan?: string;
 }
 
 interface RekapHarianProps {

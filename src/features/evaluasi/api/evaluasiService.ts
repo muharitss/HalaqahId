@@ -190,6 +190,16 @@ export interface IjazahItem {
   penandatangan?: { name: string } | null;
 }
 
+export interface IjazahVerificationLembaga {
+  nama_sekolah: string;
+  nama_singkat?: string | null;
+  logo_url?: string | null;
+  kota?: string | null;
+  jenis_lembaga?: string | null;
+  kepala_sekolah?: string | null;
+  jabatan_kepala?: string | null;
+}
+
 export interface IjazahVerificationResult {
   valid: boolean;
   status_sah: string;
@@ -201,6 +211,35 @@ export interface IjazahVerificationResult {
   tanggal_diterbitkan: string;
   penandatangan?: string | null;
   verification_hash: string;
+  lembaga?: IjazahVerificationLembaga;
+  terverifikasi_pada?: string;
+}
+
+export interface IjazahEligibilityChecklistItem {
+  kode: "UJIAN_LULUS" | "PROGRES_HAFALAN" | "BELUM_DUPLIKAT" | "SANAD_TERCATAT";
+  label: string;
+  terpenuhi: boolean;
+  wajib: boolean;
+  detail: string;
+}
+
+export interface IjazahEligibilityResult {
+  santri: {
+    id_santri: number;
+    nama_santri: string;
+    halaqah: string | null;
+  };
+  siap_terbit: boolean;
+  ringkasan: {
+    total_juz_selesai: number;
+    daftar_juz_selesai: number[];
+    total_surat_selesai: number;
+    total_ujian_lulus: number;
+    ujian_siap_terbit: number;
+    total_ijazah_terbit: number;
+    total_sanad: number;
+  };
+  checklist: IjazahEligibilityChecklistItem[];
 }
 
 export interface SanadItem {
@@ -215,6 +254,8 @@ export interface SanadItem {
   keterangan?: string | null;
   tanggal_diberikan?: string | null;
   santri?: { nama_santri: string };
+  guru?: { id_user: number; name: string; role?: string } | null;
+  sekolah?: { nama_sekolah: string; nama_singkat?: string | null } | null;
 }
 
 export interface HasilUjianItem {
@@ -357,6 +398,13 @@ export const evaluasiService = {
   getSantriIjazahList: async (santriId: number): Promise<IjazahItem[]> => {
     const res = await axiosClient.get<ApiResponse<IjazahItem[]>>(`/santri/${santriId}/ijazah`);
     return res.data.data || [];
+  },
+
+  getIjazahEligibility: async (santriId: number): Promise<IjazahEligibilityResult> => {
+    const res = await axiosClient.get<ApiResponse<IjazahEligibilityResult>>(
+      `/ijazah/eligibility/${santriId}`
+    );
+    return res.data.data;
   },
 
   getIjazahDetail: async (id: number): Promise<IjazahItem> => {

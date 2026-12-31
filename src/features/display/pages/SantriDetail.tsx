@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Helmet } from "react-helmet-async";
+import { useSearchParams } from "react-router-dom";
 import { useSantriDetail } from "../hooks/useSantriDetail";
+import { useDisplayConnection } from "../hooks/useDisplayConnection";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SantriDetailHeader } from "../components/santri-detail/SantriDetailHeader";
 import { ProfileCard } from "../components/santri-detail/ProfileCard";
@@ -86,6 +88,9 @@ const SantriDetail = () => {
     id,
     data,
     loading,
+    isFetching,
+    dataUpdatedAt,
+    isError,
     error,
     isAuthError,
     setToken,
@@ -95,7 +100,23 @@ const SantriDetail = () => {
     chartData,
     refetch,
   } = useSantriDetail();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tvMode = searchParams.get("mode") === "tv";
   const [inputToken, setInputToken] = useState("");
+  const { connectionState } = useDisplayConnection({
+    isFetching: Boolean(isFetching),
+    isError: Boolean(isError),
+    hasData: Boolean(data),
+  });
+
+  const toggleTvMode = () => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (tvMode) next.delete("mode");
+      else next.set("mode", "tv");
+      return next;
+    });
+  };
 
   if (loading) {
     return <DetailSkeleton />;
@@ -145,7 +166,7 @@ const SantriDetail = () => {
     );
   }
 
-  if (error) {
+  if (error && !data) {
     return (
       <div className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
         <Helmet>
@@ -191,19 +212,30 @@ const SantriDetail = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-colors duration-300">
+    <div className="min-h-screen bg-background text-foreground transition-colors">
       <Helmet>
         <meta name="robots" content="noindex, nofollow" />
+        <title>{data.profil.nama_santri} — Layar Tahfidz | HalaqahId</title>
       </Helmet>
-      <SantriDetailHeader santriName={data.profil.nama_santri} />
+      <SantriDetailHeader
+        santriName={data.profil.nama_santri}
+        tvMode={tvMode}
+        onToggleTvMode={toggleTvMode}
+        connectionState={connectionState}
+        lastUpdatedAt={dataUpdatedAt}
+        onRefresh={() => void refetch()}
+      />
 
-      <main className="px-4 md:px-8 py-6 md:py-10">
-        <div className="mx-auto max-w-5xl space-y-6 animate-in fade-in slide-in-from-bottom-3 duration-500">
+      <main className="px-4 md:px-8 py-6 md:py-8">
+        <div className={`mx-auto ${tvMode ? "max-w-7xl" : "max-w-6xl"} space-y-6`}>
           <ProfileCard
             nama={data.profil.nama_santri}
             halaqah={data.profil.nama_halaqah}
             target={data.profil.target}
             muhafiz={data.profil.nama_muhafiz}
+            totalHadir={data.statistik_bulanan?.total_hadir}
+            totalSetoran={data.statistik_bulanan?.total_setoran}
+            tvMode={tvMode}
           />
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -217,7 +249,7 @@ const SantriDetail = () => {
             />
           </div>
 
-          <RiwayatSetoran data={data.riwayat_setoran} />
+          <RiwayatSetoran data={data.riwayat_setoran} tvMode={tvMode} />
         </div>
       </main>
     </div>

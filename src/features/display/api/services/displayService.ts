@@ -1,21 +1,33 @@
 import axiosClient from "@/lib/axiosClient";
-import type { Halaqah } from "@/types/domain/halaqah";
-import type { SetoranRecord, AbsensiRecord, SantriDetailData, DisplaySantri } from "../../types";
+import type {
+  DisplayHalaqah,
+  DisplaySetoran,
+  AbsensiRecord,
+  SantriDetailData,
+  DisplaySantri,
+  PublicDisplayHighlights,
+} from "../../types";
 
 export const displayService = {
+  getHighlights: async (slug: string, token?: string): Promise<PublicDisplayHighlights> => {
+    const config = token ? { headers: { "x-display-token": token } } : undefined;
+    const response = await axiosClient.get(`/display/${slug}/highlights`, config);
+    return response.data.data;
+  },
+
   getSantriList: async (slug: string, token?: string): Promise<DisplaySantri[]> => {
     const config = token ? { headers: { "x-display-token": token } } : undefined;
     const response = await axiosClient.get(`/display/${slug}/santri`, config);
-    return response.data.data; 
+    return response.data.data;
   },
 
-  getSetoranAll: async (slug: string, token?: string): Promise<SetoranRecord[]> => {
+  getSetoranAll: async (slug: string, token?: string): Promise<DisplaySetoran[]> => {
     const config = token ? { headers: { "x-display-token": token } } : undefined;
     const response = await axiosClient.get(`/display/${slug}/setoran/all`, config);
     return response.data.data;
   },
 
-  getHalaqahList: async (slug: string, token?: string): Promise<Halaqah[]> => {
+  getHalaqahList: async (slug: string, token?: string): Promise<DisplayHalaqah[]> => {
     const config = token ? { headers: { "x-display-token": token } } : undefined;
     const response = await axiosClient.get(`/display/${slug}/halaqah`, config);
     return response.data.data;

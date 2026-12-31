@@ -10,7 +10,7 @@ import type {
 export const progressService = {
   getProgressList: async (
     santriId: number,
-    params?: { status?: string; search?: string }
+    params?: { status?: string; search?: string; juz?: number }
   ): Promise<ApiResponse<SurahProgressItem[]>> => {
     const res = await axiosClient.get<ApiResponse<SurahProgressItem[]>>(
       `/santri/${santriId}/progress`,

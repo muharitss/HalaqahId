@@ -12,7 +12,7 @@ export interface DisplayAbsensi {
   id_absensi: number;
   nama_santri: string;
   status: StatusKehadiran;
-  keterangan: string;
+  keterangan?: string;
   tanggal: string;
 }
 
@@ -23,7 +23,7 @@ export interface DisplaySetoran {
   surat: string;
   ayat: string;
   juz: number | null;
-  kategori: KategoriSetoran;
+  kategori: KategoriSetoran | string;
   tanggal: string;
 }
 
@@ -31,6 +31,34 @@ export interface DisplaySantri {
   id_santri: number;
   nama_santri: string;
   nama_halaqah: string;
+}
+
+export interface PublicHighlightConsistentSantri {
+  id_santri: number;
+  nama_santri: string;
+  nama_halaqah: string;
+  hari_aktif: number;
+  total_setoran: number;
+}
+
+export interface PublicHighlightNewJuz {
+  id_santri: number;
+  nama_santri: string;
+  nama_halaqah: string;
+  juz: number;
+  tanggal_tercapai: string;
+}
+
+export interface PublicDisplayHighlights {
+  sekolah: { nama_sekolah: string };
+  periode: { bulan: number; tahun: number };
+  ringkasan_bulan_ini: {
+    total_setoran_bulan_ini: number;
+    total_santri_aktif_setor: number;
+    total_juz_baru_bulan_ini: number;
+  };
+  santri_paling_konsisten: PublicHighlightConsistentSantri[];
+  capaian_juz_baru: PublicHighlightNewJuz[];
 }
 
 export interface DisplaySantriDetail {
@@ -51,7 +79,7 @@ export interface DisplaySantriDetail {
     id_absensi: number;
     tanggal: string;
     status: StatusKehadiran;
-    keterangan: string;
+    keterangan?: string;
   }>;
   riwayat_setoran: Array<{
     id_setoran: number;
@@ -59,8 +87,8 @@ export interface DisplaySantriDetail {
     juz: number | null;
     surat: string;
     ayat: string;
-    kategori: KategoriSetoran;
-    keterangan: string;
+    kategori: KategoriSetoran | string;
+    keterangan?: string;
   }>;
 }
 
@@ -84,6 +112,8 @@ export interface DisplayContextType {
   setToken: (token: string) => void;
   santriList: DisplaySantri[];
   isLoading: boolean;
+  isFetching?: boolean;
+  dataUpdatedAt?: number;
   error?: unknown;
   refreshSantri: () => Promise<void>;
 }

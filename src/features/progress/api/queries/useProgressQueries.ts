@@ -4,7 +4,7 @@ import { progressService } from "../services/progressService";
 export const progressKeys = {
   all: ["progress"] as const,
   santriAll: (santriId: number) => [...progressKeys.all, "santri", santriId] as const,
-  list: (santriId: number, params?: { status?: string; search?: string }) =>
+  list: (santriId: number, params?: { status?: string; search?: string; juz?: number }) =>
     [...progressKeys.santriAll(santriId), "list", params] as const,
   summary: (santriId: number) =>
     [...progressKeys.santriAll(santriId), "summary"] as const,
@@ -12,7 +12,7 @@ export const progressKeys = {
 
 export function useSantriProgressList(
   santriId?: number,
-  params?: { status?: string; search?: string }
+  params?: { status?: string; search?: string; juz?: number }
 ) {
   return useQuery({
     queryKey: santriId
