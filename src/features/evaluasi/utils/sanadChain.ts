@@ -8,6 +8,10 @@ export interface SanadNode {
   role: SanadNodeRole;
 }
 
+export type VisibleSanadRow =
+  | { kind: "node"; node: SanadNode; isMatch: boolean }
+  | { kind: "collapsed"; count: number; startGen: number; endGen: number };
+
 export function parseSanadChain(raw: string, guruName?: string | null): SanadNode[] {
   const parts = (raw || "")
     .split(/\n|->|→|»/g)
@@ -37,6 +41,64 @@ export function parseSanadChain(raw: string, guruName?: string | null): SanadNod
       role,
     };
   });
+}
+
+export function buildVisibleSanadRows(
+  nodes: SanadNode[],
+  options: { expanded: boolean; search?: string; collapseThreshold?: number }
+): VisibleSanadRow[] {
+  const { expanded, search = "", collapseThreshold = 8 } = options;
+  const qLower = search.trim().toLowerCase();
+
+  const matches = nodes.map((node) =>
+    Boolean(qLower) && node.nama.toLowerCase().includes(qLower)
+  );
+
+  if (expanded || nodes.length <= collapseThreshold) {
+    return nodes.map((node, idx) => ({
+      kind: "node",
+      node,
+      isMatch: matches[idx],
+    }));
+  }
+
+  const keep = new Set<number>();
+  for (let i = 0; i < Math.min(3, nodes.length); i++) keep.add(i);
+  for (let i = Math.max(0, nodes.length - 2); i < nodes.length; i++) keep.add(i);
+  matches.forEach((isMatch, idx) => {
+    if (isMatch) keep.add(idx);
+  });
+
+  const rows: VisibleSanadRow[] = [];
+  let i = 0;
+  while (i < nodes.length) {
+    if (keep.has(i)) {
+      rows.push({ kind: "node", node: nodes[i], isMatch: matches[i] });
+      i++;
+      continue;
+    }
+
+    const start = i;
+    while (i < nodes.length && !keep.has(i)) i++;
+    const hiddenCount = i - start;
+
+    if (hiddenCount === 1) {
+      rows.push({
+        kind: "node",
+        node: nodes[start],
+        isMatch: matches[start],
+      });
+    } else {
+      rows.push({
+        kind: "collapsed",
+        count: hiddenCount,
+        startGen: nodes[start].generasi,
+        endGen: nodes[i - 1].generasi,
+      });
+    }
+  }
+
+  return rows;
 }
 
 export function filterSanadItems(

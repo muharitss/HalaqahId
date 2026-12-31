@@ -1,19 +1,7 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
-import { Badge } from "@/components/ui/badge";
-import {
-  BookOpen,
-  CheckCircle,
-  Flame,
-  Layers,
-  Award,
-  Calendar,
-  TrendingUp,
-} from "lucide-react";
-import type { ProgressSummaryData } from "../types";
-import { formatKhatamDuration } from "../utils/quranJuzMap";
 import { format, parseISO } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
+import type { ProgressSummaryData } from "../types";
+import { formatKhatamDuration } from "../utils/quranJuzMap";
 
 interface ProgressOverviewCardsProps {
   summaryData: ProgressSummaryData | null;
@@ -24,7 +12,9 @@ function formatIsoDate(raw?: string | null): string {
   if (!raw) return "—";
   try {
     const d = parseISO(raw);
-    return Number.isNaN(d.getTime()) ? raw : format(d, "dd MMMM yyyy", { locale: idLocale });
+    return Number.isNaN(d.getTime())
+      ? raw
+      : format(d, "dd MMMM yyyy", { locale: idLocale });
   } catch {
     return raw;
   }
@@ -36,178 +26,174 @@ export function ProgressOverviewCards({
 }: ProgressOverviewCardsProps) {
   if (isLoading) {
     return (
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-24 bg-muted animate-pulse rounded-xl" />
-          ))}
-        </div>
-        <div className="h-20 bg-muted animate-pulse rounded-xl" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7 h-40 bg-[#F4F4F5] dark:bg-muted animate-pulse rounded-xl" />
+        <div className="lg:col-span-5 h-40 bg-[#F4F4F5] dark:bg-muted animate-pulse rounded-xl" />
       </div>
     );
   }
 
   const s = summaryData?.summary;
-  const totalSelesaiDanLancar = s?.total_surat_selesai || 0;
+  const juzSelesai = s?.total_juz_selesai ?? 0;
+  const halamanSelesai = s?.total_halaman_selesai ?? 0;
+  const suratSelesai = s?.total_surat_selesai ?? 0;
+  const suratProses = s?.total_surat_proses ?? 0;
   const persentase = s?.persentase_keseluruhan ?? 0;
   const proyeksi = s?.proyeksi_khatam;
 
+  const hasVelocity =
+    proyeksi?.status === "PROYEKSI_TERSEDIA" && (proyeksi.halaman_per_pekan ?? 0) > 0;
+  const paceScale = hasVelocity
+    ? Math.min(1, Math.max(0.35, (proyeksi?.halaman_per_pekan ?? 0) / 8))
+    : 0;
+
+  const barSpecs = hasVelocity
+    ? [
+        { h: Math.round(28 * paceScale), bg: "#E2F6D4" },
+        { h: Math.round(40 * paceScale), bg: "#C5E8A8" },
+        { h: Math.round(52 * paceScale), bg: "#5EA500" },
+        { h: Math.round(64 * paceScale), bg: "#336400" },
+      ]
+    : proyeksi?.status === "KHATAM"
+    ? [
+        { h: 48, bg: "#E2F6D4" },
+        { h: 54, bg: "#C5E8A8" },
+        { h: 60, bg: "#5EA500" },
+        { h: 64, bg: "#336400" },
+      ]
+    : [
+        { h: 16, bg: "#F4F4F5" },
+        { h: 20, bg: "#F4F4F5" },
+        { h: 18, bg: "#F4F4F5" },
+        { h: 24, bg: "#E4E4E7" },
+      ];
+
+  const sumberLabel =
+    proyeksi?.sumber === "SNAPSHOT" ? "Snapshot Harian" : "Setoran 30 Hari";
+
   return (
-    <div className="space-y-3">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card className="border-border shadow-sm">
-          <CardContent className="p-4 flex items-center justify-between gap-2">
-            <div className="space-y-1 min-w-0">
-              <p className="text-xs font-medium text-muted-foreground">Juz Selesai</p>
-              <div className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
-                {s?.total_juz_selesai ?? 0}
-                <span className="text-xs text-muted-foreground font-normal ml-1">/ 30</span>
-              </div>
-              <p className="text-xs text-muted-foreground truncate">
-                {s?.daftar_juz_selesai && s.daftar_juz_selesai.length > 0
-                  ? `Juz ${s.daftar_juz_selesai.join(", ")}`
-                  : "Belum ada juz tuntas"}
-              </p>
-            </div>
-            <div className="h-9 w-9 rounded-lg bg-muted text-primary flex items-center justify-center shrink-0">
-              <Award className="h-4.5 w-4.5" aria-hidden="true" />
-            </div>
-          </CardContent>
-        </Card>
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      {/* Asymmetric Left (7/12): Capaian Hafalan Saat Ini */}
+      <section className="lg:col-span-7 rounded-xl border border-[#E4E4E7] dark:border-border bg-white dark:bg-card p-6 flex flex-col justify-between gap-4">
+        <div className="space-y-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#52525B] dark:text-muted-foreground">
+            Capaian Hafalan Saat Ini
+          </p>
 
-        <Card className="border-border shadow-sm">
-          <CardContent className="p-4 flex items-center justify-between gap-2">
-            <div className="space-y-1 min-w-0">
-              <p className="text-xs font-medium text-muted-foreground">Surat Tuntas</p>
-              <div className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
-                {totalSelesaiDanLancar}
-                <span className="text-xs text-muted-foreground font-normal ml-1">/ 114</span>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {s?.total_surat_proses ?? 0} proses · {s?.total_surat_belum ?? 114} belum
-              </p>
-            </div>
-            <div className="h-9 w-9 rounded-lg bg-muted text-foreground flex items-center justify-center shrink-0">
-              <BookOpen className="h-4.5 w-4.5" aria-hidden="true" />
-            </div>
-          </CardContent>
-        </Card>
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-3xl sm:text-4xl font-bold tracking-tight text-[#09090B] dark:text-foreground tabular-nums leading-none">
+              {juzSelesai} / 30 Juz
+            </p>
+            <span className="inline-flex items-center rounded-full bg-[#E2F6D4] px-3 py-1 text-sm font-semibold text-[#336400] tabular-nums">
+              {String(persentase).replace(".", ",")}%
+            </span>
+          </div>
 
-        <Card className="border-border shadow-sm">
-          <CardContent className="p-4 flex items-center justify-between gap-2">
-            <div className="space-y-1 min-w-0">
-              <p className="text-xs font-medium text-muted-foreground">Halaman &amp; Ayat</p>
-              <div className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
-                {s?.total_halaman_selesai ?? 0}
-                <span className="text-xs text-muted-foreground font-normal ml-1">/ 604</span>
-              </div>
-              <p className="text-xs text-muted-foreground tabular-nums">
-                {s?.total_ayat_selesai?.toLocaleString("id-ID") ?? 0} ayat tuntas
-              </p>
-            </div>
-            <div className="h-9 w-9 rounded-lg bg-muted text-foreground flex items-center justify-center shrink-0">
-              <Layers className="h-4.5 w-4.5" aria-hidden="true" />
-            </div>
-          </CardContent>
-        </Card>
+          <div
+            className="h-2.5 w-full rounded-full bg-[#F4F4F5] dark:bg-muted overflow-hidden"
+            role="progressbar"
+            aria-valuenow={Math.round(persentase)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={`Progres hafalan ${persentase} persen`}
+          >
+            <div
+              className="h-full rounded-full bg-[#5EA500] transition-all duration-300"
+              style={{ width: `${Math.min(100, Math.max(0, persentase))}%` }}
+            />
+          </div>
+        </div>
 
-        <Card className="border-border shadow-sm">
-          <CardContent className="p-4 flex items-center justify-between gap-2">
-            <div className="space-y-1.5 w-full">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-muted-foreground">Total Hafalan</p>
-                <CheckCircle className="h-4 w-4 text-primary" aria-hidden="true" />
-              </div>
-              <div className="text-2xl font-bold tracking-tight tabular-nums text-foreground">
-                {persentase}%
-              </div>
-              <Progress value={persentase} className="h-1.5 w-full" aria-label={`Total hafalan ${persentase} persen`} />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+        <div className="space-y-1.5">
+          <p className="text-xs sm:text-sm tabular-nums flex flex-wrap items-center gap-x-2 gap-y-1 text-[#52525B] dark:text-muted-foreground">
+            <strong className="text-[#09090B] dark:text-foreground font-bold">
+              {halamanSelesai} / 604 halaman
+            </strong>
+            <span aria-hidden="true">·</span>
+            <span className="text-[#09090B] dark:text-foreground font-medium">
+              {suratSelesai} / 114 surah selesai
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="text-[#92400E] dark:text-amber-300 font-medium">
+              {suratProses} surah sedang proses
+            </span>
+          </p>
 
-      {/* Asymmetric Khatam Projection Panel */}
-      {proyeksi && (
-        <Card className="border-border shadow-sm bg-card">
-          <CardContent className="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className="h-9 w-9 rounded-lg bg-muted text-primary flex items-center justify-center shrink-0 mt-0.5">
-                <TrendingUp className="h-4.5 w-4.5" aria-hidden="true" />
-              </div>
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-semibold text-foreground">
-                    Proyeksi Khatam 30 Juz
-                  </p>
-                  {proyeksi.status === "KHATAM" && (
-                    <Badge className="text-xs">Khatam 30 Juz</Badge>
-                  )}
-                  {proyeksi.status === "PROYEKSI_TERSEDIA" && (
-                    <Badge variant="secondary" className="text-xs">
-                      {proyeksi.sumber === "SNAPSHOT"
-                        ? "Basis: Snapshot Harian"
-                        : "Basis: Setoran 30 Hari"}
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {proyeksi.status === "KHATAM"
-                    ? "Alhamdulillah, seluruh target 30 Juz / 604 halaman telah tercapai. Fokuskan pada penguatan murajaah."
-                    : proyeksi.status === "PROYEKSI_TERSEDIA"
-                    ? `Dengan kecepatan setoran aktual ${proyeksi.halaman_per_pekan} hal/pekan (${proyeksi.halaman_per_hari} hal/hari), sisa ${proyeksi.sisa_halaman} halaman diperkirakan tuntas pada ${formatIsoDate(proyeksi.estimasi_tanggal_khatam)}.`
-                    : "Belum cukup data kecepatan setoran hafalan baru dalam 30 hari terakhir untuk menghitung estimasi khatam."}
-                </p>
-              </div>
-            </div>
-
-            {proyeksi.status === "PROYEKSI_TERSEDIA" && (
-              <div className="flex flex-wrap items-center gap-4 border-t lg:border-t-0 lg:border-l border-border pt-3 lg:pt-0 lg:pl-5 shrink-0 tabular-nums">
-                <div>
-                  <p className="text-xs text-muted-foreground">Estimasi Waktu</p>
-                  <p className="text-base font-bold text-foreground">
-                    {formatKhatamDuration(proyeksi.estimasi_hari)}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground">Sisa Halaman</p>
-                  <p className="text-base font-bold text-foreground">
-                    {proyeksi.sisa_halaman} hal
-                  </p>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Date metadata footer bar */}
-      {(s?.last_setoran || s?.last_murajaah) && (
-        <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground bg-muted/50 px-3 py-2 rounded-lg border border-border">
-          {s?.last_setoran && (
-            <div className="flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-              <span>
-                Setoran Terakhir:{" "}
-                <strong className="text-foreground">
-                  {format(new Date(s.last_setoran), "dd MMMM yyyy", { locale: idLocale })}
-                </strong>
-              </span>
-            </div>
-          )}
-          {s?.last_murajaah && (
-            <div className="flex items-center gap-1.5">
-              <Flame className="h-3.5 w-3.5 text-foreground" aria-hidden="true" />
-              <span>
-                Murajaah Terakhir:{" "}
-                <strong className="text-foreground">
-                  {format(new Date(s.last_murajaah), "dd MMMM yyyy", { locale: idLocale })}
-                </strong>
-              </span>
-            </div>
+          {(s?.last_setoran || s?.last_murajaah) && (
+            <p className="text-xs text-[#52525B] dark:text-muted-foreground tabular-nums">
+              {s?.last_setoran
+                ? `Setoran terakhir: ${formatIsoDate(s.last_setoran)}`
+                : ""}
+              {s?.last_setoran && s?.last_murajaah ? " · " : ""}
+              {s?.last_murajaah
+                ? `Murajaah terakhir: ${formatIsoDate(s.last_murajaah)}`
+                : ""}
+            </p>
           )}
         </div>
-      )}
+      </section>
+
+      {/* Asymmetric Right (5/12): Proyeksi Khatam 30 Juz */}
+      <section className="lg:col-span-5 rounded-xl border border-[#E4E4E7] dark:border-border bg-white dark:bg-card p-6 flex items-center justify-between gap-4">
+        <div className="space-y-2 min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#52525B] dark:text-muted-foreground">
+            Proyeksi Khatam 30 Juz
+          </p>
+
+          {proyeksi?.status === "KHATAM" ? (
+            <>
+              <p className="text-2xl font-bold tracking-tight text-[#336400] dark:text-[#7ccf00]">
+                ✓ Khatam 30 Juz
+              </p>
+              <p className="text-xs text-[#52525B] dark:text-muted-foreground leading-relaxed">
+                Seluruh target 30 Juz / 604 halaman telah tuntas. Fokus pada penguatan murajaah.
+              </p>
+            </>
+          ) : proyeksi?.status === "PROYEKSI_TERSEDIA" ? (
+            <>
+              <p className="text-2xl font-bold tracking-tight text-[#336400] dark:text-[#7ccf00] tabular-nums">
+                {formatIsoDate(proyeksi.estimasi_tanggal_khatam)}
+              </p>
+              <p className="text-xs text-[#52525B] dark:text-muted-foreground leading-relaxed">
+                ~{formatKhatamDuration(proyeksi.estimasi_hari)} lagi berbasis kecepatan aktual ({sumberLabel})
+              </p>
+              <p className="text-xs tabular-nums pt-0.5 text-[#52525B] dark:text-muted-foreground">
+                <strong className="text-[#09090B] dark:text-foreground font-bold">
+                  {String(proyeksi.halaman_per_pekan).replace(".", ",")} hal/pekan
+                </strong>
+                {" · "}
+                Sisa {proyeksi.sisa_halaman} hal
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-xl font-bold tracking-tight text-[#09090B] dark:text-foreground">
+                Belum Cukup Data
+              </p>
+              <p className="text-xs text-[#52525B] dark:text-muted-foreground leading-relaxed">
+                Catat setoran hafalan baru secara berkala dalam 30 hari terakhir untuk menghitung estimasi khatam.
+              </p>
+            </>
+          )}
+        </div>
+
+        {/* 4-week velocity bar chart */}
+        <div
+          className="flex items-end gap-1.5 h-16 shrink-0"
+          aria-hidden="true"
+        >
+          {barSpecs.map((bar, idx) => (
+            <div
+              key={idx}
+              className="w-3.5 rounded-t-sm"
+              style={{
+                height: `${Math.max(12, bar.h)}px`,
+                backgroundColor: bar.bg,
+              }}
+            />
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

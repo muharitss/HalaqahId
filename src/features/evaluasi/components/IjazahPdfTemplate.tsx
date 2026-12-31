@@ -87,14 +87,13 @@ const styles = StyleSheet.create({
   nomorBadge: {
     marginTop: 8,
     paddingVertical: 3,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: "#e4e4e7",
-    backgroundColor: "#f4f4f5",
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: "#e2f6d4",
   },
   nomor: {
     fontSize: 9,
-    color: "#09090b",
+    color: "#336400",
     fontFamily: "Helvetica-Bold",
   },
   body: {
@@ -111,12 +110,15 @@ const styles = StyleSheet.create({
     fontSize: 26,
     fontFamily: "Helvetica-Bold",
     color: "#09090b",
-    borderBottomWidth: 1.5,
-    borderBottomColor: "#09090b",
     paddingBottom: 6,
     paddingHorizontal: 32,
-    marginBottom: 4,
     textAlign: "center",
+  },
+  accentRule: {
+    width: 64,
+    height: 2,
+    backgroundColor: "#5ea500",
+    marginBottom: 8,
   },
   santriNis: {
     fontSize: 8.5,
@@ -265,6 +267,7 @@ export function IjazahPdfTemplate({
                 Dengan penuh rasa syukur diberikan kepada:
               </Text>
               <Text style={styles.santriName}>{resolvedSantri}</Text>
+              <View style={styles.accentRule} />
               {nis ? <Text style={styles.santriNis}>NIS: {nis}</Text> : null}
               <Text style={styles.description}>
                 Telah menyelesaikan dan dinyatakan lulus ujian hafalan Al-Quran

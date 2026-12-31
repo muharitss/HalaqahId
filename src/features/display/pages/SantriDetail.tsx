@@ -212,7 +212,7 @@ const SantriDetail = () => {
   }
 
   return (
-    <div className="min-h-screen bg-background text-foreground transition-colors">
+    <div className="min-h-screen bg-[#FAFAFA] dark:bg-background text-[#09090B] dark:text-foreground transition-colors">
       <Helmet>
         <meta name="robots" content="noindex, nofollow" />
         <title>{data.profil.nama_santri} — Layar Tahfidz | HalaqahId</title>
@@ -226,8 +226,8 @@ const SantriDetail = () => {
         onRefresh={() => void refetch()}
       />
 
-      <main className="px-4 md:px-8 py-6 md:py-8">
-        <div className={`mx-auto ${tvMode ? "max-w-7xl" : "max-w-6xl"} space-y-6`}>
+      <main className="px-4 md:px-8 py-6">
+        <div className={`mx-auto ${tvMode ? "max-w-7xl" : "max-w-6xl"} space-y-5`}>
           <ProfileCard
             nama={data.profil.nama_santri}
             halaqah={data.profil.nama_halaqah}
@@ -238,8 +238,7 @@ const SantriDetail = () => {
             tvMode={tvMode}
           />
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <StatistikKehadiran data={chartData} />
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
             <RekapHarian
               daysInMonth={daysInMonth}
               riwayatAbsensi={data.riwayat_absensi}
@@ -247,9 +246,10 @@ const SantriDetail = () => {
               viewDate={viewDate}
               onViewDateChange={setViewDate}
             />
+            <RiwayatSetoran data={data.riwayat_setoran} tvMode={tvMode} />
           </div>
 
-          <RiwayatSetoran data={data.riwayat_setoran} tvMode={tvMode} />
+          <StatistikKehadiran data={chartData} />
         </div>
       </main>
     </div>

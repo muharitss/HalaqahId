@@ -125,10 +125,10 @@ export function ProgressChart({
                     onSelectJuz ? "cursor-pointer hover:border-primary/60" : "cursor-default"
                   } ${
                     isCompleted
-                      ? "bg-emerald-50 border-emerald-300 text-emerald-900 dark:bg-emerald-950/30 dark:border-emerald-800 dark:text-emerald-300"
+                      ? "bg-[#E2F6D4] border-[#5EA500] text-[#336400]"
                       : isProses
-                      ? "bg-amber-50 border-amber-300 text-amber-900 dark:bg-amber-950/30 dark:border-amber-800 dark:text-amber-300"
-                      : "bg-card border-border text-muted-foreground"
+                      ? "bg-[#FEF3C7] border-[#D97706] text-[#92400E]"
+                      : "bg-[#FAFAFA] border-[#E4E4E7] text-[#52525B]"
                   }`}
                   title={`Juz ${juzNum}: ${isCompleted ? "Selesai Tuntas" : isProses ? `Dalam Proses (${pct}%)` : "Belum Dimulai"}`}
                 >
@@ -139,7 +139,7 @@ export function ProgressChart({
                   <div className="w-full h-1 bg-muted rounded-full overflow-hidden mt-1">
                     <div
                       className={`h-full ${
-                        isCompleted ? "bg-primary" : isProses ? "bg-amber-600" : "bg-transparent"
+                        isCompleted ? "bg-[#5EA500]" : isProses ? "bg-[#D97706]" : "bg-transparent"
                       }`}
                       style={{ width: `${pct}%` }}
                     />

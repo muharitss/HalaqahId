@@ -1,7 +1,5 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { BookOpen, User, Target, CalendarCheck, FileText } from "lucide-react";
 import { type TargetSekolah } from "@/types/domain/target";
+import { getInitials } from "../../utils/displayRotation";
 
 interface ProfileCardProps {
   nama: string;
@@ -25,13 +23,6 @@ function getTargetLabel(target?: string | TargetSekolah | null): string {
   return target.toString() || "—";
 }
 
-function getInitials(name: string): string {
-  const parts = (name || "").trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-  return `${parts[0].charAt(0)}${parts[1].charAt(0)}`.toUpperCase();
-}
-
 export function ProfileCard({
   nama,
   halaqah,
@@ -44,91 +35,78 @@ export function ProfileCard({
   const targetLabel = getTargetLabel(target);
 
   return (
-    <Card className="border border-border bg-card shadow-sm">
-      <CardContent className={`${tvMode ? "p-6 md:p-8" : "p-5 md:p-6"} space-y-5`}>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4 min-w-0">
-            <div
-              aria-hidden="true"
-              className={`${
-                tvMode ? "h-20 w-20 text-2xl" : "h-16 w-16 text-xl"
-              } rounded-xl bg-muted border border-border text-foreground font-bold flex items-center justify-center shrink-0`}
-            >
-              {getInitials(nama)}
-            </div>
-
-            <div className="min-w-0 space-y-1.5">
-              <h1
-                className={`${
-                  tvMode ? "text-3xl md:text-4xl" : "text-2xl md:text-3xl"
-                } font-bold text-foreground tracking-tight truncate`}
-              >
-                {nama}
-              </h1>
-              <div className="flex items-center gap-2 flex-wrap">
-                <Badge variant="secondary" className={tvMode ? "text-sm px-2.5 py-0.5" : "text-xs"}>
-                  {halaqah}
-                </Badge>
-                <Badge variant="outline" className={tvMode ? "text-sm px-2.5 py-0.5" : "text-xs"}>
-                  <Target className="h-3 w-3 mr-1" aria-hidden="true" />
-                  {targetLabel}
-                </Badge>
-              </div>
-            </div>
+    <section
+      className={`rounded-xl border border-[#E4E4E7] dark:border-border bg-white dark:bg-card ${
+        tvMode ? "p-6 md:p-8" : "p-5 md:p-6"
+      }`}
+    >
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="flex items-center gap-4 min-w-0">
+          <div
+            aria-hidden="true"
+            className={`${
+              tvMode ? "h-20 w-20 text-2xl" : "h-16 w-16 text-xl"
+            } rounded-xl bg-[#E2F6D4] border border-[#5EA500] text-[#336400] font-bold flex items-center justify-center shrink-0`}
+          >
+            {getInitials(nama)}
           </div>
 
-          {(totalHadir !== undefined || totalSetoran !== undefined) && (
-            <div className="flex items-center gap-3 tabular-nums shrink-0">
-              {totalHadir !== undefined && (
-                <div className="rounded-lg border border-border bg-background px-4 py-2.5 text-center min-w-[92px]">
-                  <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
-                    <CalendarCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                    Hadir
-                  </p>
-                  <p className={`${tvMode ? "text-2xl" : "text-xl"} font-bold text-foreground`}>
-                    {totalHadir}
-                  </p>
-                </div>
-              )}
-              {totalSetoran !== undefined && (
-                <div className="rounded-lg border border-border bg-background px-4 py-2.5 text-center min-w-[92px]">
-                  <p className="text-xs text-muted-foreground flex items-center justify-center gap-1">
-                    <FileText className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                    Setoran
-                  </p>
-                  <p className={`${tvMode ? "text-2xl" : "text-xl"} font-bold text-foreground`}>
-                    {totalSetoran}
-                  </p>
-                </div>
-              )}
+          <div className="min-w-0 space-y-1.5">
+            <h1
+              className={`${
+                tvMode ? "text-3xl md:text-4xl" : "text-2xl md:text-3xl"
+              } font-bold text-[#09090B] dark:text-foreground tracking-tight truncate`}
+            >
+              {nama}
+            </h1>
+            <p className="text-sm text-[#52525B] dark:text-muted-foreground truncate">
+              {halaqah}
+              {muhafiz ? ` · Pembimbing: ${muhafiz}` : ""}
+            </p>
+            <div className="flex items-center gap-2 flex-wrap pt-0.5">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#E2F6D4] px-2.5 py-0.5 text-xs font-semibold text-[#336400]">
+                <span aria-hidden="true">✓</span> Target: {targetLabel}
+              </span>
+              <span className="inline-flex items-center rounded-full bg-[#F4F4F5] dark:bg-muted border border-[#E4E4E7] dark:border-border px-2.5 py-0.5 text-xs font-medium text-[#52525B] dark:text-muted-foreground">
+                {halaqah}
+              </span>
             </div>
-          )}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-border pt-4">
-          {muhafiz && (
-            <div className="flex items-center gap-3 rounded-lg bg-muted/50 border border-border px-3.5 py-2.5">
-              <User className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-              <div className="min-w-0">
-                <p className="text-xs text-muted-foreground">Muhafidz</p>
-                <p className={`${tvMode ? "text-base" : "text-sm"} font-semibold text-foreground truncate`}>
-                  {muhafiz}
+        {(totalHadir !== undefined || totalSetoran !== undefined) && (
+          <div className="flex items-center divide-x divide-[#E4E4E7] dark:divide-border tabular-nums shrink-0 border-t md:border-t-0 border-[#E4E4E7] pt-4 md:pt-0">
+            {totalHadir !== undefined && (
+              <div className="pr-5 sm:pr-6 text-right">
+                <p
+                  className={`${
+                    tvMode ? "text-4xl" : "text-3xl"
+                  } font-bold leading-none text-[#336400] dark:text-[#7ccf00]`}
+                >
+                  {totalHadir}
+                </p>
+                <p className="text-xs text-[#52525B] dark:text-muted-foreground mt-1.5">
+                  Hadir Bulan Ini
                 </p>
               </div>
-            </div>
-          )}
-
-          <div className="flex items-center gap-3 rounded-lg bg-muted/50 border border-border px-3.5 py-2.5">
-            <BookOpen className="h-4 w-4 text-primary shrink-0" aria-hidden="true" />
-            <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Halaqah</p>
-              <p className={`${tvMode ? "text-base" : "text-sm"} font-semibold text-foreground truncate`}>
-                {halaqah}
-              </p>
-            </div>
+            )}
+            {totalSetoran !== undefined && (
+              <div className={totalHadir !== undefined ? "pl-5 sm:pl-6 text-right" : "text-right"}>
+                <p
+                  className={`${
+                    tvMode ? "text-4xl" : "text-3xl"
+                  } font-bold leading-none text-[#09090B] dark:text-foreground`}
+                >
+                  {totalSetoran}
+                </p>
+                <p className="text-xs text-[#52525B] dark:text-muted-foreground mt-1.5">
+                  Total Setoran
+                </p>
+              </div>
+            )}
           </div>
-        </div>
-      </CardContent>
-    </Card>
+        )}
+      </div>
+    </section>
   );
 }

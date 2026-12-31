@@ -78,12 +78,12 @@ export function ProgressPrintSummary({
           {juzBreakdown.map((j) => (
             <div
               key={j.juz}
-              className={`border rounded p-1.5 ${
+              className={`border rounded p-1.5 tabular-nums ${
                 j.status === "SELESAI"
-                  ? "border-zinc-900 bg-zinc-200 font-bold"
+                  ? "border-[#336400] bg-[#E2F6D4] text-[#336400] font-bold"
                   : j.status === "PROSES"
-                  ? "border-zinc-500 bg-zinc-100"
-                  : "border-zinc-300 text-zinc-500"
+                  ? "border-[#D97706] bg-[#FEF3C7] text-[#92400E]"
+                  : "border-[#E4E4E7] text-[#52525B]"
               }`}
             >
               <div>Juz {j.juz}</div>

@@ -1,13 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -15,7 +8,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,7 +18,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { RefreshCw, BookOpen, BarChart3, Users, Printer, Share2 } from "lucide-react";
+import { RefreshCw, BookOpen } from "lucide-react";
 import { Term } from "@/components/ui/Term";
 import { useTerminology } from "@/hooks/useTerminology";
 import { useAuth } from "@/features/auth/hooks/useAuth";
@@ -43,7 +35,6 @@ import { useProgressMutations } from "../api/mutations/useProgressMutations";
 import {
   ProgressOverviewCards,
   QuranProgressGrid,
-  ProgressChart,
   UpdateSurahProgressModal,
   ProgressPrintSummary,
 } from "../components";
@@ -61,7 +52,6 @@ export function ProgressDashboard() {
   const [selectedSantriId, setSelectedSantriId] = useState<number | undefined>(undefined);
   const [selectedSurah, setSelectedSurah] = useState<SurahProgressItem | null>(null);
   const [selectedJuz, setSelectedJuz] = useState<number | "ALL">("ALL");
-  const [activeTab, setActiveTab] = useState<string>("grid");
   const [modalOpen, setModalOpen] = useState(false);
   const [backfillConfirmOpen, setBackfillConfirmOpen] = useState(false);
   const [isBackfilling, setIsBackfilling] = useState(false);
@@ -121,11 +111,6 @@ export function ProgressDashboard() {
     setModalOpen(true);
   };
 
-  const handleJumpToJuz = (juz: number) => {
-    setSelectedJuz(juz);
-    setActiveTab("grid");
-  };
-
   const handleCopySummary = async () => {
     if (!summaryData) return;
     const text = buildShareableProgressSummary(summaryData, activeSekolah?.nama_sekolah);
@@ -154,52 +139,96 @@ export function ProgressDashboard() {
     }
   };
 
-  const currentSantri = filteredSantriList.find((s) => s.id_santri === selectedSantriId);
-
   return (
-    <div className="w-full space-y-6">
-      <div className="space-y-6 print:hidden">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0">
-              Peta Progres Hafalan <Term code="SANTRI" />
-            </h3>
-            <p className="text-sm text-muted-foreground mt-1 mb-0">
-              Pantau capaian 30 Juz &amp; 114 surat Al-Quran serta estimasi proyeksi khatam per <Term code="SANTRI" />.
-            </p>
+    <div className="w-full space-y-5">
+      <div className="space-y-5 print:hidden">
+        {/* Header with inline Halaqah & Santri selectors matching FigCraft Page 03 */}
+        <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+          <div className="space-y-3 min-w-0">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#09090B] dark:text-foreground">
+              Peta Progres Al-Qur&rsquo;an
+            </h1>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Select
+                value={selectedHalaqahId}
+                onValueChange={(val) => setSelectedHalaqahId(val)}
+              >
+                <SelectTrigger
+                  aria-label={`Pilih ${labelHalaqah}`}
+                  className="h-9 w-auto min-w-[160px] rounded-lg bg-white dark:bg-card border-[#E4E4E7] dark:border-border text-xs font-medium text-[#09090B] dark:text-foreground"
+                >
+                  <SelectValue placeholder={`Semua ${labelHalaqah}`} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">Semua {labelHalaqah}</SelectItem>
+                  {halaqahList.map((h) => (
+                    <SelectItem key={h.id_halaqah} value={h.id_halaqah.toString()}>
+                      {h.name_halaqah}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <Select
+                value={selectedSantriId?.toString() || ""}
+                onValueChange={(val) => {
+                  setSelectedSantriId(Number(val));
+                  setSelectedJuz("ALL");
+                }}
+                disabled={isLoadingSantri || filteredSantriList.length === 0}
+              >
+                <SelectTrigger
+                  aria-label={`Pilih ${labelSantri}`}
+                  className="h-9 w-auto min-w-[210px] rounded-lg bg-white dark:bg-card border-[#E4E4E7] dark:border-border text-xs font-semibold text-[#09090B] dark:text-foreground"
+                >
+                  <SelectValue
+                    placeholder={
+                      isLoadingSantri
+                        ? `Memuat data ${labelSantri.toLowerCase()}...`
+                        : `Pilih ${labelSantri}`
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent className="max-h-[300px]">
+                  {filteredSantriList.map((s) => (
+                    <SelectItem key={s.id_santri} value={s.id_santri.toString()}>
+                      {s.nama_santri}
+                      {s.nomor_induk_santri ? ` (${s.nomor_induk_santri})` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           {selectedSantriId && (
-            <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {summaryData && (
                 <>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => void handleCopySummary()}
-                    className="gap-1.5"
+                    className="h-9 rounded-lg bg-white dark:bg-card border-[#E4E4E7] dark:border-border text-xs font-medium text-[#09090B] dark:text-foreground"
                   >
-                    <Share2 className="h-3.5 w-3.5" />
                     Salin Ringkasan
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => window.print()}
-                    className="gap-1.5"
+                    className="h-9 rounded-lg bg-white dark:bg-card border-[#E4E4E7] dark:border-border text-xs font-medium text-[#09090B] dark:text-foreground"
                   >
-                    <Printer className="h-3.5 w-3.5" />
-                    Cetak
+                    Cetak A4
                   </Button>
                 </>
               )}
               <Button
-                variant="outline"
                 size="sm"
                 onClick={() => setBackfillConfirmOpen(true)}
                 disabled={isBackfilling}
-                className="gap-1.5"
+                className="h-9 rounded-lg bg-[#336400] hover:bg-[#285000] text-white text-xs font-semibold gap-1.5"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${isBackfilling ? "animate-spin" : ""}`} />
                 Sinkronkan
@@ -208,131 +237,28 @@ export function ProgressDashboard() {
           )}
         </div>
 
-        {/* Filter Bar: Halaqah & Santri */}
-        <Card className="border-border shadow-sm">
-          <CardContent className="p-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 items-center">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                  <Users className="h-3.5 w-3.5" />
-                  Pilih <Term code="HALAQAH" />
-                </label>
-                <Select
-                  value={selectedHalaqahId}
-                  onValueChange={(val) => setSelectedHalaqahId(val)}
-                >
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue placeholder={`Semua ${labelHalaqah}`} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">Semua {labelHalaqah}</SelectItem>
-                    {halaqahList.map((h) => (
-                      <SelectItem key={h.id_halaqah} value={h.id_halaqah.toString()}>
-                        {h.name_halaqah}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5 sm:col-span-1 md:col-span-2">
-                <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
-                  <BookOpen className="h-3.5 w-3.5" />
-                  Pilih <Term code="SANTRI" />
-                </label>
-                <Select
-                  value={selectedSantriId?.toString() || ""}
-                  onValueChange={(val) => {
-                    setSelectedSantriId(Number(val));
-                    setSelectedJuz("ALL");
-                  }}
-                  disabled={isLoadingSantri || filteredSantriList.length === 0}
-                >
-                  <SelectTrigger className="h-9 text-xs font-medium">
-                    <SelectValue
-                      placeholder={
-                        isLoadingSantri
-                          ? `Memuat data ${labelSantri.toLowerCase()}...`
-                          : `Pilih ${labelSantri}`
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-[300px]">
-                    {filteredSantriList.map((s) => (
-                      <SelectItem key={s.id_santri} value={s.id_santri.toString()}>
-                        {s.nama_santri} {s.nomor_induk_santri ? `(${s.nomor_induk_santri})` : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
         {!selectedSantriId ? (
-          <Card className="p-12 text-center space-y-3 border-dashed border-border">
-            <BookOpen className="h-10 w-10 text-muted-foreground mx-auto opacity-50" />
-            <p className="text-sm font-semibold text-muted-foreground">
+          <div className="rounded-xl border border-dashed border-[#E4E4E7] dark:border-border bg-white dark:bg-card p-12 text-center space-y-3">
+            <BookOpen className="h-10 w-10 text-[#52525B] mx-auto opacity-50" aria-hidden="true" />
+            <p className="text-sm font-semibold text-[#52525B] dark:text-muted-foreground">
               Pilih seorang <Term code="SANTRI" /> untuk melihat peta progres hafalannya.
             </p>
-          </Card>
+          </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-5">
             <ProgressOverviewCards
               summaryData={summaryData}
               isLoading={isLoadingSummary}
             />
 
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
-              <div className="flex items-center justify-between border-b border-border pb-2">
-                <TabsList className="h-9">
-                  <TabsTrigger value="grid" className="gap-1.5 text-xs">
-                    <BookOpen className="h-3.5 w-3.5" />
-                    Peta 114 Surat
-                  </TabsTrigger>
-                  <TabsTrigger value="charts" className="gap-1.5 text-xs">
-                    <BarChart3 className="h-3.5 w-3.5" />
-                    Grafik &amp; Peta 30 Juz
-                  </TabsTrigger>
-                </TabsList>
-
-                {currentSantri && (
-                  <div className="text-xs text-muted-foreground hidden sm:block">
-                    Santri: <span className="font-semibold text-foreground">{currentSantri.nama_santri}</span>
-                  </div>
-                )}
-              </div>
-
-              <TabsContent value="grid" className="space-y-4 pt-1">
-                <Card className="border-border shadow-sm">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-base">Peta Status 114 Surat Al-Quran</CardTitle>
-                    <CardDescription className="text-xs">
-                      Filter cepat berdasarkan Juz atau status hafalan. Klik kotak surat untuk memperbarui status secara manual.
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <QuranProgressGrid
-                      suratList={suratList}
-                      isLoading={isLoadingSurat}
-                      onSelectSurah={handleOpenSurahDetail}
-                      juzBreakdown={juzBreakdown}
-                      selectedJuz={selectedJuz}
-                      onSelectJuz={setSelectedJuz}
-                    />
-                  </CardContent>
-                </Card>
-              </TabsContent>
-
-              <TabsContent value="charts" className="space-y-4 pt-1">
-                <ProgressChart
-                  summaryData={summaryData}
-                  juzBreakdown={juzBreakdown}
-                  onSelectJuz={handleJumpToJuz}
-                />
-              </TabsContent>
-            </Tabs>
+            <QuranProgressGrid
+              suratList={suratList}
+              isLoading={isLoadingSurat}
+              onSelectSurah={handleOpenSurahDetail}
+              juzBreakdown={juzBreakdown}
+              selectedJuz={selectedJuz}
+              onSelectJuz={setSelectedJuz}
+            />
           </div>
         )}
       </div>
@@ -367,6 +293,7 @@ export function ProgressDashboard() {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isBackfilling}>Batal</AlertDialogCancel>
             <AlertDialogAction
+              className="bg-[#336400] hover:bg-[#285000] text-white"
               onClick={(e) => {
                 e.preventDefault();
                 void handleBackfill();

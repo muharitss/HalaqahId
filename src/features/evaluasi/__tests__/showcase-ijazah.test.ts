@@ -13,7 +13,11 @@ vi.mock("@/lib/axiosClient", () => ({
 }));
 
 import { generateQrMatrix } from "../utils/qrMatrix";
-import { parseSanadChain, filterSanadItems } from "../utils/sanadChain";
+import {
+  parseSanadChain,
+  filterSanadItems,
+  buildVisibleSanadRows,
+} from "../utils/sanadChain";
 import { evaluasiService, type SanadItem } from "../api/evaluasiService";
 
 function hasFinderPattern(matrix: boolean[][], top: number, left: number): boolean {
@@ -101,6 +105,39 @@ describe("Ijazah QR Matrix, Sanad Lineage & Eligibility (Frontend)", () => {
       expect(filterSanadItems(items, { search: "warsh" }).map((i) => i.id_sanad)).toEqual([2]);
       expect(filterSanadItems(items, { search: "Imam Ashim" }).map((i) => i.id_sanad)).toEqual([1]);
       expect(filterSanadItems(items, { qiraat: "ALL", search: "" })).toHaveLength(2);
+    });
+
+    it("buildVisibleSanadRows handles short, collapsed, search-matched, and expanded chains", () => {
+      const shortNodes = parseSanadChain("Rasulullah SAW -> Sahabat -> Guru -> Santri");
+      const shortRows = buildVisibleSanadRows(shortNodes, { expanded: false });
+      expect(shortRows).toHaveLength(4);
+      expect(shortRows.every((r) => r.kind === "node")).toBe(true);
+
+      const longChain = Array.from({ length: 12 }, (_, i) => `Ulama ${i + 1}`);
+      longChain[0] = "Rasulullah SAW";
+      longChain[6] = "Imam Al-Jazari";
+      longChain[10] = "Ust. Salman";
+      longChain[11] = "Ahmad Fauzan";
+      const longNodes = parseSanadChain(longChain.join(" -> "), "Ust. Salman");
+
+      const collapsedRows = buildVisibleSanadRows(longNodes, { expanded: false });
+      expect(collapsedRows.filter((r) => r.kind === "node").map((r) => r.node.generasi)).toEqual([
+        1, 2, 3, 11, 12,
+      ]);
+      const gap = collapsedRows.find((r) => r.kind === "collapsed");
+      expect(gap).toEqual({ kind: "collapsed", count: 7, startGen: 4, endGen: 10 });
+
+      const searchRows = buildVisibleSanadRows(longNodes, {
+        expanded: false,
+        search: "al-jazari",
+      });
+      const matched = searchRows.find((r) => r.kind === "node" && r.isMatch);
+      expect(matched && matched.kind === "node" ? matched.node.nama : null).toBe("Imam Al-Jazari");
+      expect(searchRows.filter((r) => r.kind === "collapsed")).toHaveLength(2);
+
+      const expandedRows = buildVisibleSanadRows(longNodes, { expanded: true });
+      expect(expandedRows).toHaveLength(12);
+      expect(expandedRows.every((r) => r.kind === "node")).toBe(true);
     });
   });
 

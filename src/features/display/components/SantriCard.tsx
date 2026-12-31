@@ -1,23 +1,22 @@
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { ChevronRight } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { getInitials } from "../utils/displayRotation";
 
 interface SantriCardProps {
   id: number;
   nama: string;
   halaqah: string;
   large?: boolean;
+  latestSetoranLabel?: string;
 }
 
-function getInitials(name: string): string {
-  const parts = (name || "").trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
-  return `${parts[0].charAt(0)}${parts[1].charAt(0)}`.toUpperCase();
-}
-
-export function SantriCard({ id, nama, halaqah, large = false }: SantriCardProps) {
+export function SantriCard({
+  id,
+  nama,
+  halaqah,
+  large = false,
+  latestSetoranLabel,
+}: SantriCardProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const targetSearch = large
@@ -28,54 +27,58 @@ export function SantriCard({ id, nama, halaqah, large = false }: SantriCardProps
       })()
     : location.search;
 
+  const openDetail = () =>
+    navigate({ pathname: `santri/${id}`, search: targetSearch });
+
   return (
-    <Card
-      role="button"
-      tabIndex={0}
-      onClick={() => navigate({ pathname: `santri/${id}`, search: targetSearch })}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          navigate({ pathname: `santri/${id}`, search: targetSearch });
-        }
-      }}
-      className="group cursor-pointer border border-border bg-card shadow-sm hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors"
+    <button
+      type="button"
+      onClick={openDetail}
+      className={`group w-full text-left rounded-xl border border-[#E4E4E7] dark:border-border bg-white dark:bg-card hover:border-[#5EA500] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5EA500]/50 transition-colors cursor-pointer ${
+        large ? "p-5" : "p-4"
+      }`}
     >
-      <CardContent className={`${large ? "p-5 gap-4" : "p-4 gap-3.5"} flex items-center`}>
+      <div className={`flex items-center ${large ? "gap-4" : "gap-3"}`}>
         <div
           aria-hidden="true"
           className={`${
-            large ? "h-14 w-14 text-lg" : "h-10 w-10 text-sm"
-          } rounded-lg bg-muted border border-border text-foreground font-semibold flex items-center justify-center shrink-0`}
+            large ? "h-12 w-12 text-base" : "h-10 w-10 text-xs"
+          } rounded-full bg-[#F4F4F5] dark:bg-muted border border-[#E4E4E7] dark:border-border text-[#09090B] dark:text-foreground font-bold flex items-center justify-center shrink-0`}
         >
           {getInitials(nama)}
         </div>
 
-        <div className="flex-1 min-w-0 space-y-1">
+        <div className="flex-1 min-w-0">
           <p
             className={`${
-              large ? "text-xl lg:text-2xl" : "text-sm"
-            } font-semibold text-foreground truncate leading-snug`}
+              large ? "text-lg lg:text-xl" : "text-sm"
+            } font-bold text-[#09090B] dark:text-foreground truncate leading-snug`}
           >
             {nama}
           </p>
-          <Badge
-            variant="secondary"
+          <p
             className={`${
-              large ? "text-sm px-2.5 py-0.5" : "text-xs px-2 py-0"
-            } font-medium rounded-full`}
+              large ? "text-sm" : "text-xs"
+            } text-[#52525B] dark:text-muted-foreground truncate mt-0.5`}
           >
             {halaqah || "Tanpa Halaqah"}
-          </Badge>
+          </p>
         </div>
 
         <ChevronRight
           aria-hidden="true"
           className={`${
             large ? "h-5 w-5" : "h-4 w-4"
-          } text-muted-foreground shrink-0 group-hover:text-primary transition-colors`}
+          } text-[#52525B] dark:text-muted-foreground shrink-0 group-hover:text-[#336400] transition-colors`}
         />
-      </CardContent>
-    </Card>
+      </div>
+
+      {latestSetoranLabel && (
+        <div className="mt-3 pt-2.5 border-t border-[#E4E4E7] dark:border-border flex items-center gap-1.5 text-xs font-medium text-[#336400] dark:text-[#7ccf00] truncate">
+          <span aria-hidden="true">✓</span>
+          <span className="truncate">{latestSetoranLabel}</span>
+        </div>
+      )}
+    </button>
   );
 }

@@ -13,6 +13,8 @@ import {
   getNextSlideIndex,
   getDisplayConnectionState,
   formatRelativeSyncTime,
+  getInitials,
+  getRelativeBarPercent,
 } from "../utils/displayRotation";
 import { displayService } from "../api/services/displayService";
 
@@ -105,5 +107,18 @@ describe("Public TV Display Kiosk Helpers", () => {
       headers: { "x-display-token": "tok-123" },
     });
     expect(res.sekolah.nama_sekolah).toBe("PP");
+  });
+
+  it("getInitials returns 2-letter uppercase monograms with safe fallback", () => {
+    expect(getInitials("Pesantren Darul Ilmi")).toBe("PD");
+    expect(getInitials("Ahmad")).toBe("AH");
+    expect(getInitials("  ")).toBe("H");
+  });
+
+  it("getRelativeBarPercent clamps ratio cleanly to 0-100", () => {
+    expect(getRelativeBarPercent(24, 26)).toBe(92);
+    expect(getRelativeBarPercent(30, 20)).toBe(100);
+    expect(getRelativeBarPercent(5, 0)).toBe(0);
+    expect(getRelativeBarPercent(-3, 10)).toBe(0);
   });
 });
