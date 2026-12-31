@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
-import { MoreVertical, Pin, Pencil, Trash2 } from "lucide-react";
+import { MoreVertical, Pin, Pencil, Trash2, Users } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { formatAudienceSummary } from "../utils/notificationHelpers";
 import type { PengumumanItem, PrioritasPengumuman } from "../types";
 
 interface PengumumanCardProps {
@@ -80,26 +81,7 @@ export function PengumumanCard({
     }
   };
 
-  const getTargetSummary = () => {
-    if (!item.targets || item.targets.length === 0) return "Semua";
-    const types = item.targets.map((t) => {
-      switch (t.target_type) {
-        case "ALL":
-          return "Semua";
-        case "HALAQAH":
-          return "Halaqah";
-        case "SANTRI":
-          return "Santri";
-        case "LEVEL":
-          return "Level";
-        case "ROLE":
-          return "Role";
-        default:
-          return t.target_type;
-      }
-    });
-    return Array.from(new Set(types)).join(", ");
-  };
+  const audienceLabel = formatAudienceSummary(item.targets);
 
   const isUnread = !canManage && item.is_read === false;
   const isLongContent = item.isi && item.isi.length > 220;
@@ -115,11 +97,12 @@ export function PengumumanCard({
   return (
     <Card
       className={cn(
-        "transition-all duration-150 shadow-xs border",
+        "transition-colors duration-150 shadow-xs border",
         item.is_pinned
-          ? "border-amber-400/40 dark:border-amber-500/30 bg-amber-50/[0.12] dark:bg-amber-950/[0.06]"
-          : "hover:border-border/90",
-        isUnread && "border-l-4 border-l-primary"
+          ? "border-border bg-muted/25"
+          : isUnread
+          ? "border-foreground/25 bg-card"
+          : "hover:border-border/90"
       )}
     >
       <CardHeader className="pb-2.5 pt-4 px-4 sm:px-5">
@@ -138,7 +121,7 @@ export function PengumumanCard({
               <p className="text-[11px] text-muted-foreground truncate leading-tight mt-0.5">
                 <span className="tabular-nums">{formatDate(item.created_at)}</span>
                 <span className="mx-1.5" aria-hidden="true">·</span>
-                <span>Untuk: {getTargetSummary()}</span>
+                <span>Untuk: {audienceLabel}</span>
               </p>
             </div>
           </div>
@@ -256,11 +239,23 @@ export function PengumumanCard({
 
       <CardFooter className="pt-2 pb-3 px-4 sm:px-5 border-t text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          {canManage && item.read_count !== undefined && (
-            <span className="tabular-nums">
-              Dibaca {item.read_count} kali
-            </span>
-          )}
+          {canManage &&
+            (onViewDetail ? (
+              <button
+                type="button"
+                onClick={() => onViewDetail(item)}
+                className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors tabular-nums"
+              >
+                <Users className="h-3.5 w-3.5" />
+                <span>
+                  Dibaca {item.read_count ?? 0} · Lihat status baca
+                </span>
+              </button>
+            ) : (
+              item.read_count !== undefined && (
+                <span className="tabular-nums">Dibaca {item.read_count} kali</span>
+              )
+            ))}
         </div>
 
         <div className="flex items-center gap-2">

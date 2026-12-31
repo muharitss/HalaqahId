@@ -9,8 +9,21 @@ export const pengumumanKeys = {
     [...pengumumanKeys.lists(), filters ?? {}] as const,
   details: () => [...pengumumanKeys.all, "detail"] as const,
   detail: (id: number) => [...pengumumanKeys.details(), id] as const,
+  readReceipts: (id: number) => [...pengumumanKeys.all, "reads", id] as const,
   unreadCount: () => [...pengumumanKeys.all, "unread-count"] as const,
 };
+
+export function usePengumumanReadReceipts(id?: number, enabled: boolean = false) {
+  return useQuery({
+    queryKey: id ? pengumumanKeys.readReceipts(id) : ["pengumuman", "reads", "empty"],
+    queryFn: async () => {
+      if (!id) return null;
+      const res = await pengumumanService.getReadReceipts(id);
+      return res.data || null;
+    },
+    enabled: Boolean(id) && enabled,
+  });
+}
 
 export function usePengumumanList(filters?: PengumumanFilterQuery) {
   return useQuery({
