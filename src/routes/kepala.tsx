@@ -100,6 +100,10 @@ const VerifikasiTransferPage = lazy(() =>
 const PengaturanKeuanganPage = lazy(() =>
   import("@/features/keuangan/pages/PengaturanKeuanganPage")
 );
+const WaCenterPage = lazy(() => import("@/features/wa-center/pages/WaCenterPage"));
+const BukuPenghubungPage = lazy(() =>
+  import("@/features/buku-penghubung/pages/BukuPenghubungPage")
+);
 
 export const kepalaRoutes: RouteObject[] = [
   {
@@ -321,6 +325,22 @@ export const kepalaRoutes: RouteObject[] = [
       <FeatureRouteGuard code="KEUANGAN">
         <PengaturanKeuanganPage />
       </FeatureRouteGuard>
+    ),
+  },
+  {
+    path: "/kepala-muhafidz/wa-center",
+    element: (
+      <ProtectedRoute allowedRoles={[Role.SUPERADMIN, Role.ADMIN, Role.KOORDINATOR_TAHFIZ]}>
+        <WaCenterPage />
+      </ProtectedRoute>
+    ),
+  },
+  {
+    path: "/kepala-muhafidz/buku-penghubung",
+    element: (
+      <ProtectedRoute allowedRoles={[Role.SUPERADMIN, Role.ADMIN, Role.KOORDINATOR_TAHFIZ]}>
+        <BukuPenghubungPage />
+      </ProtectedRoute>
     ),
   },
 ];

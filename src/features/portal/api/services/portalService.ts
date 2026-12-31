@@ -29,6 +29,10 @@ import type {
   PortalTagihanResponse,
 } from "../../types";
 import type { KuitansiDigital } from "@/features/keuangan/types";
+import type {
+  KelancaranSimakan,
+  PortalBukuPenghubungResponse,
+} from "@/features/buku-penghubung/types";
 
 export const PORTAL_TOKEN_KEY = "portal_token";
 export const PORTAL_SESSION_KEY = "portal_session";
@@ -463,6 +467,35 @@ export const portalService = {
       return response.data.data;
     } catch (error: unknown) {
       throw new Error(getErrorMessage(error, "Gagal memuat kuitansi digital"));
+    }
+  },
+
+  // 15. Buku Penghubung & Mutaba'ah Rumah (1-Tap)
+  async getBukuPenghubung(idSantri?: number): Promise<PortalBukuPenghubungResponse> {
+    try {
+      const response = await portalClient.get<GlobalResponse<PortalBukuPenghubungResponse>>(
+        "/portal/buku-penghubung",
+        { params: idSantri ? { id_santri: idSantri } : undefined }
+      );
+      if (!response.data.data) {
+        throw new Error("Data Buku Penghubung tidak tersedia");
+      }
+      return response.data.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal memuat Buku Penghubung"));
+    }
+  },
+
+  async submitMutabaahCheckin(payload: {
+    id_santri: number;
+    kelancaran: KelancaranSimakan;
+    catatan_wali?: string | null;
+  }) {
+    try {
+      const response = await portalClient.post("/portal/buku-penghubung/checkin", payload);
+      return response.data.data;
+    } catch (error: unknown) {
+      throw new Error(getErrorMessage(error, "Gagal menyimpan simakan hari ini"));
     }
   },
 };

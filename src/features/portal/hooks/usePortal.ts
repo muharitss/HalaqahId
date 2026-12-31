@@ -15,6 +15,8 @@ import {
   usePortalMarkPengumumanReadMutation,
   usePortalLearningPlan,
   usePortalTagihan,
+  usePortalBukuPenghubung,
+  usePortalMutabaahCheckinMutation,
 } from "../api/queries/usePortalQueries";
 
 export function usePortal() {
@@ -22,6 +24,7 @@ export function usePortal() {
 
   const [setoranPage, setSetoranPage] = useState(1);
   const [absensiPage, setAbsensiPage] = useState(1);
+  const [selectedChildId, setSelectedChildId] = useState<number | undefined>(undefined);
 
   const santriQuery = usePortalSantri(isAuthenticated);
   const progressQuery = usePortalProgress(isAuthenticated);
@@ -37,6 +40,8 @@ export function usePortal() {
   const markPengumumanReadMutation = usePortalMarkPengumumanReadMutation();
   const learningPlanQuery = usePortalLearningPlan(isAuthenticated);
   const tagihanQuery = usePortalTagihan(isAuthenticated);
+  const bukuPenghubungQuery = usePortalBukuPenghubung(selectedChildId, isAuthenticated);
+  const mutabaahCheckinMutation = usePortalMutabaahCheckinMutation();
 
   return {
     // Auth & Session
@@ -100,6 +105,12 @@ export function usePortal() {
     tagihan: tagihanQuery.data,
     isLoadingTagihan: tagihanQuery.isLoading,
     refetchTagihan: tagihanQuery.refetch,
+
+    bukuPenghubung: bukuPenghubungQuery.data,
+    isLoadingBukuPenghubung: bukuPenghubungQuery.isLoading,
+    setSelectedChildId,
+    submitMutabaahCheckin: mutabaahCheckinMutation.mutateAsync,
+    isSubmittingMutabaah: mutabaahCheckinMutation.isPending,
   };
 }
 

@@ -50,6 +50,10 @@ const KelolaTenantPage = lazy(() =>
 const TenantDetailPage = lazy(() =>
   import("@/features/tenant").then((m) => ({ default: m.TenantDetailPage }))
 );
+const WaCenterPage = lazy(() => import("@/features/wa-center/pages/WaCenterPage"));
+const BukuPenghubungPage = lazy(() =>
+  import("@/features/buku-penghubung/pages/BukuPenghubungPage")
+);
 
 export const superadminRoutes: RouteObject[] = [
   { path: "/superadmin", element: <SuperadminDashboard /> },
@@ -109,4 +113,6 @@ export const superadminRoutes: RouteObject[] = [
     ),
   },
   { path: "/superadmin/developer", element: <DeveloperPage /> },
+  { path: "/superadmin/wa-center", element: <WaCenterPage /> },
+  { path: "/superadmin/buku-penghubung", element: <BukuPenghubungPage /> },
 ];

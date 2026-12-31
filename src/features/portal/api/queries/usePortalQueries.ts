@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { portalService, PORTAL_TOKEN_KEY } from "../services/portalService";
 import type { PortalCreateIzinPayload } from "../../types";
+import type { KelancaranSimakan } from "@/features/buku-penghubung/types";
 
 export const portalQueryKeys = {
   all: ["portal"] as const,
@@ -22,6 +23,8 @@ export const portalQueryKeys = {
   mushafPage: (page: number, mushaf: string) =>
     [...portalQueryKeys.all, "mushaf-page", mushaf, page] as const,
   tagihan: () => [...portalQueryKeys.all, "tagihan"] as const,
+  bukuPenghubung: (idSantri?: number) =>
+    [...portalQueryKeys.all, "buku-penghubung", idSantri ?? "default"] as const,
 };
 
 const hasPortalToken = (): boolean => {
@@ -196,5 +199,32 @@ export const usePortalTagihan = (enabled: boolean = true) => {
     queryFn: () => portalService.getTagihan(),
     enabled: enabled && hasPortalToken(),
     staleTime: 60 * 1000,
+  });
+};
+
+export const usePortalBukuPenghubung = (idSantri?: number, enabled: boolean = true) => {
+  return useQuery({
+    queryKey: portalQueryKeys.bukuPenghubung(idSantri),
+    queryFn: () => portalService.getBukuPenghubung(idSantri),
+    enabled: enabled && hasPortalToken(),
+    staleTime: 30 * 1000,
+  });
+};
+
+export const usePortalMutabaahCheckinMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: {
+      id_santri: number;
+      kelancaran: KelancaranSimakan;
+      catatan_wali?: string | null;
+    }) => portalService.submitMutabaahCheckin(payload),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: [...portalQueryKeys.all, "buku-penghubung"] });
+      toast.success("Simakan di rumah berhasil dicatat");
+    },
+    onError: (err: unknown) => {
+      toast.error(err instanceof Error ? err.message : "Gagal menyimpan simakan hari ini");
+    },
   });
 };

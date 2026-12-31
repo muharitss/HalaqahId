@@ -18,6 +18,7 @@ import {
   FileCheck2,
   Check,
   Wallet,
+  BookMarked,
 } from "lucide-react";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -38,6 +39,7 @@ import {
   PortalParentDigest,
   PortalIzinView,
   PortalTagihanView,
+  PortalBukuPenghubungView,
 } from "../components";
 import { countUnreadPortalPengumuman } from "../utils/parentDigestUtils";
 import type { LatihanSubMode, PracticeLaunchTarget, SelfPracticeSession } from "../types";
@@ -98,6 +100,11 @@ export function PortalDashboard() {
     tagihan,
     isLoadingTagihan,
     refetchTagihan,
+    bukuPenghubung,
+    isLoadingBukuPenghubung,
+    setSelectedChildId,
+    submitMutabaahCheckin,
+    isSubmittingMutabaah,
   } = usePortal();
 
   const unreadPengumumanCount = useMemo(
@@ -176,7 +183,7 @@ export function PortalDashboard() {
       santriName={currentSantriName}
       nis={currentNis}
     >
-      <div className="space-y-6">
+      <div className="space-y-6 pb-20 sm:pb-0">
         {/* Student Profile Overview Banner */}
         <Card className="bg-card border-border/80 shadow-2xs overflow-hidden">
           <CardContent className="p-4 sm:p-5">
@@ -229,6 +236,14 @@ export function PortalDashboard() {
             >
               <Home className="h-3.5 w-3.5" />
               <span>Ringkasan Wali</span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="penghubung"
+              className="py-2 text-xs font-semibold data-[state=active]:bg-card data-[state=active]:text-foreground data-[state=active]:shadow-xs rounded-lg flex items-center gap-1.5 shrink-0"
+            >
+              <BookMarked className="h-3.5 w-3.5" />
+              <span>Penghubung</span>
             </TabsTrigger>
 
             <TabsTrigger
@@ -344,6 +359,17 @@ export function PortalDashboard() {
               onRetry={() => void refetchWeeklyDigest()}
               onNavigateTab={setActiveTab}
               onMarkPengumumanRead={(id) => markPengumumanRead(id)}
+            />
+          </TabsContent>
+
+          <TabsContent value="penghubung" className="mt-0 focus-visible:outline-hidden">
+            <PortalBukuPenghubungView
+              data={bukuPenghubung}
+              isLoading={isLoadingBukuPenghubung}
+              isSubmitting={isSubmittingMutabaah}
+              onSelectChild={setSelectedChildId}
+              onSubmitCheckin={submitMutabaahCheckin}
+              onNavigateTab={setActiveTab}
             />
           </TabsContent>
 
@@ -571,6 +597,40 @@ export function PortalDashboard() {
           </TabsContent>
         </Tabs>
       </div>
+
+      {/* Compact 4-item Mobile Bottom Dock (< sm) */}
+      <nav
+        aria-label="Navigasi utama Portal Wali"
+        className="sm:hidden fixed bottom-0 left-0 right-0 z-30 bg-background/95 backdrop-blur-sm border-t border-border pb-[env(safe-area-inset-bottom)]"
+      >
+        <div className="grid grid-cols-4 h-16 px-2">
+          {[
+            { id: "ringkasan", label: "Beranda", icon: Home },
+            { id: "setoran", label: "Setoran", icon: History },
+            { id: "penghubung", label: "Penghubung", icon: BookMarked },
+            { id: "tagihan", label: "Tagihan", icon: Wallet },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <Button
+                key={item.id}
+                type="button"
+                variant="ghost"
+                onClick={() => setActiveTab(item.id)}
+                className={`h-full flex-col gap-1 rounded-lg px-1 ${
+                  active
+                    ? "text-[#336400] dark:text-[#7ccf00] font-semibold"
+                    : "text-muted-foreground font-normal"
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span className="text-xs leading-none">{item.label}</span>
+              </Button>
+            );
+          })}
+        </div>
+      </nav>
     </PortalLayout>
   );
 }

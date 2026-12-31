@@ -8,3 +8,4 @@ export * from "./PortalLatihanMandiri";
 export * from "./PortalParentDigest";
 export * from "./PortalIzinView";
 export * from "./PortalTagihanView";
+export * from "./PortalBukuPenghubungView";

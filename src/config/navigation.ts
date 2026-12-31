@@ -40,6 +40,8 @@ import {
   UserCircle,
   UserPlus,
   Wallet,
+  MessageCircle,
+  BookMarked as BookNotebook,
   type LucideIcon,
 } from "lucide-react";
 
@@ -517,6 +519,18 @@ export function getNavigationGroups(
                 keywords: "berita informasi pemberitahuan siaran",
               },
               {
+                label: "WA Center",
+                path: "/kepala-muhafidz/wa-center",
+                icon: MessageCircle,
+                keywords: "whatsapp otomasi fonnte wablas meta broadcast template jam tenang",
+              },
+              {
+                label: "Buku Penghubung",
+                path: "/kepala-muhafidz/buku-penghubung",
+                icon: BookNotebook,
+                keywords: "mutabaah rumah wali simakan pr murajaah adab",
+              },
+              {
                 label: "Event Tahfidz",
                 path: "/kepala-muhafidz/events",
                 icon: CalendarHeart,
@@ -618,6 +632,13 @@ export function getNavigationGroups(
           path: "/muhafidz/tes-penempatan",
           icon: UserPlus,
           keywords: "ppdb psb placement test bacaan awal penguji",
+        },
+        {
+          id: "buku-penghubung",
+          label: "Buku Penghubung",
+          path: "/muhafidz/buku-penghubung",
+          icon: BookNotebook,
+          keywords: "mutabaah rumah simakan wali pr murajaah adab",
         },
         {
           id: "santri",

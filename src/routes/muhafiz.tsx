@@ -48,6 +48,9 @@ const DokumenPage = lazy(() => import("@/features/ekosistem/pages/DokumenPage"))
 const ApprovalsPage = lazy(() => import("@/features/ekosistem/pages/ApprovalsPage"));
 const PrivacyPage = lazy(() => import("@/features/ekosistem/pages/PrivacyPage"));
 const PlacementTestExaminerPage = lazy(() => import("@/features/ppdb/pages/PlacementTestExaminerPage"));
+const BukuPenghubungPage = lazy(() =>
+  import("@/features/buku-penghubung/pages/BukuPenghubungPage")
+);
 
 export const muhafizRoutes: RouteObject[] = [
   // Route yang butuh halaqah aktif — guard akan tampilkan NoHalaqahView jika belum punya
@@ -79,6 +82,7 @@ export const muhafizRoutes: RouteObject[] = [
       { path: "/muhafidz/events", element: <EventPage /> },
       { path: "/muhafidz/dokumen", element: <DokumenPage /> },
       { path: "/muhafidz/approvals", element: <ApprovalsPage /> },
+      { path: "/muhafidz/buku-penghubung", element: <BukuPenghubungPage /> },
     ],
   },
   // Settings & Profil & Pengumuman selalu bisa diakses meski belum punya halaqah
