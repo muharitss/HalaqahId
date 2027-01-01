@@ -6,5 +6,6 @@ export * from "./components/TenantStatusBadge";
 export * from "./components/TenantBrandForm";
 export * from "./components/TenantTerminologyForm";
 export * from "./components/TenantFeatureToggle";
+export { TenantDetailDrawer } from "./components/TenantDetailDrawer";
 export { KelolaTenantPage } from "./pages/KelolaTenantPage";
 export { TenantDetailPage } from "./pages/TenantDetailPage";

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -9,14 +10,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Loader2, Building2 } from "lucide-react";
+import { Loader2, Building2, Globe } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { useCreateTenant, useUpdateTenant } from "../hooks/useTenants";
 import {
   buildTenantAccessUrl,
@@ -30,8 +25,33 @@ export function validateTenantSlugClient(slug: string): string | null {
   if (!res.cleanSlug) {
     return "Slug minimal 3 karakter (huruf kecil, angka, strip)";
   }
-  return res.valid ? null : (res.error || "Format slug tidak valid");
+  return res.valid ? null : res.error || "Format slug tidak valid";
 }
+
+const STATUS_OPTIONS: Array<{
+  value: TenantStatus;
+  label: string;
+  activeClass: string;
+}> = [
+  {
+    value: "ACTIVE",
+    label: "Aktif Penuh",
+    activeClass:
+      "bg-[#e2f6d4] text-[#336400] border-[#5ea500] dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-700",
+  },
+  {
+    value: "TRIAL",
+    label: "Masa Trial",
+    activeClass:
+      "bg-amber-100/80 text-amber-800 border-amber-500 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-700",
+  },
+  {
+    value: "SUSPENDED",
+    label: "Ditangguhkan",
+    activeClass:
+      "bg-red-50 text-red-700 border-red-400 dark:bg-red-950/60 dark:text-red-300 dark:border-red-700",
+  },
+];
 
 interface TenantFormProps {
   open: boolean;
@@ -41,7 +61,8 @@ interface TenantFormProps {
 
 export function TenantForm({ open, onOpenChange, initialData }: TenantFormProps) {
   const isEditing = !!initialData;
-  const isPlatformTenant = Boolean(initialData?.is_platform) || initialData?.id_tenant === 1;
+  const isPlatformTenant =
+    Boolean(initialData?.is_platform) || initialData?.id_tenant === 1;
   const createMutation = useCreateTenant();
   const updateMutation = useUpdateTenant();
 
@@ -121,40 +142,57 @@ export function TenantForm({ open, onOpenChange, initialData }: TenantFormProps)
   };
 
   const isPending = createMutation.isPending || updateMutation.isPending;
+  const slugPreview = buildTenantAccessUrl(slug || "tenant");
+  const slugFormatError =
+    slug.length > 0 && !isPlatformTenant ? validateTenantSlugClient(slug) : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-[544px]">
         <DialogHeader>
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-primary/10 rounded-lg text-primary">
+          <div className="flex items-start gap-3">
+            <div className="h-10 w-10 rounded-lg bg-sidebar-accent text-sidebar-accent-foreground flex items-center justify-center shrink-0">
               <Building2 className="w-5 h-5" />
             </div>
-            <DialogTitle>{isEditing ? "Edit Tenant" : "Tambah Tenant Baru"}</DialogTitle>
+            <div>
+              <DialogTitle className="text-lg">
+                {isEditing ? "Edit Informasi Tenant" : "Tambah Tenant Baru"}
+              </DialogTitle>
+              <DialogDescription className="text-xs mt-0.5">
+                {isEditing
+                  ? "Perbarui nama lembaga atau slug subdomain tenant."
+                  : "Buat ruang multi-tenant baru beserta slug subdomain aksesnya."}
+              </DialogDescription>
+            </div>
           </div>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4 py-2">
+        <form onSubmit={handleSubmit} className="space-y-4 pt-2">
           {validationError && (
-            <div className="text-xs text-destructive bg-destructive/10 p-2.5 rounded-md font-medium">
+            <div className="text-xs text-destructive bg-destructive/10 border border-destructive/20 p-3 rounded-lg font-medium">
               {validationError}
             </div>
           )}
 
           <div className="space-y-1.5">
-            <Label htmlFor="nama_tenant">Nama Lembaga / Tenant</Label>
+            <Label htmlFor="nama_tenant" className="text-xs font-semibold">
+              Nama Lembaga / Tenant <span className="text-destructive">*</span>
+            </Label>
             <Input
               id="nama_tenant"
-              placeholder="Contoh: Pondok Tahfidz Al-Hikmah"
+              placeholder="Contoh: Yayasan Pondok Tahfidz Al-Hikmah"
               value={namaTenant}
               onChange={handleNameChange}
               disabled={isPending}
               required
+              className="h-10"
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="slug">Slug Subdomain</Label>
+            <Label htmlFor="slug" className="text-xs font-semibold">
+              Slug Subdomain <span className="text-destructive">*</span>
+            </Label>
             <Input
               id="slug"
               placeholder="alhikmah"
@@ -162,35 +200,50 @@ export function TenantForm({ open, onOpenChange, initialData }: TenantFormProps)
               onChange={handleSlugChange}
               disabled={isPending || isPlatformTenant}
               required
+              className="h-10 font-mono text-sm"
             />
-            <p className="text-[11px] text-muted-foreground">
-              {isPlatformTenant
-                ? "Slug platform tenant tidak dapat diubah."
-                : `Pengenal unik tenant (akses: ${buildTenantAccessUrl(slug || "tenant").url})`}
-            </p>
+            {isPlatformTenant ? (
+              <p className="text-xs text-muted-foreground">
+                Slug tenant platform tidak dapat diubah.
+              </p>
+            ) : slugFormatError ? (
+              <p className="text-xs text-destructive">{slugFormatError}</p>
+            ) : (
+              <p className="text-xs text-[#336400] dark:text-emerald-400 flex items-center gap-1.5 font-medium">
+                <Globe className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Pratinjau akses: {slugPreview.url}</span>
+              </p>
+            )}
           </div>
 
           {!isEditing && (
-            <div className="space-y-1.5">
-              <Label htmlFor="status">Status Tenant</Label>
-              <Select
-                value={status}
-                onValueChange={(val) => setStatus(val as TenantStatus)}
-                disabled={isPending}
-              >
-                <SelectTrigger id="status" className="w-full">
-                  <SelectValue placeholder="Pilih status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ACTIVE">ACTIVE (Aktif Penuh)</SelectItem>
-                  <SelectItem value="TRIAL">TRIAL (Uji Coba)</SelectItem>
-                  <SelectItem value="SUSPENDED">SUSPENDED (Ditangguhkan)</SelectItem>
-                </SelectContent>
-              </Select>
+            <div className="space-y-2">
+              <Label className="text-xs font-semibold">Status Awal Tenant</Label>
+              <div className="grid grid-cols-3 gap-2">
+                {STATUS_OPTIONS.map((opt) => {
+                  const selected = status === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      disabled={isPending}
+                      onClick={() => setStatus(opt.value)}
+                      className={cn(
+                        "h-9 rounded-lg border text-xs font-medium transition-colors cursor-pointer",
+                        selected
+                          ? cn("font-semibold", opt.activeClass)
+                          : "bg-card border-border text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                      )}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
 
-          <DialogFooter className="pt-2">
+          <DialogFooter className="pt-4 border-t border-border gap-2 sm:gap-2">
             <Button
               type="button"
               variant="outline"

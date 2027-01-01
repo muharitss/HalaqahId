@@ -1,23 +1,15 @@
-import { Badge } from "@/components/ui/badge";
+import { StatusPill } from "@/components/management/ManagementPrimitives";
 import type { TenantStatus } from "../types";
 
 export function TenantStatusBadge({ status }: { status: TenantStatus }) {
   switch (status) {
     case "ACTIVE":
-      return (
-        <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30">
-          Aktif
-        </Badge>
-      );
+      return <StatusPill variant="active" label="Aktif" />;
     case "TRIAL":
-      return (
-        <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30">
-          Trial
-        </Badge>
-      );
+      return <StatusPill variant="trial" label="Trial" />;
     case "SUSPENDED":
-      return <Badge variant="destructive">Ditangguhkan</Badge>;
+      return <StatusPill variant="suspended" label="Ditangguhkan" />;
     default:
-      return <Badge variant="outline">{status}</Badge>;
+      return <StatusPill variant="neutral" label={status} />;
   }
 }
