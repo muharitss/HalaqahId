@@ -7,6 +7,7 @@ export const FEATURE_LABELS: Record<string, string> = {
   SANAD: "Manajemen Silsilah Sanad",
   IJAZAH: "E-Ijazah Hafalan",
   AI_VERIFIKASI: "Verifikasi AI Setoran",
+  VOICE_SETORAN: "Input Setoran Suara",
   RAPOR: "Rapor Tahfidz Digital",
 };
 

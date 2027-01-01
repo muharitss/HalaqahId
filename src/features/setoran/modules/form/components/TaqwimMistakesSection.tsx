@@ -9,7 +9,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 import type { JenisKesalahan, SetoranKesalahanAyatInput } from "../../../types";
+import type { VoiceConfidenceLevel } from "../../../types/voice.types";
 
 export const KESALAHAN_META: Record<
   JenisKesalahan,
@@ -57,6 +59,8 @@ interface TaqwimMistakesSectionProps {
   mistakes: SetoranKesalahanAyatInput[];
   onMistakesChange: (next: SetoranKesalahanAyatInput[]) => void;
   onOpenMushafMistakeMode?: () => void;
+  voiceHighlightLevel?: VoiceConfidenceLevel;
+  voiceFlashActive?: boolean;
 }
 
 export function TaqwimMistakesSection({
@@ -66,6 +70,8 @@ export function TaqwimMistakesSection({
   mistakes,
   onMistakesChange,
   onOpenMushafMistakeMode,
+  voiceHighlightLevel,
+  voiceFlashActive = false,
 }: TaqwimMistakesSectionProps) {
   const safeTaqwim = Number.isFinite(taqwim) && taqwim >= 0 ? Math.floor(taqwim) : 0;
   const minAllowed = mistakes.length;
@@ -89,7 +95,14 @@ export function TaqwimMistakesSection({
   };
 
   return (
-    <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+    <div
+      className={cn(
+        "rounded-xl border border-border bg-card p-4 space-y-3 transition-colors duration-500",
+        voiceHighlightLevel === "HIGH" && voiceFlashActive && "bg-primary/10 border-primary/40",
+        (voiceHighlightLevel === "MEDIUM" || voiceHighlightLevel === "AMBIGUOUS") && "border-amber-500/60 bg-amber-500/5",
+        voiceHighlightLevel === "LOW" && "border-destructive bg-destructive/5",
+      )}
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">

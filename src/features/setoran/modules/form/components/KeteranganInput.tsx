@@ -18,6 +18,7 @@ import {
   saveCustomFeedbackPresets,
 } from "../../../utils/ustadzWorkflowHelpers";
 import type { SetoranKesalahanAyatInput } from "../../../types";
+import type { VoiceConfidenceLevel } from "../../../types/voice.types";
 
 interface KeteranganInputProps {
   form: any;
@@ -25,6 +26,8 @@ interface KeteranganInputProps {
   mistakes?: SetoranKesalahanAyatInput[];
   isQuran?: boolean;
   userId?: number | null;
+  voiceHighlightLevel?: VoiceConfidenceLevel;
+  voiceFlashActive?: boolean;
 }
 
 export function KeteranganInput({
@@ -33,6 +36,8 @@ export function KeteranganInput({
   mistakes = [],
   isQuran = true,
   userId,
+  voiceHighlightLevel,
+  voiceFlashActive = false,
 }: KeteranganInputProps) {
   const [customPresets, setCustomPresets] = useState<string[]>(() =>
     loadCustomFeedbackPresets(userId)
@@ -63,7 +68,14 @@ export function KeteranganInput({
   };
 
   return (
-    <div className="grid grid-cols-1 gap-3 rounded-xl border border-border bg-card p-4">
+    <div
+      className={cn(
+        "grid grid-cols-1 gap-3 rounded-xl border border-border bg-card p-4 transition-colors duration-500",
+        voiceHighlightLevel === "HIGH" && voiceFlashActive && "bg-primary/10 border-primary/40",
+        (voiceHighlightLevel === "MEDIUM" || voiceHighlightLevel === "AMBIGUOUS") && "border-amber-500/60 bg-amber-500/5",
+        voiceHighlightLevel === "LOW" && "border-destructive bg-destructive/5",
+      )}
+    >
       <FormField
         control={form.control}
         name="keterangan"

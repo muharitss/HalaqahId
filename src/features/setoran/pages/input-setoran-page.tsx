@@ -51,6 +51,10 @@ import { getErrorMessage } from "@/utils/error";
 
 import { useSetoran } from "../hooks/useSetoran";
 import { useSmartSetoranMode } from "../hooks/useSmartSetoranMode";
+import { useVoiceSetoran } from "../hooks/useVoiceSetoran";
+import { VoiceCommandBar } from "../components/VoiceCommandBar";
+import { VoicePreviewStrip } from "../components/VoicePreviewStrip";
+import { VoiceBatchReviewCard } from "../components/VoiceBatchReviewCard";
 import { useWorkspaceContext } from "../api/queries/useWorkspaceContext";
 import { setoranService } from "../api/services/setoranService";
 import { isOfflineOrNetworkError } from "../api/mutations/useUpdateSetoran";
@@ -119,6 +123,7 @@ export function InputSetoranPage({
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   const isAiEnabled = useFeature("AI_VERIFIKASI");
+  const isVoiceEnabled = useFeature("VOICE_SETORAN");
   const canWriteAbsensi = useAnyPermission([
     "absensi:santri:create-own",
     "absensi:santri:create-all",
@@ -160,6 +165,7 @@ export function InputSetoranPage({
 
   const pendingAdvanceRef = useRef(false);
   const isSubmittingRef = useRef(false);
+  const pendingVoiceBatchRecordRef = useRef(false);
 
   const draftScope = useMemo(
     () => ({ userId: user?.id_user, sekolahId: user?.id_sekolah }),
@@ -659,6 +665,29 @@ export function InputSetoranPage({
     form.setValue("taqwim", clamped);
   };
 
+  const voiceSetoran = useVoiceSetoran({
+    form,
+    santriList: workspace?.items ?? [],
+    kategoriList,
+    rubrikKriteria,
+    selectedHalaqahId,
+    selectedSesiId,
+    selectedKategoriId,
+    selectedTanggal,
+    selectedSantriId,
+    selectedSantriName: selectedSantriContext?.nama_santri ?? null,
+    taqwim,
+    mistakes,
+    rubrikScores,
+    mushafSelection,
+    isOnline,
+    onTaqwimChange: setTaqwim,
+    onMistakesChange: setMistakes,
+    onRubrikScoresChange: setRubrikScores,
+    onMushafSelectionChange: setMushafSelection,
+    onOpenMushafMistakes: isQuran ? () => toggleRightPanel("mushaf", "mistake") : undefined,
+  });
+
   const activeExistingAudioCount = useMemo(
     () => existingAudio.filter((a) => !removedAudioIds.includes(a.id_audio)).length,
     [existingAudio, removedAudioIds]
@@ -819,6 +848,9 @@ export function InputSetoranPage({
             });
           }
           setRemovedAudioIds([]);
+          if (isVoiceEnabled) {
+            voiceSetoran.notifySetoranSaved();
+          }
           if (!res.offlineQueued) {
             smartMode.retryCheck();
           }
@@ -832,6 +864,12 @@ export function InputSetoranPage({
         sessionStorage.removeItem(MUSHAF_SELECTION_KEY);
         const shouldAdvance = pendingAdvanceRef.current && Boolean(nextSantri);
         pendingAdvanceRef.current = false;
+        const shouldAutoRecordNext = pendingVoiceBatchRecordRef.current;
+        pendingVoiceBatchRecordRef.current = false;
+
+        if (isVoiceEnabled) {
+          voiceSetoran.notifySetoranSaved();
+        }
 
         const nextTargetSantriId =
           shouldAdvance && nextSantri
@@ -844,9 +882,13 @@ export function InputSetoranPage({
         if (shouldAdvance && nextSantri) {
           toast.info(`Beralih ke antrean berikutnya: ${nextSantri.nama_santri}`);
         }
+        if (shouldAutoRecordNext && isVoiceEnabled) {
+          void voiceSetoran.startVoiceCapture(true);
+        }
       }
     } finally {
       pendingAdvanceRef.current = false;
+      pendingVoiceBatchRecordRef.current = false;
       isSubmittingRef.current = false;
     }
   };
@@ -1172,8 +1214,71 @@ export function InputSetoranPage({
               />
             </div>
 
-            {/* Center: Context Card + Unified SetoranFormCore */}
+            {/* Center: Voice Command Strip + Context Card + Unified SetoranFormCore */}
             <div className="flex-1 min-w-0 w-full space-y-3" data-tour="setoran-form-card">
+              {isVoiceEnabled ? (
+                <div className="space-y-2">
+                  <VoiceCommandBar
+                    variant="desktop"
+                    voiceState={voiceSetoran.voiceState}
+                    operationalMode={voiceSetoran.operationalMode}
+                    onOperationalModeChange={voiceSetoran.setOperationalMode}
+                    isRecording={voiceSetoran.recorder.isRecording}
+                    isLocked={voiceSetoran.recorder.isLocked}
+                    isNearLimit={voiceSetoran.recorder.isNearLimit}
+                    elapsedMs={voiceSetoran.recorder.elapsedMs}
+                    audioLevel={voiceSetoran.recorder.audioLevel}
+                    batchQueueCount={voiceSetoran.batchQueue.length}
+                    quickTextOpen={voiceSetoran.quickTextOpen}
+                    onQuickTextOpenChange={voiceSetoran.setQuickTextOpen}
+                    isOnline={isOnline}
+                    onStartCapture={(locked) => void voiceSetoran.startVoiceCapture(locked)}
+                    onStopCapture={voiceSetoran.stopVoiceCapture}
+                    onCancel={voiceSetoran.cancelVoice}
+                    onToggleLock={voiceSetoran.recorder.toggleLock}
+                    onSubmitQuickText={voiceSetoran.parseQuickText}
+                  />
+                  <VoicePreviewStrip
+                    voiceState={voiceSetoran.voiceState}
+                    result={voiceSetoran.lastResult}
+                    errorMessage={voiceSetoran.errorMessage}
+                    dirtyGuard={voiceSetoran.dirtyGuard}
+                    onSelectSantri={voiceSetoran.selectSantriCandidate}
+                    onApplyWarningFix={voiceSetoran.applyWarningFix}
+                    onUndo={voiceSetoran.undoLastApply}
+                    onDiscard={voiceSetoran.discardPreview}
+                    onRetryMic={() => void voiceSetoran.startVoiceCapture(false)}
+                    onOpenQuickText={() => voiceSetoran.setQuickTextOpen(true)}
+                    onOpenMushafMistakes={voiceSetoran.openMushafMistakes}
+                    onConfirmDiscardAndSwitch={voiceSetoran.confirmDiscardAndSwitch}
+                    onConfirmSaveDraftAndSwitch={voiceSetoran.confirmSaveDraftAndSwitch}
+                    onCancelSwitch={voiceSetoran.cancelSwitch}
+                  />
+                  {voiceSetoran.operationalMode === "batch" ? (
+                    <VoiceBatchReviewCard
+                      result={voiceSetoran.lastResult}
+                      santriName={selectedSantriContext?.nama_santri ?? null}
+                      absensiStatus={selectedSantriContext?.absensi_status ?? null}
+                      kategoriName={selectedKategoriObj?.nama_kategori ?? null}
+                      isSubmitting={isSubmitting}
+                      hasAmbiguity={Boolean(
+                        voiceSetoran.lastResult?.ambiguities.some((a) => a.code === "SANTRI_AMBIGUOUS"),
+                      )}
+                      queue={voiceSetoran.batchQueue}
+                      onSaveAndRecordNext={() => {
+                        pendingAdvanceRef.current = true;
+                        pendingVoiceBatchRecordRef.current = true;
+                        const formEl = document.getElementById("setoran-workspace-form") as HTMLFormElement | null;
+                        formEl?.requestSubmit();
+                      }}
+                      onQueueForLater={voiceSetoran.queueCurrentForLater}
+                      onLoadQueuedItem={voiceSetoran.loadQueuedItem}
+                      onRemoveQueuedItem={voiceSetoran.removeQueuedItem}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+
               <SantriContextCard
                 santri={selectedSantriContext}
                 jenisKonten={jenisKonten}
@@ -1282,7 +1387,32 @@ export function InputSetoranPage({
                 onOpenMushafMistakes={isQuran ? () => toggleRightPanel("mushaf", "mistake") : undefined}
                 onOpenTahfidzAi={isQuran && isAiEnabled ? () => toggleRightPanel("ai") : undefined}
                 userId={user?.id_user ?? null}
+                voiceFieldHighlights={isVoiceEnabled ? voiceSetoran.fieldHighlights : undefined}
+                voiceFlashActive={isVoiceEnabled ? voiceSetoran.flashActive : false}
               />
+
+              {isVoiceEnabled ? (
+                <VoiceCommandBar
+                  variant="mobile"
+                  voiceState={voiceSetoran.voiceState}
+                  operationalMode={voiceSetoran.operationalMode}
+                  onOperationalModeChange={voiceSetoran.setOperationalMode}
+                  isRecording={voiceSetoran.recorder.isRecording}
+                  isLocked={voiceSetoran.recorder.isLocked}
+                  isNearLimit={voiceSetoran.recorder.isNearLimit}
+                  elapsedMs={voiceSetoran.recorder.elapsedMs}
+                  audioLevel={voiceSetoran.recorder.audioLevel}
+                  batchQueueCount={voiceSetoran.batchQueue.length}
+                  quickTextOpen={voiceSetoran.quickTextOpen}
+                  onQuickTextOpenChange={voiceSetoran.setQuickTextOpen}
+                  isOnline={isOnline}
+                  onStartCapture={(locked) => void voiceSetoran.startVoiceCapture(locked)}
+                  onStopCapture={voiceSetoran.stopVoiceCapture}
+                  onCancel={voiceSetoran.cancelVoice}
+                  onToggleLock={voiceSetoran.recorder.toggleLock}
+                  onSubmitQuickText={voiceSetoran.parseQuickText}
+                />
+              ) : null}
             </div>
 
             {/* Right: Exclusive Mushaf / Tahfidz AI Panel (Desktop) */}

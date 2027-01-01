@@ -4,6 +4,7 @@ import { BookOpen, Sparkles, Save, ArrowRight, Loader2 } from "lucide-react";
 import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { RubrikScoring } from "../../../components/RubrikScoring";
 import { JuzSelector } from "./JuzSelector";
 import { RangeInput } from "./RangeInput";
@@ -20,6 +21,7 @@ import type {
   SetoranKesalahanAyatInput,
 } from "../../../types";
 import type { RubrikKriteria, RubrikTemplate } from "@/features/rubrik/types";
+import type { VoiceFieldHighlightMap } from "../../../types/voice.types";
 import { useFeature } from "@/lib/hooks/useFeature";
 
 export interface SetoranFormCoreProps {
@@ -67,6 +69,8 @@ export interface SetoranFormCoreProps {
   onOpenTahfidzAi?: () => void;
   userId?: number | null;
   topSlot?: React.ReactNode;
+  voiceFieldHighlights?: VoiceFieldHighlightMap;
+  voiceFlashActive?: boolean;
 }
 
 export function SetoranFormCore({
@@ -106,6 +110,8 @@ export function SetoranFormCore({
   onOpenTahfidzAi,
   userId,
   topSlot,
+  voiceFieldHighlights,
+  voiceFlashActive = false,
 }: SetoranFormCoreProps) {
   const isQuran = jenisKonten === "QURAN";
   const isRubrikEnabled = useFeature("RUBRIK");
@@ -198,7 +204,12 @@ export function SetoranFormCore({
               <JuzSelector form={form} setMushafSelection={setMushafSelection} />
             </div>
 
-            <RangeInput form={form} setMushafSelection={setMushafSelection} />
+            <RangeInput
+              form={form}
+              setMushafSelection={setMushafSelection}
+              voiceFieldHighlights={voiceFieldHighlights}
+              voiceFlashActive={voiceFlashActive}
+            />
 
             {mushafSelection?.isPartialAyah && mushafSelection.startWordText ? (
               <div className="text-[11px] text-muted-foreground border-t border-border pt-2 flex flex-col gap-0.5">
@@ -221,20 +232,47 @@ export function SetoranFormCore({
           mistakes={mistakes}
           onMistakesChange={onMistakesChange}
           onOpenMushafMistakeMode={isQuran ? onOpenMushafMistakes : undefined}
+          voiceHighlightLevel={voiceFieldHighlights?.taqwim}
+          voiceFlashActive={voiceFlashActive}
         />
 
         {/* Rubrik Scoring */}
         {hasRubrik && activeRubrik ? (
-          <RubrikScoring
-            rubrikId={activeRubrik.id_rubrik}
-            rubrikNama={activeRubrik.nama}
-            kriteria={rubrikKriteria}
-            values={rubrikScores}
-            onChange={(nextScores) => {
-              onRubrikScoresChange(nextScores);
-              form.setValue("nilai_kriteria", nextScores);
-            }}
-          />
+          <div
+            className={cn(
+              "rounded-xl transition-colors duration-500",
+              voiceFieldHighlights?.nilai_kriteria === "HIGH" &&
+                voiceFlashActive &&
+                "border border-primary/40 bg-primary/10 p-1",
+              (voiceFieldHighlights?.nilai_kriteria === "MEDIUM" ||
+                voiceFieldHighlights?.nilai_kriteria === "AMBIGUOUS") &&
+                "border border-amber-500/60 bg-amber-500/5 p-1 space-y-1",
+              voiceFieldHighlights?.nilai_kriteria === "LOW" &&
+                "border border-destructive bg-destructive/5 p-1",
+            )}
+          >
+            {voiceFieldHighlights?.nilai_kriteria === "MEDIUM" ||
+            voiceFieldHighlights?.nilai_kriteria === "AMBIGUOUS" ? (
+              <div className="flex justify-end px-2 pt-1">
+                <Badge
+                  variant="outline"
+                  className="text-[10px] px-1.5 py-0 h-4 border-amber-500/60 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                >
+                  Perlu cek
+                </Badge>
+              </div>
+            ) : null}
+            <RubrikScoring
+              rubrikId={activeRubrik.id_rubrik}
+              rubrikNama={activeRubrik.nama}
+              kriteria={rubrikKriteria}
+              values={rubrikScores}
+              onChange={(nextScores) => {
+                onRubrikScoresChange(nextScores);
+                form.setValue("nilai_kriteria", nextScores);
+              }}
+            />
+          </div>
         ) : null}
 
         {/* Audio Attachment */}
@@ -262,6 +300,8 @@ export function SetoranFormCore({
           mistakes={mistakes}
           isQuran={isQuran}
           userId={userId}
+          voiceHighlightLevel={voiceFieldHighlights?.keterangan}
+          voiceFlashActive={voiceFlashActive}
         />
 
         {/* Action Footer for workspace mode */}

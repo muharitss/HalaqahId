@@ -25,7 +25,16 @@ import {
 import { Check, ChevronsUpDown } from "lucide-react";
 import { surahNumberToName } from "@/utils/mushafUtils";
 import { type MushafSelection } from "../../../types";
+import type { VoiceConfidenceLevel, VoiceFieldHighlightMap } from "../../../types/voice.types";
 import { MUSHAF_SELECTION_KEY } from "../constants/form.constants";
+
+function getVoiceHighlightClass(level: VoiceConfidenceLevel | undefined, flashActive: boolean): string {
+  if (!level) return "";
+  if (level === "HIGH" && flashActive) return "bg-primary/10 border-primary/40 transition-colors duration-500";
+  if (level === "MEDIUM" || level === "AMBIGUOUS") return "border-amber-500/60 bg-amber-500/5";
+  if (level === "LOW") return "border-destructive bg-destructive/5";
+  return "";
+}
 
 const ALL_SURAHS = Array.from({ length: 114 }, (_, i) => ({
   number: i + 1,
@@ -100,16 +109,31 @@ function SurahPopover({
 interface RangeInputProps {
   form: any;
   setMushafSelection: (s: MushafSelection | null) => void;
+  voiceFieldHighlights?: VoiceFieldHighlightMap;
+  voiceFlashActive?: boolean;
 }
 
-export function RangeInput({ form, setMushafSelection }: RangeInputProps) {
+export function RangeInput({
+  form,
+  setMushafSelection,
+  voiceFieldHighlights,
+  voiceFlashActive = false,
+}: RangeInputProps) {
   const [openMulai, setOpenMulai] = useState(false);
   const [openSelesai, setOpenSelesai] = useState(false);
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
       {/* POSISI AWAL */}
-      <div className="border border-border rounded-2xl p-4 bg-muted/20 space-y-4 shadow-sm">
+      <div
+        className={cn(
+          "border border-border rounded-2xl p-4 bg-muted/20 space-y-4 shadow-sm transition-colors duration-500",
+          getVoiceHighlightClass(
+            voiceFieldHighlights?.ayat_mulai ?? voiceFieldHighlights?.surat_mulai,
+            voiceFlashActive,
+          ),
+        )}
+      >
         <div className="flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
           <h4 className="text-xs font-bold text-foreground/80 tracking-wider uppercase">
@@ -169,7 +193,15 @@ export function RangeInput({ form, setMushafSelection }: RangeInputProps) {
       </div>
 
       {/* POSISI AKHIR */}
-      <div className="border border-border rounded-2xl p-4 bg-muted/20 space-y-4 shadow-sm">
+      <div
+        className={cn(
+          "border border-border rounded-2xl p-4 bg-muted/20 space-y-4 shadow-sm transition-colors duration-500",
+          getVoiceHighlightClass(
+            voiceFieldHighlights?.ayat_selesai ?? voiceFieldHighlights?.surat_selesai,
+            voiceFlashActive,
+          ),
+        )}
+      >
         <div className="flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full bg-primary shrink-0 animate-pulse" />
           <h4 className="text-xs font-bold text-foreground/80 tracking-wider uppercase">
