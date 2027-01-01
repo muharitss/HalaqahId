@@ -17,10 +17,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useTahfidzAi } from "@/features/tahfidz-ai/hooks/useTahfidzAi";
 import { buildSetoranNote } from "@/features/tahfidz-ai/utils/wordAligner";
 import { formatPassageLabel } from "@/features/tahfidz-ai/types";
-import {
-  computeGlobalAyahId,
-  mapAiManualTagToJenisKesalahan,
-} from "../utils/workspaceHelpers";
+import { extractAiEvaluationMistakes } from "../utils/workspaceHelpers";
 import type { SetoranKesalahanAyatInput } from "../types";
 import type { PendingAudioClip } from "../modules/form/components/SetoranAudioField";
 import { cn } from "@/lib/utils";
@@ -86,49 +83,11 @@ export function TahfidzAiPanel({
     const label = formatPassageLabel(passage);
     const note = ai.evaluation ? buildSetoranNote(ai.evaluation, label) : "";
 
-    const extractedMistakes: SetoranKesalahanAyatInput[] = [];
-    const seenMistakes = new Set<string>();
-    const taggedWords = ai.evaluation?.words?.filter((w) => Boolean(w.manualTag)) ?? [];
-
-    if (taggedWords.length > 0) {
-      for (const word of taggedWords) {
-        const surahNum = word.ayahRef.surahNumber;
-        const ayahNum = word.ayahRef.numberInSurah;
-        const jenis = mapAiManualTagToJenisKesalahan(String(word.manualTag));
-        const globalId = computeGlobalAyahId(surahNum, ayahNum);
-        const dedupeKey = `${globalId}:${jenis}`;
-        if (globalId && !seenMistakes.has(dedupeKey)) {
-          seenMistakes.add(dedupeKey);
-          extractedMistakes.push({
-            id_ayat_global: globalId,
-            jenis_kesalahan: jenis,
-            surah_name: word.ayahRef.surahName,
-            nomor_ayat: ayahNum,
-            catatan: "Dari Tahfidz AI",
-          });
-        }
-      }
-    } else {
-      for (const [key, tag] of Object.entries(ai.manualTags || {})) {
-        if (!tag) continue;
-        const parts = key.split(":");
-        const surahNum = Number(parts[0]) || passage.startSurahNumber;
-        const ayahNum = Number(parts[1]) || passage.startAyah;
-        const jenis = mapAiManualTagToJenisKesalahan(String(tag));
-        const globalId = computeGlobalAyahId(surahNum, ayahNum);
-        const dedupeKey = `${globalId}:${jenis}`;
-        if (globalId && !seenMistakes.has(dedupeKey)) {
-          seenMistakes.add(dedupeKey);
-          extractedMistakes.push({
-            id_ayat_global: globalId,
-            jenis_kesalahan: jenis,
-            surah_name: passage.startSurahName,
-            nomor_ayat: ayahNum,
-            catatan: "Dari Tahfidz AI",
-          });
-        }
-      }
-    }
+    const extractedMistakes = extractAiEvaluationMistakes(
+      ai.evaluation,
+      ai.manualTags,
+      passage,
+    );
 
     let audioClip: PendingAudioClip | undefined;
     if (attachAudio && audioStorageConfigured && ai.audio.lastAudioBlob) {

@@ -1,7 +1,8 @@
-import { surahNumberToName } from "@/utils/mushafUtils";
+import { SURAH_PAGE_START, surahNumberToName } from "@/utils/mushafUtils";
 import { findJuzBySurahAndAyah } from "../modules/form/utils/findJuz";
 import type {
   JenisKesalahan,
+  SetoranKesalahanAyatInput,
   WorkspaceSantriItem,
   WorkspaceSetoranSnapshot,
 } from "../types";
@@ -43,9 +44,62 @@ export interface ContinueRangeResult {
 }
 
 export function computeContinueFromLast(
-  last: WorkspaceSetoranSnapshot | null | undefined
+  last: WorkspaceSetoranSnapshot | null | undefined,
+  arah?: "MAJU" | "MUNDUR" | "BEBAS" | null
 ): ContinueRangeResult | null {
-  if (!last || !last.end_surat_id || !last.end_ayat) return null;
+  if (!last) return null;
+
+  if (arah === "MUNDUR") {
+    const startSurah = last.start_surat_id ?? last.end_surat_id;
+    const startAyat = last.start_ayat ?? last.end_ayat;
+    const endSurah = last.end_surat_id ?? last.start_surat_id;
+    const endAyat = last.end_ayat ?? last.start_ayat;
+    if (!startSurah || !startAyat || !endSurah || !endAyat) return null;
+    if (startSurah < 1 || startSurah > 114 || endSurah < 1 || endSurah > 114) {
+      return null;
+    }
+
+    const totalAyatInEnd = SURAH_AYAH_COUNTS[endSurah - 1];
+    let nextSurahNumber: number;
+    let nextAyat: number;
+    let suggestedPage: number | null;
+
+    if (startSurah === endSurah && startAyat > 1) {
+      // Lanjut mundur dalam surah yang sama
+      nextSurahNumber = startSurah;
+      nextAyat = startAyat - 1;
+      suggestedPage = last.start_page ?? last.end_page ?? null;
+    } else if (endAyat < totalAyatInEnd) {
+      // Surah baru dimulai dari ayat 1 namun belum tuntas
+      nextSurahNumber = endSurah;
+      nextAyat = endAyat + 1;
+      suggestedPage = last.end_page ?? last.start_page ?? null;
+    } else {
+      // Surah sebelumnya sudah selesai -> mundur ke surah sebelumnya mulai ayat 1
+      const minSurah = Math.min(startSurah, endSurah);
+      nextSurahNumber = minSurah > 1 ? minSurah - 1 : 1;
+      nextAyat = 1;
+      suggestedPage =
+        SURAH_PAGE_START[nextSurahNumber] ??
+        last.start_page ??
+        last.end_page ??
+        null;
+    }
+
+    const nextSurahName = surahNumberToName(nextSurahNumber);
+    if (!nextSurahName) return null;
+
+    return {
+      surat_mulai: nextSurahName,
+      ayat_mulai: nextAyat,
+      surat_selesai: nextSurahName,
+      ayat_selesai: nextAyat,
+      juz: findJuzBySurahAndAyah(nextSurahName, nextAyat),
+      suggestedPage,
+    };
+  }
+
+  if (!last.end_surat_id || !last.end_ayat) return null;
   if (last.end_surat_id < 1 || last.end_surat_id > 114) return null;
 
   const totalAyatInCurrent = SURAH_AYAH_COUNTS[last.end_surat_id - 1];
@@ -121,4 +175,107 @@ export function mapAiManualTagToJenisKesalahan(tag: string | null | undefined): 
   if (upper.includes("HARAKAT") || upper.includes("TASYKIL")) return "HARAKAT";
   if (upper.includes("WAQAF") || upper.includes("IBTIDA")) return "WAQAF";
   return "LUPA";
+}
+
+export interface AiFindingLike {
+  status: "matched" | "substituted" | "omitted";
+  canonical?: string;
+  manualTag?: string;
+  ayahRef: {
+    surahNumber: number;
+    surahName: string;
+    numberInSurah: number;
+  };
+}
+
+/**
+ * Ekstrak temuan kesalahan dari evaluasi Tahfidz AI (baik tag manual maupun
+ * deteksi otomatis omitted/substituted) tanpa duplikasi per (id_ayat_global, jenis_kesalahan).
+ */
+export function extractAiEvaluationMistakes(
+  evaluation:
+    | {
+        words?: AiFindingLike[];
+        findings?: AiFindingLike[];
+      }
+    | null
+    | undefined,
+  manualTags: Record<string, string> | null | undefined,
+  passage: {
+    startSurahNumber: number;
+    startSurahName: string;
+    startAyah: number;
+  },
+): SetoranKesalahanAyatInput[] {
+  const extracted: SetoranKesalahanAyatInput[] = [];
+  const seen = new Set<string>();
+
+  const findingItems: AiFindingLike[] =
+    evaluation?.findings ??
+    evaluation?.words?.filter(
+      (w) => w.status !== "matched" || Boolean(w.manualTag),
+    ) ??
+    [];
+
+  for (const word of findingItems) {
+    const surahNum = word.ayahRef.surahNumber;
+    const ayahNum = word.ayahRef.numberInSurah;
+    const globalId = computeGlobalAyahId(surahNum, ayahNum);
+    if (!globalId) continue;
+
+    let jenis: JenisKesalahan;
+    let catatan: string;
+
+    if (word.manualTag) {
+      jenis = mapAiManualTagToJenisKesalahan(String(word.manualTag));
+      catatan = "Dari Tahfidz AI";
+    } else if (word.status === "omitted") {
+      jenis = "LUPA";
+      catatan = word.canonical
+        ? `Deteksi Tahfidz AI: kata terlewat (${word.canonical})`
+        : "Deteksi Tahfidz AI: kata terlewat";
+    } else if (word.status === "substituted") {
+      jenis = "LUPA";
+      catatan = word.canonical
+        ? `Deteksi Tahfidz AI: kata tertukar (${word.canonical})`
+        : "Deteksi Tahfidz AI: kata tertukar";
+    } else {
+      continue;
+    }
+
+    const dedupeKey = `${globalId}:${jenis}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    extracted.push({
+      id_ayat_global: globalId,
+      jenis_kesalahan: jenis,
+      surah_name: word.ayahRef.surahName || surahNumberToName(surahNum),
+      nomor_ayat: ayahNum,
+      catatan: catatan.slice(0, 300),
+    });
+  }
+
+  for (const [key, tag] of Object.entries(manualTags || {})) {
+    if (!tag) continue;
+    const parts = key.split(":");
+    const surahNum = Number(parts[0]) || passage.startSurahNumber;
+    const ayahNum = Number(parts[1]) || passage.startAyah;
+    const jenis = mapAiManualTagToJenisKesalahan(String(tag));
+    const globalId = computeGlobalAyahId(surahNum, ayahNum);
+    if (!globalId) continue;
+    const dedupeKey = `${globalId}:${jenis}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    extracted.push({
+      id_ayat_global: globalId,
+      jenis_kesalahan: jenis,
+      surah_name: surahNumberToName(surahNum),
+      nomor_ayat: ayahNum,
+      catatan: "Dari Tahfidz AI",
+    });
+  }
+
+  return extracted;
 }

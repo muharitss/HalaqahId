@@ -61,7 +61,13 @@ export function SantriContextCard({
   const last = santri.setoran_terakhir;
   const target = santri.target_progress;
   const isQuran = jenisKonten === "QURAN";
-  const canContinue = isQuran && Boolean(last?.end_surat_id && last?.end_ayat && onContinueFromLast);
+  const canContinue =
+    isQuran &&
+    Boolean(
+      ((last?.end_surat_id && last?.end_ayat) ||
+        (last?.start_surat_id && last?.start_ayat)) &&
+        onContinueFromLast
+    );
 
   const lastSummary = last
     ? formatSetoranMateri({
