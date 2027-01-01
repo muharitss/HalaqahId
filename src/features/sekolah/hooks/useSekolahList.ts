@@ -8,13 +8,10 @@ export const useSekolahList = () => {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [filterJenis, setFilterJenis] = useState<JenisLembaga | "ALL">("ALL");
+  const [tenantFilter, setTenantFilter] = useState<number | undefined>(undefined);
 
-  const { data, isLoading, isError, refetch } = useSekolahQueryList(
-    page,
-    PAGE_SIZE,
-    search,
-    filterJenis
-  );
+  const { data, isLoading, isError, refetch, isPlaceholderData } =
+    useSekolahQueryList(page, PAGE_SIZE, search, filterJenis, tenantFilter);
 
   const sekolahList: SekolahWithCount[] = data?.data ?? [];
   const total: number = data?.pagination?.total ?? sekolahList.length;
@@ -36,10 +33,17 @@ export const useSekolahList = () => {
     setPage(1);
   };
 
+  const handleTenantFilter = (value: number | undefined) => {
+    if (value === tenantFilter) return;
+    setTenantFilter(value);
+    setPage(1);
+  };
+
   return {
     sekolahList,
     isLoading,
     isError,
+    isPlaceholderData,
     refetch,
     search,
     setSearch: handleSearch,
@@ -49,5 +53,7 @@ export const useSekolahList = () => {
     total,
     filterJenis,
     setFilterJenis: handleFilterJenis,
+    tenantFilter,
+    setTenantFilter: handleTenantFilter,
   };
 };
