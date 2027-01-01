@@ -1,8 +1,13 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type SetoranFormFields } from "../../../types";
-import { getFormDefaults, TEMP_STORAGE_KEY, DRAFT_EXPIRY_MS } from "../constants/form.constants";
+import {
+  getFormDefaults,
+  getTodayString,
+  TEMP_STORAGE_KEY,
+  DRAFT_EXPIRY_MS,
+} from "../constants/form.constants";
 
 export interface DraftScope {
   userId?: number | null;
@@ -12,7 +17,8 @@ export interface DraftScope {
 export function useFormInit(
   customFields: any[],
   schema: any,
-  scope?: DraftScope
+  scope?: DraftScope,
+  schoolTimezone?: string | null
 ) {
   const tempDefaults = useMemo(() => {
     try {
@@ -46,7 +52,13 @@ export function useFormInit(
     return {};
   }, [scope?.userId, scope?.sekolahId]);
 
-  const initialDefaults = useMemo(() => getFormDefaults(), []);
+  const initialDefaults = useMemo(
+    () => getFormDefaults(schoolTimezone),
+    // Initialize defaults once on mount; timezone updates handled safely below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+  const initialDateRef = useRef(initialDefaults.tanggal_setoran);
 
   const form = useForm<SetoranFormFields>({
     resolver: zodResolver(schema) as Resolver<SetoranFormFields>,
@@ -57,6 +69,19 @@ export function useFormInit(
       id_kategori: tempDefaults.id_kategori ?? initialDefaults.id_kategori,
     },
   });
+
+  // Update default tanggal_setoran when schoolTimezone finishes loading (only if untouched)
+  useEffect(() => {
+    const tzToday = getTodayString(schoolTimezone);
+    if (
+      form.getValues("tanggal_setoran") === initialDateRef.current &&
+      !form.getFieldState("tanggal_setoran").isDirty &&
+      tzToday !== initialDateRef.current
+    ) {
+      form.setValue("tanggal_setoran", tzToday);
+      initialDateRef.current = tzToday;
+    }
+  }, [schoolTimezone, form]);
 
   // Init custom_values defaults
   useEffect(() => {

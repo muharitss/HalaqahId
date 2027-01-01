@@ -1,12 +1,26 @@
-export function getTodayString() {
-  const d = new Date();
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+export function getTodayString(
+  timeZone?: string | null,
+  now: Date = new Date()
+): string {
+  const candidateTz = timeZone?.trim() || "Asia/Jakarta";
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: candidateTz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+  } catch {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Jakarta",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+  }
 }
 
-export function getFormDefaults() {
+export function getFormDefaults(timeZone?: string | null) {
   return {
     id_santri: undefined as number | undefined,
     id_sesi: undefined as number | undefined,
@@ -16,7 +30,7 @@ export function getFormDefaults() {
     ayat_mulai: undefined as number | undefined,
     surat_selesai: "",
     ayat_selesai: undefined as number | undefined,
-    tanggal_setoran: getTodayString(),
+    tanggal_setoran: getTodayString(timeZone),
     taqwim: undefined as number | undefined,
     keterangan: "",
     custom_values: {} as Record<string, any>,

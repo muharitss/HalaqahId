@@ -88,18 +88,25 @@ export function buildPayload(
   const endGlobal = endSuratId * 10000 + ayatSelesai;
 
   let finalStartSuratId = startSuratId;
+  let finalStartSuratName = suratMulai;
   let finalStartAyat = ayatMulai;
   let finalEndSuratId = endSuratId;
+  let finalEndSuratName = suratSelesai;
   let finalEndAyat = ayatSelesai;
 
   if (startGlobal > endGlobal) {
     finalStartSuratId = endSuratId;
+    finalStartSuratName = suratSelesai;
     finalStartAyat = ayatSelesai;
     finalEndSuratId = startSuratId;
+    finalEndSuratName = suratMulai;
     finalEndAyat = ayatMulai;
   }
 
-  const calculatedJuz = findJuzBySurahAndAyah(suratMulai, ayatMulai);
+  const calculatedJuz = findJuzBySurahAndAyah(
+    finalStartSuratName,
+    finalStartAyat
+  );
 
   const customValuesObj = {
     ...(values.custom_values || {}),
@@ -141,8 +148,10 @@ export function buildPayload(
     id_sesi: values.id_sesi,
     juz: calculatedJuz,
     surat:
-      suratMulai === suratSelesai ? suratMulai : `${suratMulai} - ${suratSelesai}`,
-    ayat: `${ayatMulai}-${ayatSelesai}`,
+      finalStartSuratName === finalEndSuratName
+        ? finalStartSuratName
+        : `${finalStartSuratName} - ${finalEndSuratName}`,
+    ayat: `${finalStartAyat}-${finalEndAyat}`,
     id_kategori: values.id_kategori,
     tanggal_setoran: values.tanggal_setoran,
     taqwim: values.taqwim,
