@@ -1,30 +1,32 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
-  MoreHorizontal,
-  Search,
-  Key,
-  Trash,
-  Building,
-  Shield,
-  ShieldCheck,
-  Star,
-  User,
-  LogIn,
+  Ban,
+  Building2,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Eye,
   EyeOff,
-  Ban,
+  Key,
+  LogIn,
+  MoreHorizontal,
+  Phone,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  Star,
+  Trash2,
   UserCheck,
+  Users,
   UserX,
 } from "lucide-react";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
-import { useKelolaUser } from "../hooks/useKelolaUser";
-import { UserRoleManager } from "../components/UserRoleManager";
-import { UserSchoolManager } from "../components/UserSchoolManager";
-import { Badge } from "@/components/ui/badge";
+import { useTenants } from "@/features/tenant/hooks/useTenants";
+import { useRoles } from "@/features/role/hooks/useRoles";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -33,8 +35,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -46,9 +46,25 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  ManagementKpiStrip,
+  StatusPill,
+  TableEmptyState,
+  TableSkeletonRows,
+} from "@/components/management/ManagementPrimitives";
+import { cn } from "@/lib/utils";
+import { useAllUsers } from "../api/queries/useAllUsers";
+import { useKelolaUser } from "../hooks/useKelolaUser";
+import { UserAccessHubHeader } from "../components/UserAccessHubHeader";
+import {
+  UserAccessDrawer,
+  type UserAccessDrawerTab,
+} from "../components/UserAccessDrawer";
+import type { GlobalUser } from "../types";
 
 const formatWhatsApp = (phone: string | null | undefined) => {
   if (!phone) return "#";
@@ -60,6 +76,7 @@ const formatWhatsApp = (phone: string | null | undefined) => {
 };
 
 export default function KelolaUserPage() {
+  const navigate = useNavigate();
   const {
     currentUser,
     search,
@@ -95,16 +112,6 @@ export default function KelolaUserPage() {
     setUserToDelete,
     emailConfirmation,
     setEmailConfirmation,
-    isRoleManagerOpen,
-    setIsRoleManagerOpen,
-    selectedUserForRole,
-    handleOpenRoleManager,
-    handleCloseRoleManager,
-    isSchoolManagerOpen,
-    setIsSchoolManagerOpen,
-    selectedUserForSchool,
-    handleOpenSchoolManager,
-    handleCloseSchoolManager,
     handleImpersonate,
     handleVerifyEmail,
     handleUpdateStatus,
@@ -113,425 +120,735 @@ export default function KelolaUserPage() {
   } = useKelolaUser();
 
   const isPlatformCaller =
-    currentUser?.role === "SUPERADMIN" && currentUser?.id_tenant === 1 && !currentUser?.id_sekolah;
+    currentUser?.role === "SUPERADMIN" &&
+    currentUser?.id_tenant === 1 &&
+    !currentUser?.id_sekolah;
+
+  // Tenant filter (client-side scoped on school dropdown & visible rows for platform superadmin)
+  const [tenantFilter, setTenantFilter] = useState<string>("ALL");
+  const { data: tenantsData } = useTenants(
+    isPlatformCaller ? { page: 1, limit: 100 } : undefined
+  );
+  const tenantsList = useMemo(
+    () => (isPlatformCaller ? tenantsData?.tenants ?? [] : []),
+    [isPlatformCaller, tenantsData]
+  );
+  const tenantMap = useMemo(() => {
+    const map = new Map<number, string>();
+    for (const t of tenantsList) {
+      map.set(t.id_tenant, t.nama_tenant);
+    }
+    return map;
+  }, [tenantsList]);
+
+  const filteredSchoolOptions = useMemo(() => {
+    if (tenantFilter === "ALL") return schools;
+    const targetTenantId = Number(tenantFilter);
+    return schools.filter((s) => s.id_tenant === targetTenantId);
+  }, [schools, tenantFilter]);
+
+  const visibleUsers = useMemo(() => {
+    if (!isPlatformCaller || tenantFilter === "ALL") return users;
+    const targetTenantId = Number(tenantFilter);
+    return users.filter((u) => u.id_tenant === targetTenantId);
+  }, [isPlatformCaller, tenantFilter, users]);
+
+  // Unified Access Drawer state
+  const [drawerUser, setDrawerUser] = useState<GlobalUser | null>(null);
+  const [drawerTab, setDrawerTab] = useState<UserAccessDrawerTab>("roles");
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+
+  const openAccessDrawer = (user: GlobalUser, tab: UserAccessDrawerTab) => {
+    setDrawerUser(user);
+    setDrawerTab(tab);
+    setIsDrawerOpen(true);
+  };
+
+  // Lightweight KPI count queries
+  const { data: allCountData, isLoading: isAllLoading } = useAllUsers({
+    page: 1,
+    limit: 1,
+  });
+  const { data: activeCountData, isLoading: isActiveLoading } = useAllUsers({
+    page: 1,
+    limit: 1,
+    status: "ACTIVE",
+  });
+  const { data: inactiveCountData, isLoading: isInactiveLoading } = useAllUsers({
+    page: 1,
+    limit: 1,
+    status: "INACTIVE",
+  });
+  const { data: suspendedCountData, isLoading: isSuspendedLoading } =
+    useAllUsers({
+      page: 1,
+      limit: 1,
+      status: "SUSPENDED",
+    });
+  const { data: rolesData = [] } = useRoles();
+
+  const totalAll = allCountData?.pagination?.total ?? totalUsers;
+  const totalActive = activeCountData?.pagination?.total ?? 0;
+  const totalInactive = inactiveCountData?.pagination?.total ?? 0;
+  const totalSuspended = suspendedCountData?.pagination?.total ?? 0;
+  const activePct =
+    totalAll > 0 ? ((totalActive / totalAll) * 100).toFixed(1) : "0";
+  const isKpiLoading =
+    isAllLoading || isActiveLoading || isInactiveLoading || isSuspendedLoading;
+
+  const hasActiveFilter =
+    Boolean(search.trim()) ||
+    roleFilter !== "ALL" ||
+    statusFilter !== "ALL" ||
+    schoolFilter !== "ALL" ||
+    tenantFilter !== "ALL";
+
+  const handleResetFilter = () => {
+    setSearch("");
+    setRoleFilter("ALL");
+    setStatusFilter("ALL");
+    setSchoolFilter("ALL");
+    setTenantFilter("ALL");
+  };
+
+  const rangeStart = totalUsers === 0 ? 0 : (page - 1) * effectiveLimit + 1;
+  const rangeEnd = Math.min((page - 1) * effectiveLimit + users.length, totalUsers);
+
+  const activeDrawerUser =
+    visibleUsers.find((u) => u.id_user === drawerUser?.id_user) ?? drawerUser;
 
   return (
-    <div className="w-full space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0">
-            Kelola Pengguna
-          </h3>
-          <p className="text-sm text-muted-foreground mt-1 mb-0">
-            Direktori seluruh pengguna dan hak akses akun dalam sistem.
-          </p>
-        </div>
-      </div>
+    <div className="w-full space-y-5 pb-12">
+      {/* Shared Hub Header & Sub-View Tabs */}
+      <UserAccessHubHeader
+        activeTab="users"
+        subtitle="Kelola direktori akun, penugasan multi-sekolah, verifikasi email, dan kontrol role RBAC."
+        usersCount={totalAll}
+        rolesCount={rolesData.length || undefined}
+        actions={
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => navigate("/superadmin/roles")}
+            className="h-9 gap-1.5"
+          >
+            <ShieldCheck className="h-4 w-4" />
+            Atur Role &amp; RBAC
+          </Button>
+        }
+      />
 
-      {/* FILTERS */}
-      <div className="grid gap-4 md:grid-cols-4 items-end">
-        <div className="space-y-2">
-          <Label htmlFor="search">Cari Pengguna</Label>
-          <div className="relative">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-            <Input
-              id="search"
-              placeholder="Cari..."
-              className="pl-9"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+      {/* Unified KPI Strip */}
+      <ManagementKpiStrip
+        isLoading={isKpiLoading}
+        items={[
+          {
+            label: "Total Pengguna",
+            value: `${totalAll} akun`,
+            hint: isPlatformCaller
+              ? `Tersebar di ${tenantsList.length || "-"} tenant`
+              : "Total akun dalam tenant",
+          },
+          {
+            label: "Akun Aktif",
+            value: `${totalActive} akun`,
+            hint: `${activePct.replace(".", ",")}% siap akses`,
+            tone: "positive",
+          },
+          {
+            label: "Nonaktif",
+            value: `${totalInactive} akun`,
+            hint:
+              totalInactive > 0
+                ? "Akses login dinonaktifkan"
+                : "Tidak ada akun nonaktif",
+            tone: totalInactive > 0 ? "warning" : "default",
+          },
+          {
+            label: "Ditangguhkan",
+            value: `${totalSuspended} akun`,
+            hint:
+              totalSuspended > 0
+                ? "Perlu peninjauan keamanan"
+                : "Semua akun bersih",
+            tone: totalSuspended > 0 ? "danger" : "default",
+          },
+        ]}
+      />
+
+      {/* Multi-Filter Toolbar */}
+      <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5">
+        <div className="relative flex-1 min-w-[220px]">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="search"
+            placeholder="Cari nama atau email pengguna..."
+            className="pl-9 h-9 bg-card"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="role">Filter Peran</Label>
-          <Select value={roleFilter} onValueChange={setRoleFilter}>
-            <SelectTrigger id="role">
-              <SelectValue placeholder="Semua Peran" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Semua Peran</SelectItem>
-              <SelectItem value="SUPERADMIN">Superadmin</SelectItem>
-              <SelectItem value="ADMIN">Admin Sekolah</SelectItem>
-              <SelectItem value="KOORDINATOR_TAHFIZ">Koordinator Tahfiz</SelectItem>
-              <SelectItem value="MUHAFIZ">Muhafiz</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {isPlatformCaller && (
+            <Select
+              value={tenantFilter}
+              onValueChange={(val) => {
+                setTenantFilter(val);
+                setSchoolFilter("ALL");
+              }}
+            >
+              <SelectTrigger className="h-9 w-full sm:w-[170px] text-xs bg-card">
+                <SelectValue placeholder="Tenant: Semua" />
+              </SelectTrigger>
+              <SelectContent className="max-h-64">
+                <SelectItem value="ALL">Tenant: Semua</SelectItem>
+                {tenantsList.map((t) => (
+                  <SelectItem key={t.id_tenant} value={t.id_tenant.toString()}>
+                    {t.nama_tenant}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
 
-        <div className="space-y-2">
-          <Label htmlFor="status">Filter Status Akun</Label>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger id="status">
-              <SelectValue placeholder="Semua Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Semua Status</SelectItem>
-              <SelectItem value="ACTIVE">Aktif</SelectItem>
-              <SelectItem value="INACTIVE">Nonaktif</SelectItem>
-              <SelectItem value="SUSPENDED">Ditangguhkan</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="school">Filter Sekolah</Label>
           <Select value={schoolFilter} onValueChange={setSchoolFilter}>
-            <SelectTrigger id="school">
-              <SelectValue placeholder="Semua Sekolah" />
+            <SelectTrigger className="h-9 w-full sm:w-[170px] text-xs bg-card">
+              <SelectValue placeholder="Sekolah: Semua" />
             </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ALL">Semua Sekolah</SelectItem>
-              {schools.map((s) => (
+            <SelectContent className="max-h-64">
+              <SelectItem value="ALL">Sekolah: Semua</SelectItem>
+              {filteredSchoolOptions.map((s) => (
                 <SelectItem key={s.id_sekolah} value={s.id_sekolah.toString()}>
                   {s.nama_sekolah}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
+
+          <Select value={roleFilter} onValueChange={setRoleFilter}>
+            <SelectTrigger className="h-9 w-full sm:w-[160px] text-xs bg-card">
+              <SelectValue placeholder="Role: Semua" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Role: Semua</SelectItem>
+              <SelectItem value="SUPERADMIN">Superadmin</SelectItem>
+              <SelectItem value="ADMIN">Admin Sekolah</SelectItem>
+              <SelectItem value="KOORDINATOR_TAHFIZ">
+                Koordinator Tahfidz
+              </SelectItem>
+              <SelectItem value="MUHAFIZ">Muhafiz</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="h-9 w-full sm:w-[156px] text-xs bg-card">
+              <SelectValue placeholder="Status: Semua" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Status: Semua</SelectItem>
+              <SelectItem value="ACTIVE">Aktif</SelectItem>
+              <SelectItem value="INACTIVE">Nonaktif</SelectItem>
+              <SelectItem value="SUSPENDED">Ditangguhkan</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {hasActiveFilter && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleResetFilter}
+              className="h-9 gap-1.5 text-xs"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset
+            </Button>
+          )}
         </div>
       </div>
 
-      {/* TABLE */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle>Daftar Pengguna Global</CardTitle>
-          <CardDescription>Menampilkan total {totalUsers} pengguna aktif di sistem</CardDescription>
-        </CardHeader>
-        <CardContent>
+      {/* Users Table */}
+      <div className="border border-border rounded-xl bg-card overflow-hidden">
+        <div className="overflow-x-auto">
           <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[20%] min-w-37.5">Nama & Email</TableHead>
-                <TableHead className="w-[14%] min-w-32.5">Nomor Telepon</TableHead>
-                <TableHead className="w-[13%] min-w-27.5">Peran Sistem</TableHead>
-                <TableHead className="w-[21%] min-w-40">Roles & Hak Akses</TableHead>
-                <TableHead className="w-[16%] min-w-32.5">Lembaga / Sekolah</TableHead>
-                <TableHead className="w-[10%] min-w-25">Status</TableHead>
-                <TableHead className="text-right w-[8%] min-w-17.5">Aksi</TableHead>
+            <TableHeader className="bg-muted/40">
+              <TableRow className="hover:bg-transparent">
+                <TableHead className="min-w-[250px] text-xs font-semibold text-muted-foreground">
+                  Pengguna
+                </TableHead>
+                <TableHead className="min-w-[200px] text-xs font-semibold text-muted-foreground">
+                  Tenant &amp; Sekolah
+                </TableHead>
+                <TableHead className="min-w-[230px] text-xs font-semibold text-muted-foreground">
+                  Role &amp; Hak Akses
+                </TableHead>
+                <TableHead className="min-w-[160px] text-xs font-semibold text-muted-foreground">
+                  Status Akun
+                </TableHead>
+                <TableHead className="min-w-[160px] text-right text-xs font-semibold text-muted-foreground">
+                  Aksi
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
-                    Memuat data pengguna...
-                  </TableCell>
-                </TableRow>
-              ) : users.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="text-center py-10 text-muted-foreground">
-                    Tidak ditemukan data pengguna yang cocok
-                  </TableCell>
-                </TableRow>
+                <TableSkeletonRows rows={6} columns={5} />
+              ) : visibleUsers.length === 0 ? (
+                <TableEmptyState
+                  colSpan={5}
+                  icon={Users}
+                  title="Tidak ada pengguna ditemukan"
+                  description="Coba ubah kata kunci pencarian atau reset filter tenant, sekolah, role, dan status."
+                  onReset={hasActiveFilter ? handleResetFilter : undefined}
+                />
               ) : (
-                users.map((u) => (
-                  <TableRow key={u.id_user}>
-                    <TableCell>
-                      <div className="font-semibold">{u.name}</div>
-                      <div className="text-xs text-muted-foreground">{u.email}</div>
-                    </TableCell>
-                    <TableCell>
-                      {u.nomor_telepon ? (
-                        <a
-                          href={formatWhatsApp(u.nomor_telepon)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-primary hover:underline hover:text-primary/80 transition-colors text-xs md:text-sm"
-                        >
-                          <FontAwesomeIcon icon={faWhatsapp} />
-                          <span>{u.nomor_telepon}</span>
-                        </a>
-                      ) : (
-                        <span className="text-xs text-muted-foreground italic">-</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
-                        u.role === "SUPERADMIN"
-                          ? "bg-red-500/10 text-red-600"
-                          : u.role === "ADMIN"
-                            ? "bg-blue-500/10 text-blue-600"
-                            : u.role === "KOORDINATOR_TAHFIZ"
-                              ? "bg-purple-500/10 text-purple-600"
-                              : "bg-green-500/10 text-green-600"
-                      }`}>
-                        {u.role === "SUPERADMIN" ? (
-                          <Shield className="mr-1 h-3.5 w-3.5" />
-                        ) : (
-                          <User className="mr-1 h-3.5 w-3.5" />
-                        )}
-                        {u.role.replace("_", " ")}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap items-center gap-1">
-                        {u.user_roles && u.user_roles.length > 0 ? (
-                          <>
-                            {u.user_roles.slice(0, 3).map((ur) => (
-                              <Badge
-                                key={ur.id_role}
-                                variant={ur.is_primary ? "default" : "secondary"}
-                                className={`text-[11px] py-0 px-2 cursor-pointer transition-colors ${
-                                  ur.is_primary
-                                    ? "bg-primary/90 hover:bg-primary text-primary-foreground font-semibold shadow-xs"
-                                    : "bg-muted/80 hover:bg-muted text-muted-foreground"
-                                }`}
-                                onClick={() => handleOpenRoleManager(u)}
-                                title={ur.is_primary ? "Role Utama (Klik untuk kelola)" : "Klik untuk kelola"}
-                              >
-                                {ur.is_primary && (
-                                  <Star className="h-2.5 w-2.5 mr-0.5 fill-current" />
-                                )}
-                                {ur.role?.nama_role || `Role #${ur.id_role}`}
-                              </Badge>
-                            ))}
-                            {u.user_roles.length > 3 && (
-                              <Badge
-                                variant="outline"
-                                className="text-[10px] py-0 px-1.5 cursor-pointer hover:bg-muted"
-                                onClick={() => handleOpenRoleManager(u)}
-                              >
-                                +{u.user_roles.length - 3} lagi
-                              </Badge>
+                visibleUsers.map((u) => {
+                  const isSuspended = u.status === "SUSPENDED";
+                  const isInactive = u.status === "INACTIVE";
+                  const tenantName = u.id_tenant
+                    ? tenantMap.get(u.id_tenant)
+                    : undefined;
+                  const dynamicRoles = u.user_roles ?? [];
+                  const primaryRole = dynamicRoles[0];
+                  const extraRoles = dynamicRoles.slice(1, 3);
+                  const hiddenRoleCount = Math.max(0, dynamicRoles.length - 3);
+
+                  const isSelf = u.id_user === currentUser?.id_user;
+                  const canImpersonate =
+                    !isSelf &&
+                    u.role !== "SUPERADMIN" &&
+                    u.is_verified &&
+                    (!u.status || u.status === "ACTIVE") &&
+                    (currentUser?.role === "SUPERADMIN" || u.role !== "ADMIN");
+
+                  return (
+                    <TableRow
+                      key={u.id_user}
+                      className="hover:bg-muted/30 transition-colors cursor-pointer"
+                      onClick={() => openAccessDrawer(u, "roles")}
+                    >
+                      {/* Pengguna */}
+                      <TableCell>
+                        <div className="flex items-center gap-3">
+                          <div
+                            className={cn(
+                              "h-9 w-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0",
+                              isSuspended
+                                ? "bg-red-50 text-red-700 dark:bg-red-950/60 dark:text-red-300"
+                                : isInactive
+                                ? "bg-muted text-muted-foreground border border-border"
+                                : !u.is_verified
+                                ? "bg-amber-100/80 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                                : "bg-sidebar-accent text-sidebar-accent-foreground"
                             )}
-                          </>
-                        ) : (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-6 text-[11px] px-2 text-muted-foreground hover:text-primary hover:bg-primary/5 border border-dashed border-muted-foreground/30"
-                            onClick={() => handleOpenRoleManager(u)}
                           >
-                            <ShieldCheck className="h-3 w-3 mr-1" />
-                            + Role
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      {u.sekolah ? (
-                        <div
-                          className="flex items-center gap-1.5 text-sm cursor-pointer hover:text-primary transition-colors group"
-                          onClick={() => handleOpenSchoolManager(u)}
-                          title="Klik untuk kelola penugasan sekolah"
-                        >
-                          <Building className="text-slate-400 group-hover:text-primary h-4 w-4 shrink-0" />
-                          <span className="group-hover:underline truncate">{u.sekolah.nama_sekolah}</span>
-                        </div>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 text-[11px] px-2 text-muted-foreground hover:text-primary hover:bg-primary/5 border border-dashed border-muted-foreground/30"
-                          onClick={() => handleOpenSchoolManager(u)}
-                        >
-                          <Building className="h-3 w-3 mr-1" />
-                          + Sekolah
-                        </Button>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-col gap-1 items-start">
-                        {u.is_verified ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600">
-                            Terverifikasi
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/10 text-amber-600">
-                            Belum Verifikasi
-                          </span>
-                        )}
-                        {u.status && u.status !== "ACTIVE" && (
-                          <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                            u.status === "SUSPENDED"
-                              ? "bg-red-500/10 text-red-600"
-                              : "bg-slate-500/10 text-slate-600"
-                          }`}>
-                            {u.status === "SUSPENDED" ? "Ditangguhkan" : "Nonaktif"}
-                          </span>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" className="h-8 w-8 p-0">
-                            <span className="sr-only">Open menu</span>
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem
-                            onClick={() => handleOpenRoleManager(u)}
-                            className="cursor-pointer"
-                          >
-                            <ShieldCheck className="mr-2 h-4 w-4 text-primary" />
-                            Kelola Role
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => handleOpenSchoolManager(u)}
-                            className="cursor-pointer"
-                          >
-                            <Building className="mr-2 h-4 w-4 text-primary" />
-                            Kelola Sekolah
-                          </DropdownMenuItem>
-                          {u.id_user !== currentUser?.id_user &&
-                            u.role !== "SUPERADMIN" &&
-                            u.is_verified &&
-                            (!u.status || u.status === "ACTIVE") &&
-                            (currentUser?.role === "SUPERADMIN" || u.role !== "ADMIN") && (
-                              <DropdownMenuItem
-                                onClick={() => handleImpersonate(u)}
-                                className="cursor-pointer"
-                              >
-                                <LogIn className="mr-2 h-4 w-4" />
-                                Login As
-                              </DropdownMenuItem>
-                            )}
-                          {!u.is_verified && (
-                            <DropdownMenuItem
-                              onClick={() => handleVerifyEmail(u.id_user)}
-                              className="cursor-pointer"
+                            {u.name.slice(0, 2).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p
+                              className={cn(
+                                "text-sm font-semibold truncate",
+                                isInactive
+                                  ? "text-muted-foreground"
+                                  : "text-foreground"
+                              )}
                             >
-                              <Check className="mr-2 h-4 w-4" />
-                              Verifikasi Manual
-                            </DropdownMenuItem>
-                          )}
-                          {u.id_user !== currentUser?.id_user &&
-                            (isPlatformCaller || u.role !== "SUPERADMIN") && (
-                              <DropdownMenuItem
-                                onClick={() => {
-                                  setSelectedUser(u);
-                                  setIsPasswordOpen(true);
-                                }}
-                                className="cursor-pointer"
+                              {u.name}
+                            </p>
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground min-w-0">
+                              <span
+                                className={cn(
+                                  "truncate",
+                                  isSuspended && "text-destructive"
+                                )}
                               >
-                                <Key className="mr-2 h-4 w-4" />
-                                Reset Password
-                              </DropdownMenuItem>
-                            )}
-                          {u.id_user !== currentUser?.id_user && u.role !== "SUPERADMIN" && (
+                                {u.email}
+                              </span>
+                              {u.nomor_telepon && (
+                                <a
+                                  href={formatWhatsApp(u.nomor_telepon)}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  onClick={(e) => e.stopPropagation()}
+                                  title={`WhatsApp ${u.nomor_telepon}`}
+                                  className="inline-flex items-center gap-1 text-[#336400] dark:text-emerald-400 hover:underline shrink-0"
+                                >
+                                  <Phone className="h-3 w-3" />
+                                </a>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </TableCell>
+
+                      {/* Tenant & Sekolah */}
+                      <TableCell
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openAccessDrawer(u, "schools");
+                        }}
+                      >
+                        <div className="min-w-0 group">
+                          {u.sekolah ? (
+                            <p className="text-xs font-medium text-foreground group-hover:text-primary group-hover:underline truncate">
+                              {u.sekolah.nama_sekolah}
+                            </p>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground border border-dashed border-border rounded px-1.5 py-0.5 hover:text-primary hover:border-primary/40">
+                              <Building2 className="h-3 w-3" />
+                              + Sekolah
+                            </span>
+                          )}
+                          {tenantName && (
+                            <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                              {tenantName}
+                            </p>
+                          )}
+                        </div>
+                      </TableCell>
+
+                      {/* Role & Hak Akses (Restrained, non-rainbow) */}
+                      <TableCell
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openAccessDrawer(u, "roles");
+                        }}
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {primaryRole ? (
                             <>
-                              <DropdownMenuSeparator />
-                              {u.status !== "ACTIVE" && (
-                                <DropdownMenuItem
-                                  onClick={() => handleUpdateStatus(u, "ACTIVE")}
-                                  className="cursor-pointer text-emerald-600 focus:text-emerald-600"
-                                >
-                                  <UserCheck className="mr-2 h-4 w-4" />
-                                  Aktifkan Akun
-                                </DropdownMenuItem>
-                              )}
-                              {u.status !== "INACTIVE" && (
-                                <DropdownMenuItem
-                                  onClick={() => handleUpdateStatus(u, "INACTIVE")}
-                                  className="cursor-pointer"
-                                >
-                                  <UserX className="mr-2 h-4 w-4" />
-                                  Nonaktifkan Akun
-                                </DropdownMenuItem>
-                              )}
-                              {u.status !== "SUSPENDED" && (
-                                <DropdownMenuItem
-                                  onClick={() => handleUpdateStatus(u, "SUSPENDED")}
-                                  className="cursor-pointer text-amber-600 focus:text-amber-600"
-                                >
-                                  <Ban className="mr-2 h-4 w-4" />
-                                  Tangguhkan Akun
-                                </DropdownMenuItem>
-                              )}
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem
-                                onClick={() => {
-                                  setUserToDelete(u);
-                                  setIsDeleteOpen(true);
-                                  setEmailConfirmation("");
-                                }}
-                                className="cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
+                              <span
+                                className={cn(
+                                  "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold",
+                                  isInactive || isSuspended
+                                    ? "bg-muted text-foreground border border-border"
+                                    : primaryRole.role?.is_system
+                                    ? "bg-[#e2f6d4] text-[#336400] dark:bg-emerald-950/60 dark:text-emerald-300"
+                                    : "bg-card text-[#336400] dark:text-emerald-300 border border-[#5ea500]/60"
+                                )}
                               >
-                                <Trash className="mr-2 h-4 w-4" />
-                                Hapus Pengguna
-                              </DropdownMenuItem>
+                                {primaryRole.is_primary && (
+                                  <Star className="h-2.5 w-2.5 fill-current shrink-0" />
+                                )}
+                                <span>
+                                  {primaryRole.role?.nama_role ||
+                                    `Role #${primaryRole.id_role}`}
+                                </span>
+                              </span>
+
+                              {extraRoles.map((ur) => (
+                                <span
+                                  key={ur.id_role}
+                                  className="inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium bg-muted text-foreground border border-border"
+                                >
+                                  {ur.role?.nama_role || `Role #${ur.id_role}`}
+                                </span>
+                              ))}
+
+                              {hiddenRoleCount > 0 && (
+                                <span className="inline-flex items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground border border-border">
+                                  +{hiddenRoleCount}
+                                </span>
+                              )}
                             </>
+                          ) : (
+                            <span
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold",
+                                isInactive || isSuspended
+                                  ? "bg-muted text-muted-foreground border border-border"
+                                  : "bg-[#e2f6d4] text-[#336400] dark:bg-emerald-950/60 dark:text-emerald-300"
+                              )}
+                            >
+                              {u.role.replace("_", " ")}
+                            </span>
                           )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                ))
+                        </div>
+                      </TableCell>
+
+                      {/* Status Akun */}
+                      <TableCell>
+                        {isSuspended ? (
+                          <StatusPill variant="suspended" label="Ditangguhkan" />
+                        ) : isInactive ? (
+                          <StatusPill variant="inactive" label="Nonaktif" />
+                        ) : u.is_verified ? (
+                          <StatusPill
+                            variant="active"
+                            label="Aktif · Terverifikasi"
+                          />
+                        ) : (
+                          <StatusPill
+                            variant="warning"
+                            label="Belum Verifikasi"
+                          />
+                        )}
+                      </TableCell>
+
+                      {/* Aksi */}
+                      <TableCell
+                        className="text-right"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          {!u.is_verified && !isSuspended && !isInactive ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => void handleVerifyEmail(u.id_user)}
+                              className="h-8 px-3 text-xs font-semibold"
+                            >
+                              Verifikasi
+                            </Button>
+                          ) : isInactive && !isSelf && u.role !== "SUPERADMIN" ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => void handleUpdateStatus(u, "ACTIVE")}
+                              className="h-8 px-3 text-xs font-semibold bg-[#e2f6d4] text-[#336400] hover:bg-[#d4efc2] dark:bg-emerald-950/60 dark:text-emerald-300"
+                            >
+                              Aktifkan
+                            </Button>
+                          ) : (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openAccessDrawer(u, "roles")}
+                              className="h-8 px-3 text-xs font-semibold"
+                            >
+                              Atur Akses
+                            </Button>
+                          )}
+
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                className="h-8 w-8"
+                                aria-label={`Aksi untuk ${u.name}`}
+                              >
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-52">
+                              <DropdownMenuLabel>Aksi Pengguna</DropdownMenuLabel>
+                              <DropdownMenuItem
+                                onClick={() => openAccessDrawer(u, "roles")}
+                                className="gap-2 cursor-pointer"
+                              >
+                                <ShieldCheck className="h-4 w-4 text-primary" />
+                                Atur Role &amp; Hak Akses
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => openAccessDrawer(u, "schools")}
+                                className="gap-2 cursor-pointer"
+                              >
+                                <Building2 className="h-4 w-4" />
+                                Kelola Penugasan Sekolah
+                              </DropdownMenuItem>
+                              {canImpersonate && (
+                                <DropdownMenuItem
+                                  onClick={() => void handleImpersonate(u)}
+                                  className="gap-2 cursor-pointer"
+                                >
+                                  <LogIn className="h-4 w-4" />
+                                  Login As (Impersonate)
+                                </DropdownMenuItem>
+                              )}
+                              {!u.is_verified && (
+                                <DropdownMenuItem
+                                  onClick={() =>
+                                    void handleVerifyEmail(u.id_user)
+                                  }
+                                  className="gap-2 text-[#336400] dark:text-emerald-400 cursor-pointer"
+                                >
+                                  <Check className="h-4 w-4" />
+                                  Verifikasi Email Manual
+                                </DropdownMenuItem>
+                              )}
+                              {!isSelf &&
+                                (isPlatformCaller || u.role !== "SUPERADMIN") && (
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      setSelectedUser(u);
+                                      setIsPasswordOpen(true);
+                                    }}
+                                    className="gap-2 cursor-pointer"
+                                  >
+                                    <Key className="h-4 w-4" />
+                                    Reset Password
+                                  </DropdownMenuItem>
+                                )}
+                              {!isSelf && u.role !== "SUPERADMIN" && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  {u.status !== "ACTIVE" && (
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        void handleUpdateStatus(u, "ACTIVE")
+                                      }
+                                      className="gap-2 text-[#336400] dark:text-emerald-400 cursor-pointer"
+                                    >
+                                      <UserCheck className="h-4 w-4" />
+                                      Aktifkan Akun
+                                    </DropdownMenuItem>
+                                  )}
+                                  {u.status !== "INACTIVE" && (
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        void handleUpdateStatus(u, "INACTIVE")
+                                      }
+                                      className="gap-2 cursor-pointer"
+                                    >
+                                      <UserX className="h-4 w-4" />
+                                      Nonaktifkan Akun
+                                    </DropdownMenuItem>
+                                  )}
+                                  {u.status !== "SUSPENDED" && (
+                                    <DropdownMenuItem
+                                      onClick={() =>
+                                        void handleUpdateStatus(u, "SUSPENDED")
+                                      }
+                                      className="gap-2 text-amber-700 dark:text-amber-400 cursor-pointer"
+                                    >
+                                      <Ban className="h-4 w-4" />
+                                      Tangguhkan Akun
+                                    </DropdownMenuItem>
+                                  )}
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem
+                                    onClick={() => {
+                                      setUserToDelete(u);
+                                      setEmailConfirmation("");
+                                      setIsDeleteOpen(true);
+                                    }}
+                                    className="gap-2 text-destructive focus:text-destructive cursor-pointer"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                    Hapus Pengguna
+                                  </DropdownMenuItem>
+                                </>
+                              )}
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
               )}
             </TableBody>
           </Table>
+        </div>
 
-          {/* PAGINATION */}
-          {(totalUsers > 10 || showAll) && (
-            <div className="p-4 border-t flex flex-col sm:flex-row items-center justify-between gap-4 bg-muted/10 mt-4 rounded-xl">
-              <div className="text-xs text-muted-foreground">
-                <span>
-                  Menampilkan <strong>{totalUsers === 0 ? 0 : (page - 1) * effectiveLimit + 1}</strong> -{" "}
-                  <strong>{Math.min((page - 1) * effectiveLimit + users.length, totalUsers)}</strong> dari{" "}
-                  <strong>{totalUsers}</strong> pengguna
-                </span>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
+        {/* Pagination Footer */}
+        {(totalUsers > 0 || showAll) && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 border-t border-border bg-muted/30 text-xs text-muted-foreground">
+            <div>
+              Menampilkan{" "}
+              <span className="font-semibold text-foreground tabular-nums">
+                {rangeStart}–{rangeEnd}
+              </span>{" "}
+              dari{" "}
+              <span className="font-semibold text-foreground tabular-nums">
+                {totalUsers}
+              </span>{" "}
+              pengguna
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {totalUsers > 10 && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="text-xs h-8 px-3"
+                  className="text-xs h-8 px-2.5"
                   onClick={() => {
                     setShowAll(!showAll);
                     setPage(1);
                   }}
                 >
-                  {showAll ? "Batasi 10 per Halaman" : "Maks 100 per Halaman"}
+                  {showAll ? "10 / halaman" : "Tampilkan hingga 100"}
                 </Button>
+              )}
 
-                {totalPages > 1 && (
-                  <div className="flex items-center gap-2 ml-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-8 px-3"
-                      disabled={page === 1}
-                      onClick={() => setPage(prev => Math.max(prev - 1, 1))}
-                    >
-                      Sebelumnya
-                    </Button>
-                    <span className="text-xs text-muted-foreground min-w-11.25 text-center">
-                      {page} / {totalPages}
-                    </span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="h-8 px-3"
-                      disabled={page === totalPages}
-                      onClick={() => setPage(prev => Math.min(prev + 1, totalPages))}
-                    >
-                      Selanjutnya
-                    </Button>
-                  </div>
-                )}
-              </div>
+              {totalPages > 1 && (
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 gap-1 text-xs"
+                    disabled={page === 1}
+                    onClick={() => setPage((prev) => Math.max(prev - 1, 1))}
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                    Sebelumnya
+                  </Button>
+                  <span className="text-xs font-semibold text-foreground min-w-12 text-center tabular-nums">
+                    {page} / {totalPages}
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-8 gap-1 text-xs"
+                    disabled={page === totalPages}
+                    onClick={() =>
+                      setPage((prev) => Math.min(prev + 1, totalPages))
+                    }
+                  >
+                    Berikutnya
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              )}
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </div>
+        )}
+      </div>
+
+      {/* Unified User Access Drawer */}
+      <UserAccessDrawer
+        user={activeDrawerUser}
+        currentUserId={currentUser?.id_user}
+        currentUserRole={currentUser?.role}
+        isPlatformCaller={isPlatformCaller}
+        open={isDrawerOpen}
+        initialTab={drawerTab}
+        onOpenChange={setIsDrawerOpen}
+        onVerifyEmail={(id) => void handleVerifyEmail(id)}
+        onImpersonate={(u) => void handleImpersonate(u)}
+        onOpenResetPassword={(u) => {
+          setSelectedUser(u);
+          setIsPasswordOpen(true);
+        }}
+        onUpdateStatus={(u, status) => void handleUpdateStatus(u, status)}
+        onOpenDelete={(u) => {
+          setUserToDelete(u);
+          setEmailConfirmation("");
+          setIsDeleteOpen(true);
+        }}
+      />
 
       {/* DIALOG RESET PASSWORD */}
       <Dialog open={isPasswordOpen} onOpenChange={setIsPasswordOpen}>
-        <DialogContent className="sm:max-w-100">
+        <DialogContent className="sm:max-w-[420px]">
           <DialogHeader>
-            <DialogTitle>Reset Password Pengguna</DialogTitle>
-            <DialogDescription>
-              Ubah kata sandi login untuk pengguna <strong>{selectedUser?.name}</strong>.
+            <DialogTitle className="text-lg">Reset Password Pengguna</DialogTitle>
+            <DialogDescription className="text-xs">
+              Ubah kata sandi login untuk pengguna{" "}
+              <strong className="text-foreground">{selectedUser?.name}</strong>.
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleResetPassword} className="space-y-4 py-2">
-            <div className="grid gap-2">
-              <Label htmlFor="new_password">Password Baru <span className="text-destructive">*</span></Label>
+          <form onSubmit={handleResetPassword} className="space-y-4 pt-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor="new_password" className="text-xs font-semibold">
+                Password Baru <span className="text-destructive">*</span>
+              </Label>
               <div className="relative">
                 <Input
                   id="new_password"
@@ -541,14 +858,15 @@ export default function KelolaUserPage() {
                   placeholder="Minimal 8 karakter"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="pr-10"
+                  className="pr-10 h-9"
                 />
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="absolute right-0 top-0 h-full w-10 hover:bg-transparent"
+                  className="absolute right-0 top-0 h-full w-9 hover:bg-transparent"
                   onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Sembunyikan password" : "Lihat password"}
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4 text-muted-foreground" />
@@ -559,12 +877,16 @@ export default function KelolaUserPage() {
               </div>
             </div>
 
-            <DialogFooter className="pt-4 border-t">
-              <Button type="button" variant="outline" onClick={() => {
-                setIsPasswordOpen(false);
-                setSelectedUser(null);
-                setNewPassword("");
-              }}>
+            <DialogFooter className="pt-3 border-t border-border gap-2 sm:gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setIsPasswordOpen(false);
+                  setSelectedUser(null);
+                  setNewPassword("");
+                }}
+              >
                 Batal
               </Button>
               <Button type="submit" disabled={isSubmitting}>
@@ -577,21 +899,29 @@ export default function KelolaUserPage() {
 
       {/* DIALOG CONFIRM DELETE */}
       <Dialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
-        <DialogContent className="sm:max-w-100">
+        <DialogContent className="sm:max-w-[460px]">
           <DialogHeader>
-            <DialogTitle className="text-destructive">Hapus Akun Pengguna</DialogTitle>
-            <DialogDescription>
-              Apakah Anda yakin ingin menghapus akun milik <strong>{userToDelete?.name}</strong> secara permanen?
+            <DialogTitle className="text-destructive text-lg flex items-center gap-2">
+              <Trash2 className="h-5 w-5" />
+              Hapus Akun Pengguna
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Apakah Anda yakin ingin menghapus akun milik{" "}
+              <strong className="text-foreground">{userToDelete?.name}</strong>{" "}
+              secara permanen?
             </DialogDescription>
           </DialogHeader>
 
-          <div className="bg-destructive/10 p-3 rounded-lg text-xs text-destructive border border-destructive/20 my-2">
-            <strong>Perhatian:</strong> Tindakan ini akan menghentikan seluruh akses pengguna dan tidak dapat dibatalkan.
+          <div className="bg-red-50 dark:bg-red-950/40 p-3 rounded-lg text-xs text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900">
+            <strong>Perhatian:</strong> Tindakan ini akan menghentikan seluruh
+            akses pengguna dan tidak dapat dibatalkan.
           </div>
 
-          <div className="space-y-2 py-2">
+          <div className="space-y-1.5 pt-1">
             <Label htmlFor="email_confirm" className="text-xs">
-              Ketik email pengguna <strong>{userToDelete?.email}</strong> untuk mengonfirmasi:
+              Ketik email pengguna{" "}
+              <strong className="text-foreground">{userToDelete?.email}</strong>{" "}
+              untuk konfirmasi:
             </Label>
             <Input
               id="email_confirm"
@@ -603,67 +933,30 @@ export default function KelolaUserPage() {
             />
           </div>
 
-          <DialogFooter className="pt-4">
-            <Button type="button" variant="outline" onClick={() => {
-              setIsDeleteOpen(false);
-              setUserToDelete(null);
-              setEmailConfirmation("");
-            }}>
+          <DialogFooter className="pt-3 border-t border-border gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setIsDeleteOpen(false);
+                setUserToDelete(null);
+                setEmailConfirmation("");
+              }}
+            >
               Batal
             </Button>
             <Button
               type="button"
               variant="destructive"
               onClick={handleDeleteSubmit}
-              disabled={isSubmitting || emailConfirmation.trim() !== userToDelete?.email}
+              disabled={
+                isSubmitting ||
+                emailConfirmation.trim() !== userToDelete?.email
+              }
             >
               {isSubmitting ? "Menghapus..." : "Ya, Hapus Pengguna"}
             </Button>
           </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* DIALOG KELOLA ROLE USER */}
-      <Dialog open={isRoleManagerOpen} onOpenChange={setIsRoleManagerOpen}>
-        <DialogContent className="sm:max-w-135 max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-lg">
-              <ShieldCheck className="h-5 w-5 text-primary" />
-              Kelola Role Pengguna
-            </DialogTitle>
-            <DialogDescription>
-              Tetapkan atau cabut role dan hak akses untuk pengguna platform.
-            </DialogDescription>
-          </DialogHeader>
-
-          {selectedUserForRole && (
-            <UserRoleManager
-              user={selectedUserForRole}
-              onClose={handleCloseRoleManager}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* DIALOG KELOLA SEKOLAH USER */}
-      <Dialog open={isSchoolManagerOpen} onOpenChange={setIsSchoolManagerOpen}>
-        <DialogContent className="sm:max-w-135 max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-lg">
-              <Building className="h-5 w-5 text-primary" />
-              Kelola Penugasan Sekolah
-            </DialogTitle>
-            <DialogDescription>
-              Atur lembaga tempat pengguna bertugas dan tentukan sekolah aktif utama.
-            </DialogDescription>
-          </DialogHeader>
-
-          {selectedUserForSchool && (
-            <UserSchoolManager
-              user={selectedUserForSchool}
-              onClose={handleCloseSchoolManager}
-            />
-          )}
         </DialogContent>
       </Dialog>
     </div>

@@ -1,6 +1,5 @@
 import { useState, useMemo } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -14,6 +13,7 @@ import {
   SYSTEM_PERMISSION_DEFINITIONS,
   getGroupedPermissions,
 } from "../constants/permissions";
+import { cn } from "@/lib/utils";
 import { Search, CheckSquare, Square, Info } from "lucide-react";
 
 interface PermissionMatrixProps {
@@ -33,7 +33,6 @@ export function PermissionMatrix({
   const totalPossible = SYSTEM_PERMISSION_DEFINITIONS.length;
   const selectedSet = useMemo(() => new Set(selectedCodes), [selectedCodes]);
 
-  // Filter groups based on search query
   const filteredGroups = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return allGroups;
@@ -72,8 +71,7 @@ export function PermissionMatrix({
 
   const handleSelectAll = () => {
     if (readOnly) return;
-    const allCodes = SYSTEM_PERMISSION_DEFINITIONS.map((p) => p.code);
-    onChange(allCodes);
+    onChange(SYSTEM_PERMISSION_DEFINITIONS.map((p) => p.code));
   };
 
   const handleDeselectAll = () => {
@@ -81,7 +79,9 @@ export function PermissionMatrix({
     onChange([]);
   };
 
-  const toggleModulePermissions = (modulePermissions: typeof SYSTEM_PERMISSION_DEFINITIONS) => {
+  const toggleModulePermissions = (
+    modulePermissions: typeof SYSTEM_PERMISSION_DEFINITIONS
+  ) => {
     if (readOnly) return;
     const moduleCodes = modulePermissions.map((p) => p.code);
     const allModuleSelected = moduleCodes.every((code) => selectedSet.has(code));
@@ -97,26 +97,23 @@ export function PermissionMatrix({
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="space-y-4">
+      <div className="space-y-0">
         {/* Controls Toolbar */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-muted/40 p-3 rounded-lg border">
-          <div className="relative flex-1 w-full sm:max-w-xs">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 bg-muted/35 px-4 py-3 border-b border-border">
+          <div className="relative flex-1 sm:max-w-xs">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
-              placeholder="Cari izin / modul..."
+              placeholder="Cari modul atau kode izin..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8 h-9 text-sm bg-background"
+              className="pl-8 h-8 text-xs bg-card"
             />
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-between sm:justify-end">
-            <Badge variant="secondary" className="px-2.5 py-1 text-xs font-normal">
-              <span className="font-semibold text-primary mr-1">
-                {selectedCodes.length}
-              </span>
-              / {totalPossible} hak akses dipilih
-            </Badge>
+          <div className="flex items-center gap-2 flex-wrap justify-between sm:justify-end">
+            <span className="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold bg-[#e2f6d4] text-[#336400] dark:bg-emerald-950/60 dark:text-emerald-300 tabular-nums">
+              {selectedCodes.length} / {totalPossible} izin aktif
+            </span>
 
             {!readOnly && (
               <div className="flex items-center gap-1.5">
@@ -125,7 +122,7 @@ export function PermissionMatrix({
                   variant="outline"
                   size="sm"
                   onClick={handleSelectAll}
-                  className="h-8 text-xs gap-1"
+                  className="h-8 px-2.5 text-[11px] gap-1 bg-card"
                 >
                   <CheckSquare className="h-3.5 w-3.5" />
                   Pilih Semua
@@ -135,7 +132,7 @@ export function PermissionMatrix({
                   variant="outline"
                   size="sm"
                   onClick={handleDeselectAll}
-                  className="h-8 text-xs gap-1"
+                  className="h-8 px-2.5 text-[11px] gap-1 bg-card"
                 >
                   <Square className="h-3.5 w-3.5" />
                   Batal Semua
@@ -145,15 +142,15 @@ export function PermissionMatrix({
           </div>
         </div>
 
-        {/* Matrix Container */}
-        <div className="border rounded-xl overflow-hidden bg-background divide-y shadow-xs">
+        {/* Matrix Grid */}
+        <div className="bg-card divide-y divide-border">
           {/* Header Row */}
-          <div className="hidden lg:grid grid-cols-12 gap-3 p-3 bg-muted/70 text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b">
-            <div className="col-span-3">Modul & Fitur</div>
+          <div className="hidden lg:grid grid-cols-12 gap-3 px-4 py-2.5 bg-muted/35 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-border">
+            <div className="col-span-3">Modul &amp; Fitur</div>
             <div className="col-span-9 grid grid-cols-5 gap-2">
               {ACTION_COLUMNS.map((col) => (
-                <div key={col.key} className="text-center font-medium">
-                  {col.label}
+                <div key={col.key} className="text-center">
+                  {col.label.split(" / ")[0]}
                 </div>
               ))}
             </div>
@@ -161,8 +158,8 @@ export function PermissionMatrix({
 
           {/* Module Rows */}
           {filteredGroups.length === 0 ? (
-            <div className="p-8 text-center text-muted-foreground text-sm">
-              Tidak ada hak akses yang sesuai dengan filter pencarian &quot;{searchQuery}&quot;.
+            <div className="p-8 text-center text-muted-foreground text-xs">
+              Tidak ada hak akses yang sesuai dengan pencarian &quot;{searchQuery}&quot;.
             </div>
           ) : (
             filteredGroups.map((group) => {
@@ -171,18 +168,19 @@ export function PermissionMatrix({
                 selectedSet.has(c)
               ).length;
               const isAllModuleSelected =
-                moduleCodes.length > 0 && selectedCountInModule === moduleCodes.length;
+                moduleCodes.length > 0 &&
+                selectedCountInModule === moduleCodes.length;
               const isSomeModuleSelected =
                 selectedCountInModule > 0 && !isAllModuleSelected;
 
               return (
                 <div
                   key={group.module}
-                  className="p-3 sm:p-4 hover:bg-muted/15 transition-colors grid grid-cols-1 lg:grid-cols-12 gap-3 items-center"
+                  className="px-4 py-3.5 hover:bg-muted/20 transition-colors grid grid-cols-1 lg:grid-cols-12 gap-3 items-start lg:items-center"
                 >
-                  {/* Module Title & Select All for module */}
-                  <div className="lg:col-span-3 flex items-center justify-between lg:justify-start gap-3">
-                    <div className="flex items-center gap-2">
+                  {/* Module Title */}
+                  <div className="lg:col-span-3 flex items-center justify-between lg:justify-start gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2 min-w-0">
                       {!readOnly && (
                         <Checkbox
                           checked={
@@ -198,22 +196,24 @@ export function PermissionMatrix({
                           aria-label={`Pilih semua izin modul ${group.moduleLabel}`}
                         />
                       )}
-                      <div>
-                        <span className="font-semibold text-sm text-foreground">
-                          {group.moduleLabel}
-                        </span>
-                        <div className="text-[11px] text-muted-foreground font-mono">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold text-xs text-foreground truncate">
+                            {group.moduleLabel}
+                          </span>
+                          <span className="text-[11px] text-muted-foreground tabular-nums">
+                            ({selectedCountInModule}/{moduleCodes.length})
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-muted-foreground font-mono truncate">
                           {group.module}
                         </div>
                       </div>
                     </div>
-                    <Badge variant="outline" className="text-[10px] h-5 px-1.5 font-normal">
-                      {selectedCountInModule}/{moduleCodes.length}
-                    </Badge>
                   </div>
 
-                  {/* Actions Columns for this module */}
-                  <div className="lg:col-span-9 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                  {/* Action Columns */}
+                  <div className="lg:col-span-9 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
                     {ACTION_COLUMNS.map((col) => {
                       const permsForAction = group.permissions.filter(
                         (p) => p.action === col.key
@@ -223,9 +223,9 @@ export function PermissionMatrix({
                         return (
                           <div
                             key={col.key}
-                            className="hidden lg:flex items-center justify-center p-2 rounded-md bg-muted/10 text-muted-foreground/30 text-xs border border-dashed border-muted/50 min-h-[44px]"
+                            className="hidden lg:flex items-center justify-center text-muted-foreground text-xs min-h-[38px]"
                           >
-                            -
+                            —
                           </div>
                         );
                       }
@@ -233,9 +233,9 @@ export function PermissionMatrix({
                       return (
                         <div
                           key={col.key}
-                          className="flex flex-col gap-1.5 p-2 rounded-lg bg-card border shadow-2xs hover:border-primary/40 transition-all"
+                          className="flex flex-col gap-1 p-1.5 rounded-lg bg-muted/20 border border-border/70"
                         >
-                          <span className="lg:hidden text-[10px] font-semibold text-muted-foreground uppercase">
+                          <span className="lg:hidden text-[11px] font-semibold text-muted-foreground px-1">
                             {col.label}
                           </span>
 
@@ -246,34 +246,35 @@ export function PermissionMatrix({
                               <Tooltip key={perm.code}>
                                 <TooltipTrigger asChild>
                                   <label
-                                    className={`flex items-start gap-2 p-1 rounded text-xs cursor-pointer select-none transition-colors ${
+                                    className={cn(
+                                      "flex items-start gap-1.5 px-1.5 py-1 rounded text-[11px] leading-tight transition-colors select-none",
+                                      readOnly ? "cursor-default" : "cursor-pointer",
                                       isChecked
-                                        ? "bg-primary/10 text-primary font-medium"
-                                        : "text-muted-foreground hover:text-foreground"
-                                    } ${readOnly ? "cursor-default" : ""}`}
+                                        ? "bg-[#e2f6d4]/80 text-[#336400] dark:bg-emerald-950/60 dark:text-emerald-300 font-medium"
+                                        : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
+                                    )}
                                   >
                                     <Checkbox
                                       checked={isChecked}
-                                      onCheckedChange={() => togglePermission(perm.code)}
+                                      onCheckedChange={() =>
+                                        togglePermission(perm.code)
+                                      }
                                       disabled={readOnly}
-                                      className="mt-0.5"
+                                      className="mt-0.5 h-3.5 w-3.5"
                                     />
-                                    <div className="flex-1 overflow-hidden">
-                                      <div className="truncate leading-tight">
-                                        {perm.actionLabel}
-                                      </div>
-                                    </div>
-                                    <Info className="h-3 w-3 text-muted-foreground/60 shrink-0 mt-0.5" />
+                                    <span className="flex-1 min-w-0 truncate">
+                                      {perm.actionLabel}
+                                    </span>
+                                    <Info className="h-3 w-3 opacity-50 shrink-0 mt-0.5" />
                                   </label>
                                 </TooltipTrigger>
-                                <TooltipContent side="top" className="max-w-xs text-xs space-y-1">
-                                  <p className="font-semibold text-foreground">
-                                    {perm.actionLabel}
-                                  </p>
-                                  <p className="text-muted-foreground">
-                                    {perm.deskripsi}
-                                  </p>
-                                  <p className="font-mono text-[10px] text-primary/80 pt-1 border-t border-muted">
+                                <TooltipContent
+                                  side="top"
+                                  className="max-w-xs text-xs space-y-1"
+                                >
+                                  <p className="font-semibold">{perm.actionLabel}</p>
+                                  <p className="opacity-85">{perm.deskripsi}</p>
+                                  <p className="font-mono text-[11px] opacity-75 pt-1 border-t border-current/15">
                                     {perm.code}
                                   </p>
                                 </TooltipContent>
