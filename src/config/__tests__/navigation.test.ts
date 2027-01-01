@@ -15,8 +15,10 @@ describe("navigation config (3-tier IA)", () => {
     const adminGroups = getNavigationGroups(Role.ADMIN);
     const adminItems = adminGroups.flatMap((g) => g.items);
     expect(adminGroups).toHaveLength(3);
-    expect(adminItems).toHaveLength(10);
+    expect(adminItems).toHaveLength(12);
     expect(adminItems.map((i) => i.path)).toContain("/kepala-muhafidz/santri");
+    expect(adminItems.map((i) => i.path)).toContain("/kepala-muhafidz/ppdb");
+    expect(adminItems.map((i) => i.path)).toContain("/kepala-muhafidz/keuangan");
     for (const item of adminItems) {
       expect(item.path).not.toMatch(/\/settings(\/|$)/);
       expect(item.path).not.toBe("/kepala-muhafidz/profil-sekolah");
@@ -26,12 +28,14 @@ describe("navigation config (3-tier IA)", () => {
 
     const koordinatorGroups = getNavigationGroups(Role.KOORDINATOR_TAHFIZ);
     expect(koordinatorGroups).toHaveLength(3);
-    expect(koordinatorGroups.flatMap((g) => g.items)).toHaveLength(10);
+    expect(koordinatorGroups.flatMap((g) => g.items)).toHaveLength(12);
 
     const muhafizGroups = getNavigationGroups(Role.MUHAFIZ);
     const muhafizItems = muhafizGroups.flatMap((g) => g.items);
     expect(muhafizGroups).toHaveLength(2);
-    expect(muhafizItems).toHaveLength(7);
+    expect(muhafizItems).toHaveLength(9);
+    expect(muhafizItems.map((i) => i.path)).toContain("/muhafidz/tes-penempatan");
+    expect(muhafizItems.map((i) => i.path)).toContain("/muhafidz/buku-penghubung");
     for (const item of muhafizItems) {
       expect(item.path).not.toMatch(/\/settings(\/|$)/);
     }
