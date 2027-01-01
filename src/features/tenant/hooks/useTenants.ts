@@ -3,10 +3,13 @@ import {
   useMutation,
   useQueryClient,
   keepPreviousData,
+  type QueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { tenantAdminApi } from "../api/tenant-admin.api";
+import type { TenantBrand } from "@/types";
 import type {
+  TenantDetail,
   TenantListParams,
   CreateTenantPayload,
   UpdateTenantPayload,
@@ -119,17 +122,34 @@ export function useTenantBrand(id: number) {
   });
 }
 
+export function syncTenantBrandCache(
+  queryClient: QueryClient,
+  id: number,
+  updatedBrand: TenantBrand
+): void {
+  queryClient.setQueryData<TenantBrand>(TENANT_QUERY_KEYS.brand(id), updatedBrand);
+  queryClient.setQueryData<{ success: boolean; data: TenantBrand }>(
+    ["tenant-brand", id],
+    (prev) => ({
+      success: prev?.success ?? true,
+      data: updatedBrand,
+    })
+  );
+  queryClient.setQueryData<TenantDetail | undefined>(
+    TENANT_QUERY_KEYS.detail(id),
+    (prev) => (prev ? { ...prev, brand: updatedBrand } : prev)
+  );
+}
+
 export function useUpdateTenantBrand(id: number) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (payload: UpdateTenantBrandPayload) =>
       tenantAdminApi.updateBrand(id, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: TENANT_QUERY_KEYS.all });
-      queryClient.invalidateQueries({ queryKey: TENANT_QUERY_KEYS.brand(id) });
-      queryClient.invalidateQueries({ queryKey: ["tenant-brand", id] });
-      queryClient.invalidateQueries({ queryKey: TENANT_QUERY_KEYS.detail(id) });
+    onSuccess: (updatedBrand) => {
+      syncTenantBrandCache(queryClient, id, updatedBrand);
+      queryClient.invalidateQueries({ queryKey: ["tenants", "list"] });
       toast.success("Branding tenant berhasil diperbarui");
     },
     onError: (err: unknown) => {
