@@ -55,6 +55,8 @@ import {
   hitungTotalBarisPresisi,
   SURAH_PAGE_START,
   adjustStartLine,
+  compareMushafWordPosition,
+  isMushafWordInSelection,
 } from "@/utils/mushafUtils";
 import type {
   MushafWord,
@@ -267,39 +269,6 @@ function groupWordsByLine(words: MushafWord[]): Map<number, MushafWord[]> {
   return lines;
 }
 
-/** Cek apakah suatu kata berada dalam range seleksi */
-function isWordInRange(
-  word: MushafWord,
-  selection: MushafSelection | null,
-): boolean {
-  if (!selection) return false;
-
-  if (!selection.isPartialAyah) {
-    const globalId = word.surah_number * 10000 + word.ayah_number;
-    const startId = selection.startSurahNumber * 10000 + selection.startAyah;
-    const endId = selection.endSurahNumber * 10000 + selection.endAyah;
-    return globalId >= startId && globalId <= endId;
-  }
-
-  const getWordVal = (sNum: number, aNum: number, pos: number) => {
-    return sNum * 10000000 + aNum * 1000 + pos;
-  };
-
-  const currentVal = getWordVal(word.surah_number, word.ayah_number, word.position);
-  const startVal = getWordVal(
-    selection.startSurahNumber,
-    selection.startAyah,
-    selection.startWordPosition ?? 1
-  );
-  const endVal = getWordVal(
-    selection.endSurahNumber,
-    selection.endAyah,
-    selection.endWordPosition ?? 1
-  );
-
-  return currentVal >= startVal && currentVal <= endVal;
-}
-
 // ─────────────────────────────────────────────
 // Props
 // ─────────────────────────────────────────────
@@ -364,8 +333,6 @@ export function MushafViewer({
 
   const validCompletedRanges = useMemo(() => {
     if (!completedRanges || completedRanges.length === 0) return [];
-    const getWordVal = (sNum: number, aNum: number, pos: number) =>
-      sNum * 10000000 + aNum * 1000 + pos;
 
     return completedRanges
       .filter((r) => r.start_surat_id != null && r.start_ayat != null)
@@ -383,8 +350,20 @@ export function MushafViewer({
           isPartial,
           startAyahVal: startSurat * 10000 + startAyat,
           endAyahVal: endSurat * 10000 + endAyat,
-          startWordVal: getWordVal(startSurat, startAyat, startWordPos),
-          endWordVal: getWordVal(endSurat, endAyat, endWordPos),
+          startPoint: {
+            surahNumber: startSurat,
+            ayahNumber: startAyat,
+            page: record.start_page ?? null,
+            line: record.start_line ?? null,
+            position: startWordPos,
+          },
+          endPoint: {
+            surahNumber: endSurat,
+            ayahNumber: endAyat,
+            page: record.end_page ?? null,
+            line: record.end_line ?? null,
+            position: endWordPos,
+          },
         };
       });
   }, [completedRanges]);
@@ -393,15 +372,22 @@ export function MushafViewer({
     (word: MushafWord): boolean => {
       if (validCompletedRanges.length === 0) return false;
       const currentAyahVal = word.surah_number * 10000 + word.ayah_number;
-      const currentWordVal = word.surah_number * 10000000 + word.ayah_number * 1000 + word.position;
+      const currentPoint = {
+        surahNumber: word.surah_number,
+        ayahNumber: word.ayah_number,
+        page: currentPage,
+        line: word.line_number,
+        position: word.position,
+      };
 
       return validCompletedRanges.some((r) =>
         r.isPartial
-          ? currentWordVal >= r.startWordVal && currentWordVal <= r.endWordVal
+          ? compareMushafWordPosition(currentPoint, r.startPoint) >= 0 &&
+            compareMushafWordPosition(currentPoint, r.endPoint) <= 0
           : currentAyahVal >= r.startAyahVal && currentAyahVal <= r.endAyahVal
       );
     },
-    [validCompletedRanges]
+    [validCompletedRanges, currentPage]
   );
 
   const isAyahFullyCompleted = useCallback(
@@ -691,15 +677,23 @@ export function MushafViewer({
     } else {
       if (!selection) return;
 
-      const getWordVal = (sNum: number, aNum: number, pos: number) => {
-        return sNum * 10000000 + aNum * 1000 + pos;
+      const startWordPos = selection.startWordPosition ?? 1;
+      const startPoint = {
+        surahNumber: selection.startSurahNumber,
+        ayahNumber: selection.startAyah,
+        page: selection.startPage,
+        line: selection.startLine,
+        position: startWordPos,
+      };
+      const currentPoint = {
+        surahNumber: word.surah_number,
+        ayahNumber: word.ayah_number,
+        page: currentPage,
+        line: word.line_number,
+        position: word.position,
       };
 
-      const startWordPos = selection.startWordPosition ?? 1;
-      const startVal = getWordVal(selection.startSurahNumber, selection.startAyah, startWordPos);
-      const currentVal = getWordVal(word.surah_number, word.ayah_number, word.position);
-
-      if (currentVal < startVal) {
+      if (compareMushafWordPosition(currentPoint, startPoint) < 0) {
         // Swap selection: clicked word is new start
         const updatedSel: MushafSelection = {
           startSurahNumber: word.surah_number,
@@ -909,20 +903,25 @@ export function MushafViewer({
                   className="flex flex-1 flex-nowrap justify-center items-center gap-x-0.5 border-b border-dashed border-border/20 last:border-0 overflow-hidden whitespace-nowrap"
                 >
                 {lineWords.map((word, idx) => {
-                  const isSelected = isWordInRange(
+                  const isSelected = isMushafWordInSelection(
                     word,
                     selection,
+                    currentPage,
                   );
                   const isStart =
                     selection !== null &&
                     word.surah_number === selection.startSurahNumber &&
                     word.ayah_number === selection.startAyah &&
-                    (!selection.isPartialAyah || word.position === selection.startWordPosition);
+                    (!selection.isPartialAyah ||
+                      (currentPage === selection.startPage &&
+                        word.position === selection.startWordPosition));
                   const isEnd =
                     selection !== null &&
                     word.surah_number === selection.endSurahNumber &&
                     word.ayah_number === selection.endAyah &&
-                    (!selection.isPartialAyah || word.position === selection.endWordPosition);
+                    (!selection.isPartialAyah ||
+                      (currentPage === selection.endPage &&
+                        word.position === selection.endWordPosition));
                   const isEndChar = word.char_type_name === "end";
 
                   if (isEndChar) {

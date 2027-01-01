@@ -129,6 +129,96 @@ export function adjustStartLine(
 }
 
 /**
+ * Posisi kata pada mushaf untuk perbandingan yang aman lintas halaman.
+ */
+export interface MushafWordPoint {
+  surahNumber: number;
+  ayahNumber: number;
+  position: number;
+  page?: number | null;
+  line?: number | null;
+}
+
+/**
+ * Bandingkan dua posisi kata secara aman termasuk untuk ayat panjang lintas halaman
+ * (tetap benar meskipun `position` di-reset di halaman baru).
+ */
+export function compareMushafWordPosition(
+  a: MushafWordPoint,
+  b: MushafWordPoint,
+): number {
+  if (a.surahNumber !== b.surahNumber) return a.surahNumber - b.surahNumber;
+  if (a.ayahNumber !== b.ayahNumber) return a.ayahNumber - b.ayahNumber;
+  if (a.page != null && b.page != null && a.page !== b.page) {
+    return a.page - b.page;
+  }
+  if (a.line != null && b.line != null && a.line !== b.line) {
+    return a.line - b.line;
+  }
+  return a.position - b.position;
+}
+
+/**
+ * Cek apakah sebuah kata pada halaman aktif berada dalam rentang seleksi mushaf
+ * (baik seleksi ayat penuh maupun partial ayah lintas halaman).
+ */
+export function isMushafWordInSelection(
+  word: {
+    surah_number: number;
+    ayah_number: number;
+    position: number;
+    line_number?: number;
+  },
+  selection: {
+    startSurahNumber: number;
+    startAyah: number;
+    endSurahNumber: number;
+    endAyah: number;
+    startPage?: number;
+    startLine?: number;
+    endPage?: number;
+    endLine?: number;
+    isPartialAyah?: boolean;
+    startWordPosition?: number;
+    endWordPosition?: number;
+  } | null,
+  currentPage?: number | null,
+): boolean {
+  if (!selection) return false;
+  if (!selection.isPartialAyah) {
+    const globalId = word.surah_number * 10000 + word.ayah_number;
+    const startId = selection.startSurahNumber * 10000 + selection.startAyah;
+    const endId = selection.endSurahNumber * 10000 + selection.endAyah;
+    return globalId >= startId && globalId <= endId;
+  }
+  const cur: MushafWordPoint = {
+    surahNumber: word.surah_number,
+    ayahNumber: word.ayah_number,
+    page: currentPage ?? null,
+    line: word.line_number ?? null,
+    position: word.position,
+  };
+  const start: MushafWordPoint = {
+    surahNumber: selection.startSurahNumber,
+    ayahNumber: selection.startAyah,
+    page: selection.startPage ?? null,
+    line: selection.startLine ?? null,
+    position: selection.startWordPosition ?? 1,
+  };
+  const end: MushafWordPoint = {
+    surahNumber: selection.endSurahNumber,
+    ayahNumber: selection.endAyah,
+    page: selection.endPage ?? null,
+    line: selection.endLine ?? null,
+    position: selection.endWordPosition ?? 1,
+  };
+  return (
+    compareMushafWordPosition(cur, start) >= 0 &&
+    compareMushafWordPosition(cur, end) <= 0
+  );
+}
+
+/**
  * Hitung total baris setoran secara presisi berdasarkan posisi kata (word-by-word)
  * jika dalam satu halaman, atau fallback ke hitung total baris biasa jika lintas halaman.
  */
@@ -160,20 +250,34 @@ export function hitungTotalBarisPresisi(
     let totalFraction = 0;
     const lines = Array.from(new Set(currentPageWords.map(w => w.line_number)));
 
-    const getWordVal = (sNum: number, aNum: number, pos: number) => {
-      return sNum * 10000000 + aNum * 1000 + pos;
+    const startPoint: MushafWordPoint = {
+      surahNumber: selection.startSurahNumber,
+      ayahNumber: selection.startAyah,
+      page: startPage,
+      position: selection.startWordPosition ?? 1,
     };
-
-    const startVal = getWordVal(selection.startSurahNumber, selection.startAyah, selection.startWordPosition ?? 1);
-    const endVal = getWordVal(selection.endSurahNumber, selection.endAyah, selection.endWordPosition ?? 1);
+    const endPoint: MushafWordPoint = {
+      surahNumber: selection.endSurahNumber,
+      ayahNumber: selection.endAyah,
+      page: endPage,
+      position: selection.endWordPosition ?? 1,
+    };
 
     for (const line of lines) {
       const lineWords = currentPageWords.filter(w => w.line_number === line && w.char_type_name === "word");
       if (lineWords.length === 0) continue;
 
       const selectedLineWords = lineWords.filter(w => {
-        const val = getWordVal(w.surah_number, w.ayah_number, w.position);
-        return val >= startVal && val <= endVal;
+        const curPoint: MushafWordPoint = {
+          surahNumber: w.surah_number,
+          ayahNumber: w.ayah_number,
+          page: startPage,
+          position: w.position,
+        };
+        return (
+          compareMushafWordPosition(curPoint, startPoint) >= 0 &&
+          compareMushafWordPosition(curPoint, endPoint) <= 0
+        );
       });
 
       if (selectedLineWords.length > 0) {
