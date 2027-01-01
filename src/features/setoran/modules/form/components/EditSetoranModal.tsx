@@ -8,7 +8,7 @@ interface EditSetoranModalProps {
   onSubmit: (
     id: number,
     payload: Partial<SetoranPayload>
-  ) => Promise<{ success: boolean }>;
+  ) => Promise<{ success: boolean; offlineQueued?: boolean }>;
 }
 
 export function EditSetoranModal(props: EditSetoranModalProps) {

@@ -53,6 +53,8 @@ import { useSetoran } from "../hooks/useSetoran";
 import { useSmartSetoranMode } from "../hooks/useSmartSetoranMode";
 import { useWorkspaceContext } from "../api/queries/useWorkspaceContext";
 import { setoranService } from "../api/services/setoranService";
+import { isOfflineOrNetworkError } from "../api/mutations/useUpdateSetoran";
+import { buildDefaultRubrikScores } from "../modules/form/utils/rubrikDefaults";
 import { DynamicExamForm } from "../components/DynamicExamForm";
 import {
   CheckErrorBanner,
@@ -70,7 +72,10 @@ import {
   type TahfidzAiApplyPayload,
 } from "../components/TahfidzAiPanel";
 import { SetoranFormCore } from "../modules/form/components/SetoranFormCore";
-import { type PendingAudioClip } from "../modules/form/components/SetoranAudioField";
+import {
+  MAX_PENDING_AUDIO,
+  type PendingAudioClip,
+} from "../modules/form/components/SetoranAudioField";
 import { useDynamicSchema } from "../modules/form/hooks/useDynamicSchema";
 import { useFormInit } from "../modules/form/hooks/useFormInit";
 import {
@@ -82,6 +87,7 @@ import { buildPayload } from "../modules/form/hooks/usePayloadBuilder";
 import { findJuzBySurahAndAyah } from "../modules/form/utils/findJuz";
 import {
   DRAFT_STORAGE_KEY,
+  getTodayString,
   MUSHAF_SELECTION_KEY,
   TEMP_STORAGE_KEY,
 } from "../modules/form/constants/form.constants";
@@ -169,8 +175,8 @@ export function InputSetoranPage({
   });
 
   const [activeJenisKonten, setActiveJenisKonten] = useState<JenisKontenSetoran>("QURAN");
-  const { customFields, schema } = useDynamicSchema(activeJenisKonten);
-  const { form } = useFormInit(customFields, schema, draftScope);
+  const { customFields, schema, schoolTimezone } = useDynamicSchema(activeJenisKonten);
+  const { form } = useFormInit(customFields, schema, draftScope, schoolTimezone);
   const smartMode = useSmartSetoranMode();
 
   const initialAiHandoff = useMemo(
@@ -321,20 +327,15 @@ export function InputSetoranPage({
 
   useEffect(() => {
     if (hasRubrik) {
-      setRubrikScores((prev) => {
-        const next: Record<number, number> = {};
-        for (const k of rubrikKriteria) {
-          next[k.id_kriteria] =
-            prev[k.id_kriteria] !== undefined ? prev[k.id_kriteria] : k.skala_max;
-        }
-        form.setValue("nilai_kriteria", next);
-        return next;
-      });
+      const currentScores = form.getValues("nilai_kriteria");
+      const next = buildDefaultRubrikScores(rubrikKriteria, currentScores, true);
+      setRubrikScores(next);
+      form.setValue("nilai_kriteria", next);
     } else {
       setRubrikScores({});
       form.setValue("nilai_kriteria", undefined);
     }
-  }, [selectedKategoriId, hasRubrik, rubrikKriteria]);
+  }, [selectedKategoriId, hasRubrik, rubrikKriteria, form]);
 
   // Filter sesi by selected halaqah or santri
   const activeHalaqahForSesi = selectedHalaqahId ?? selectedSantriContext?.id_halaqah ?? null;
@@ -390,6 +391,47 @@ export function InputSetoranPage({
     setMushafSelection(null);
   }, []);
 
+  const buildDefaultCustomValues = useCallback(() => {
+    const next: Record<string, any> = {};
+    customFields.forEach((field) => {
+      next[field.id] =
+        field.defaultValue !== undefined
+          ? field.defaultValue
+          : field.type === "boolean"
+            ? false
+            : "";
+    });
+    return next;
+  }, [customFields]);
+
+  const resetFormFieldsForCreate = useCallback(
+    (nextSantriId?: number) => {
+      const defaultRubrik = hasRubrik
+        ? buildDefaultRubrikScores(rubrikKriteria)
+        : undefined;
+      form.reset({
+        ...form.getValues(),
+        ...(nextSantriId !== undefined ? { id_santri: nextSantriId } : {}),
+        juz: 1,
+        surat_mulai: "",
+        surat_selesai: "",
+        ayat_mulai: undefined as any,
+        ayat_selesai: undefined as any,
+        nama_kitab: "",
+        nomor_hadits: "",
+        judul_materi: "",
+        taqwim: 0,
+        keterangan: "",
+        custom_values: buildDefaultCustomValues(),
+        nilai_kriteria: defaultRubrik,
+      });
+      setRubrikScores(defaultRubrik ?? {});
+      form.setValue("nilai_kriteria", defaultRubrik);
+      clearExtras();
+    },
+    [hasRubrik, rubrikKriteria, form, buildDefaultCustomValues, clearExtras]
+  );
+
   const applyExistingSetoranData = useCallback(() => {
     if (!smartMode.existingData) return;
     const data = smartMode.existingData;
@@ -410,11 +452,22 @@ export function InputSetoranPage({
     form.setValue("taqwim", data.taqwim ?? 0);
     form.setValue("keterangan", data.keterangan || "");
     if (data.custom_values) form.setValue("custom_values", data.custom_values as any);
+    const targetKategori =
+      kategoriList.find((k) => k.id_kategori === data.id_kategori) ?? selectedKategoriObj;
+    const targetKriteria = isRubrikEnabled
+      ? targetKategori?.rubrik?.kriteria || []
+      : [];
+    const loaded: Record<number, number> = {};
     if (data.nilai_kriteria && Array.isArray(data.nilai_kriteria)) {
-      const loaded: Record<number, number> = {};
       for (const nk of data.nilai_kriteria) loaded[nk.id_kriteria] = nk.nilai;
-      setRubrikScores(loaded);
-      form.setValue("nilai_kriteria", loaded);
+    }
+    if (targetKriteria.length > 0) {
+      const nextScores = buildDefaultRubrikScores(targetKriteria, loaded, true);
+      setRubrikScores(nextScores);
+      form.setValue("nilai_kriteria", nextScores);
+    } else {
+      setRubrikScores({});
+      form.setValue("nilai_kriteria", undefined);
     }
     const loadedMistakes: SetoranKesalahanAyatInput[] = Array.isArray(data.kesalahan_ayat)
       ? data.kesalahan_ayat.map((k) => ({
@@ -433,7 +486,7 @@ export function InputSetoranPage({
     setPendingAudioClips([]);
     form.trigger();
     setAiHandoffPreserved(false);
-  }, [smartMode.existingData, form]);
+  }, [smartMode.existingData, form, kategoriList, selectedKategoriObj, isRubrikEnabled]);
 
   // Pre-fill when smart mode enters edit or resets when leaving edit
   useEffect(() => {
@@ -448,19 +501,7 @@ export function InputSetoranPage({
     if (smartMode.mode === "edit" && smartMode.existingData) {
       applyExistingSetoranData();
     } else if (smartMode.mode === "create" && prevSmartMode.current === "edit") {
-      form.setValue("juz", 1);
-      form.setValue("surat_mulai", "");
-      form.setValue("surat_selesai", "");
-      form.setValue("ayat_mulai", undefined as any);
-      form.setValue("ayat_selesai", undefined as any);
-      form.setValue("nama_kitab", "");
-      form.setValue("nomor_hadits", "");
-      form.setValue("judul_materi", "");
-      form.setValue("taqwim", 0);
-      form.setValue("keterangan", "");
-      setRubrikScores({});
-      form.setValue("nilai_kriteria", undefined);
-      clearExtras();
+      resetFormFieldsForCreate();
     }
 
     if (smartMode.mode !== "idle") {
@@ -487,28 +528,20 @@ export function InputSetoranPage({
     }
   }, [selectedSantriId, selectedSesiId, selectedKategoriId, draftScope]);
 
-  const buildDefaultCustomValues = () => {
-    const next: Record<string, any> = {};
-    customFields.forEach((field) => {
-      next[field.id] =
-        field.defaultValue !== undefined
-          ? field.defaultValue
-          : field.type === "boolean"
-            ? false
-            : "";
-    });
-    return next;
-  };
-
   const nextSantri = useMemo(
     () => pickNextQueueSantri(workspace?.items || [], selectedSantriId),
     [workspace?.items, selectedSantriId]
   );
 
   const handleSelectSantriFromQueue = (item: WorkspaceSantriItem) => {
-    form.setValue("id_santri", item.id_santri);
+    if (item.id_santri === selectedSantriId) {
+      setMobileQueueOpen(false);
+      return;
+    }
+    sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+    sessionStorage.removeItem(MUSHAF_SELECTION_KEY);
+    resetFormFieldsForCreate(item.id_santri);
     setMobileQueueOpen(false);
-    clearExtras();
   };
 
   const validateQuickAbsensiContext = (): string | null => {
@@ -522,12 +555,7 @@ export function InputSetoranPage({
       );
       return null;
     }
-    const todayStr = new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Jakarta",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(new Date());
+    const todayStr = getTodayString(schoolTimezone);
     const dateStr = selectedTanggal || todayStr;
     if (dateStr > todayStr) {
       toast.error("Tanggal absensi tidak boleh di masa depan.");
@@ -577,8 +605,13 @@ export function InputSetoranPage({
   };
 
   const handleContinueFromLast = () => {
-    const nextRange = computeContinueFromLast(selectedSantriContext?.setoran_terakhir);
+    const nextRange = computeContinueFromLast(
+      selectedSantriContext?.setoran_terakhir,
+      selectedSantriContext?.target_progress?.arah
+    );
     if (!nextRange) return;
+    setMushafSelection(null);
+    sessionStorage.removeItem(MUSHAF_SELECTION_KEY);
     form.setValue("juz", nextRange.juz);
     form.setValue("surat_mulai", nextRange.surat_mulai);
     form.setValue("ayat_mulai", nextRange.ayat_mulai);
@@ -626,7 +659,38 @@ export function InputSetoranPage({
     form.setValue("taqwim", clamped);
   };
 
+  const activeExistingAudioCount = useMemo(
+    () => existingAudio.filter((a) => !removedAudioIds.includes(a.id_audio)).length,
+    [existingAudio, removedAudioIds]
+  );
+
+  const handleAddPendingAudioClip = useCallback(
+    (clip: PendingAudioClip) => {
+      const remainingQuota = Math.max(0, MAX_PENDING_AUDIO - activeExistingAudioCount);
+      if (remainingQuota <= 0) {
+        URL.revokeObjectURL(clip.previewUrl);
+        toast.warning(
+          `Batas maksimal ${MAX_PENDING_AUDIO} rekaman audio per setoran telah tercapai.`
+        );
+        return;
+      }
+      setPendingAudioClips((prev) => {
+        if (prev.length >= remainingQuota) {
+          URL.revokeObjectURL(clip.previewUrl);
+          toast.warning(
+            `Batas maksimal ${MAX_PENDING_AUDIO} rekaman audio per setoran telah tercapai.`
+          );
+          return prev;
+        }
+        return [...prev, clip];
+      });
+    },
+    [activeExistingAudioCount]
+  );
+
   const handleApplyAiPayload = (payload: TahfidzAiApplyPayload) => {
+    setMushafSelection(null);
+    sessionStorage.removeItem(MUSHAF_SELECTION_KEY);
     form.setValue("surat_mulai", payload.startSurahName);
     form.setValue("ayat_mulai", payload.startAyah);
     form.setValue("surat_selesai", payload.endSurahName);
@@ -659,7 +723,7 @@ export function InputSetoranPage({
     }
 
     if (payload.audioClip) {
-      setPendingAudioClips((prev) => [...prev, payload.audioClip!].slice(0, 3));
+      handleAddPendingAudioClip(payload.audioClip);
     }
 
     setMobilePanelOpen("none");
@@ -689,7 +753,21 @@ export function InputSetoranPage({
     isSubmittingRef.current = true;
     try {
       let uploadedAudio: SetoranAudioUploadInput[] = [];
-      if (pendingAudioClips.length > 0 && isOnline && audioStorageConfigured) {
+      const currentlyOnline =
+        isOnline && (typeof navigator === "undefined" || navigator.onLine);
+      if (pendingAudioClips.length > 0) {
+        if (!currentlyOnline) {
+          toast.warning(
+            "Koneksi offline: rekaman audio tidak dapat diunggah saat ini dan tetap dipertahankan di perangkat. Sambungkan internet lalu simpan ulang, atau hapus lampiran audio untuk menyimpan setoran tanpa audio secara offline."
+          );
+          return;
+        }
+        if (!audioStorageConfigured) {
+          toast.warning(
+            "Penyimpanan audio server belum dikonfigurasi. Rekaman lokal tetap dipertahankan — hapus lampiran audio jika ingin menyimpan setoran tanpa audio."
+          );
+          return;
+        }
         setIsUploadingAudio(true);
         try {
           uploadedAudio = await Promise.all(
@@ -698,7 +776,13 @@ export function InputSetoranPage({
             )
           );
         } catch (err) {
-          toast.error(getErrorMessage(err, "Gagal mengunggah rekaman audio setoran"));
+          if (isOfflineOrNetworkError(err)) {
+            toast.error(
+              "Koneksi terputus saat mengunggah rekaman audio. Rekaman lokal tetap dipertahankan — silakan coba lagi saat online."
+            );
+          } else {
+            toast.error(getErrorMessage(err, "Gagal mengunggah rekaman audio setoran"));
+          }
           return;
         } finally {
           setIsUploadingAudio(false);
@@ -728,12 +812,16 @@ export function InputSetoranPage({
         if (res.success) {
           sessionStorage.removeItem(DRAFT_STORAGE_KEY);
           sessionStorage.removeItem(MUSHAF_SELECTION_KEY);
-          setPendingAudioClips((prev) => {
-            prev.forEach((c) => URL.revokeObjectURL(c.previewUrl));
-            return [];
-          });
+          if (uploadedAudio.length > 0 || pendingAudioClips.length === 0) {
+            setPendingAudioClips((prev) => {
+              prev.forEach((c) => URL.revokeObjectURL(c.previewUrl));
+              return [];
+            });
+          }
           setRemovedAudioIds([]);
-          smartMode.retryCheck();
+          if (!res.offlineQueued) {
+            smartMode.retryCheck();
+          }
         }
         return;
       }
@@ -745,23 +833,11 @@ export function InputSetoranPage({
         const shouldAdvance = pendingAdvanceRef.current && Boolean(nextSantri);
         pendingAdvanceRef.current = false;
 
-        form.reset({
-          ...form.getValues(),
-          id_santri: shouldAdvance && nextSantri ? nextSantri.id_santri : form.getValues("id_santri"),
-          surat_mulai: "",
-          surat_selesai: "",
-          ayat_mulai: undefined as any,
-          ayat_selesai: undefined as any,
-          nama_kitab: "",
-          nomor_hadits: "",
-          judul_materi: "",
-          taqwim: 0,
-          keterangan: "",
-          custom_values: buildDefaultCustomValues(),
-        });
-        setRubrikScores({});
-        form.setValue("nilai_kriteria", undefined);
-        clearExtras();
+        const nextTargetSantriId =
+          shouldAdvance && nextSantri
+            ? nextSantri.id_santri
+            : form.getValues("id_santri");
+        resetFormFieldsForCreate(nextTargetSantriId);
         if (!result.offlineQueued) {
           smartMode.retryCheck();
         }
@@ -1124,6 +1200,8 @@ export function InputSetoranPage({
                     santriName={selectedSantriContext?.nama_santri}
                     tanggal={selectedTanggal}
                     sesiName={selectedSesiObj?.nama_sesi}
+                    isMultiJuz={smartMode.isMultiJuz}
+                    multiJuzCount={smartMode.multiJuzCount}
                     onDismiss={() => setBannerDismissed(true)}
                   />
                 )}
@@ -1182,9 +1260,7 @@ export function InputSetoranPage({
                   )
                 }
                 pendingAudioClips={pendingAudioClips}
-                onAddPendingAudioClip={(clip) =>
-                  setPendingAudioClips((prev) => [...prev, clip].slice(0, 3))
-                }
+                onAddPendingAudioClip={handleAddPendingAudioClip}
                 onRemovePendingAudioClip={(id) =>
                   setPendingAudioClips((prev) => {
                     const target = prev.find((c) => c.id === id);

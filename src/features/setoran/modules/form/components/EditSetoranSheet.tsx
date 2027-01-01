@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
@@ -30,12 +30,15 @@ import { sekolahService, type KategoriSetoranResponse } from "@/features/sekolah
 import { getErrorMessage } from "@/utils/error";
 
 import { setoranService } from "../../../api/services/setoranService";
+import { isOfflineOrNetworkError } from "../../../api/mutations/useUpdateSetoran";
 import { MushafPanel } from "../../../components/MushafPanel";
 import { SetoranFormCore } from "./SetoranFormCore";
-import { type PendingAudioClip } from "./SetoranAudioField";
+import { MAX_PENDING_AUDIO, type PendingAudioClip } from "./SetoranAudioField";
 import { useDynamicSchema } from "../hooks/useDynamicSchema";
 import { buildPayload } from "../hooks/usePayloadBuilder";
 import { findJuzBySurahAndAyah } from "../utils/findJuz";
+import { buildDefaultRubrikScores } from "../utils/rubrikDefaults";
+import { getTodayString } from "../constants/form.constants";
 import { getJenisKontenBadgeLabel } from "../../../utils/formatSetoranMateri";
 import { syncTaqwimWithMistakes } from "../../../utils/workspaceHelpers";
 import type {
@@ -56,15 +59,15 @@ export interface EditSetoranSheetProps {
   onSubmit: (
     id: number,
     payload: Partial<SetoranPayload>
-  ) => Promise<{ success: boolean }>;
+  ) => Promise<{ success: boolean; offlineQueued?: boolean }>;
 }
 
-function toDateInputValue(raw?: string): string {
-  if (!raw) return new Date().toISOString().split("T")[0];
+function toDateInputValue(raw?: string, timeZone?: string | null): string {
+  if (!raw) return getTodayString(timeZone);
   if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
   const d = new Date(raw);
-  if (isNaN(d.getTime())) return new Date().toISOString().split("T")[0];
-  return d.toISOString().split("T")[0];
+  if (isNaN(d.getTime())) return getTodayString(timeZone);
+  return getTodayString(timeZone, d);
 }
 
 export function EditSetoranSheet({
@@ -83,6 +86,20 @@ export function EditSetoranSheet({
   const [removedAudioIds, setRemovedAudioIds] = useState<number[]>([]);
   const [pendingAudioClips, setPendingAudioClips] = useState<PendingAudioClip[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [isOnline, setIsOnline] = useState(
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+
+  useEffect(() => {
+    const onOnline = () => setIsOnline(true);
+    const onOffline = () => setIsOnline(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, []);
 
   const detailQuery = useQuery<SetoranRecord>({
     queryKey: ["setoran-detail", setoran?.id_setoran ?? null],
@@ -119,14 +136,14 @@ export function EditSetoranSheet({
     [kategoriList, currentJenisKonten]
   );
 
-  const { customFields, schema } = useDynamicSchema(currentJenisKonten);
+  const { customFields, schema, schoolTimezone } = useDynamicSchema(currentJenisKonten);
 
   const form = useForm<SetoranFormFields>({
     resolver: zodResolver(schema) as Resolver<SetoranFormFields>,
     defaultValues: {
       id_santri: activeSetoran?.id_santri ?? 0,
       id_kategori: activeSetoran?.id_kategori ?? 0,
-      tanggal_setoran: toDateInputValue(activeSetoran?.tanggal_setoran),
+      tanggal_setoran: toDateInputValue(activeSetoran?.tanggal_setoran, schoolTimezone),
       juz: activeSetoran?.juz ?? 1,
       surat_mulai: "",
       ayat_mulai: 1,
@@ -149,7 +166,50 @@ export function EditSetoranSheet({
     [allowedKategoriList, kategoriList, selectedKategoriId]
   );
   const activeRubrik = selectedKategoriObj?.rubrik ?? null;
-  const hasRubrik = Boolean(activeRubrik?.kriteria && activeRubrik.kriteria.length > 0);
+  const rubrikKriteria = useMemo(() => activeRubrik?.kriteria || [], [activeRubrik]);
+  const hasRubrik = rubrikKriteria.length > 0;
+
+  const savedScoresByCriteria = useMemo(() => {
+    const map: Record<number, number> = {};
+    if (Array.isArray(activeSetoran?.nilai_kriteria)) {
+      for (const nk of activeSetoran.nilai_kriteria) {
+        map[nk.id_kriteria] = nk.nilai;
+      }
+    }
+    return map;
+  }, [activeSetoran?.nilai_kriteria]);
+
+  // Reconcile rubrikScores & nilai_kriteria whenever kategori/rubrik changes
+  useEffect(() => {
+    if (!isOpen || !selectedKategoriObj) return;
+    if (hasRubrik) {
+      const currentFormScores = form.getValues("nilai_kriteria") || {};
+      const sourceScores =
+        selectedKategoriId === activeSetoran?.id_kategori
+          ? { ...savedScoresByCriteria, ...currentFormScores }
+          : currentFormScores;
+      const nextScores = buildDefaultRubrikScores(
+        rubrikKriteria,
+        sourceScores,
+        true
+      );
+      setRubrikScores(nextScores);
+      form.setValue("nilai_kriteria", nextScores);
+    } else {
+      setRubrikScores({});
+      form.setValue("nilai_kriteria", undefined);
+    }
+  }, [
+    isOpen,
+    selectedKategoriId,
+    selectedKategoriObj,
+    hasRubrik,
+    rubrikKriteria,
+    activeSetoran?.id_setoran,
+    activeSetoran?.id_kategori,
+    savedScoresByCriteria,
+    form,
+  ]);
 
   // Hydrate form when detail loads or modal opens
   useEffect(() => {
@@ -187,7 +247,7 @@ export function EditSetoranSheet({
       id_santri: activeSetoran.id_santri,
       id_sesi: activeSetoran.id_sesi ?? undefined,
       id_kategori: activeSetoran.id_kategori,
-      tanggal_setoran: toDateInputValue(activeSetoran.tanggal_setoran),
+      tanggal_setoran: toDateInputValue(activeSetoran.tanggal_setoran, schoolTimezone),
       juz: activeSetoran.juz || 1,
       surat_mulai: suratMulai,
       surat_selesai: suratSelesai,
@@ -199,7 +259,7 @@ export function EditSetoranSheet({
       taqwim: initialTaqwim,
       keterangan: activeSetoran.keterangan || "",
       custom_values: (activeSetoran.custom_values as Record<string, any>) || {},
-      nilai_kriteria: loadedScores,
+      nilai_kriteria: Object.keys(loadedScores).length > 0 ? loadedScores : undefined,
     });
 
     setRubrikScores(loadedScores);
@@ -210,6 +270,35 @@ export function EditSetoranSheet({
     setPendingAudioClips([]);
     setMushafSelection(null);
   }, [isOpen, activeSetoran?.id_setoran, detailQuery.data]);
+
+  const activeExistingAudioCount = useMemo(
+    () => existingAudio.filter((a) => !removedAudioIds.includes(a.id_audio)).length,
+    [existingAudio, removedAudioIds]
+  );
+
+  const handleAddPendingAudioClip = useCallback(
+    (clip: PendingAudioClip) => {
+      const remainingQuota = Math.max(0, MAX_PENDING_AUDIO - activeExistingAudioCount);
+      if (remainingQuota <= 0) {
+        URL.revokeObjectURL(clip.previewUrl);
+        toast.warning(
+          `Batas maksimal ${MAX_PENDING_AUDIO} rekaman audio per setoran telah tercapai.`
+        );
+        return;
+      }
+      setPendingAudioClips((prev) => {
+        if (prev.length >= remainingQuota) {
+          URL.revokeObjectURL(clip.previewUrl);
+          toast.warning(
+            `Batas maksimal ${MAX_PENDING_AUDIO} rekaman audio per setoran telah tercapai.`
+          );
+          return prev;
+        }
+        return [...prev, clip];
+      });
+    },
+    [activeExistingAudioCount]
+  );
 
   const handleClose = () => {
     setPendingAudioClips((prev) => {
@@ -225,12 +314,31 @@ export function EditSetoranSheet({
     setIsSaving(true);
     try {
       let uploadedAudio: SetoranAudioUploadInput[] = [];
-      if (pendingAudioClips.length > 0 && navigator.onLine) {
-        uploadedAudio = await Promise.all(
-          pendingAudioClips.map((clip) =>
-            setoranService.uploadAudioBlob(clip.blob, clip.fileName, clip.durationSec)
-          )
-        );
+      const currentlyOnline =
+        isOnline && (typeof navigator === "undefined" || navigator.onLine);
+      if (pendingAudioClips.length > 0) {
+        if (!currentlyOnline) {
+          toast.warning(
+            "Koneksi offline: rekaman audio tidak dapat diunggah saat ini dan tetap dipertahankan di form. Sambungkan internet lalu simpan ulang, atau hapus lampiran audio untuk menyimpan perubahan tanpa audio secara offline."
+          );
+          return;
+        }
+        try {
+          uploadedAudio = await Promise.all(
+            pendingAudioClips.map((clip) =>
+              setoranService.uploadAudioBlob(clip.blob, clip.fileName, clip.durationSec)
+            )
+          );
+        } catch (err) {
+          if (isOfflineOrNetworkError(err)) {
+            toast.error(
+              "Koneksi terputus saat mengunggah rekaman audio. Rekaman lokal tetap dipertahankan — silakan coba lagi saat online."
+            );
+          } else {
+            toast.error(getErrorMessage(err, "Gagal mengunggah rekaman audio setoran"));
+          }
+          return;
+        }
       }
 
       const payload = buildPayload(
@@ -384,9 +492,7 @@ export function EditSetoranSheet({
                       )
                     }
                     pendingAudioClips={pendingAudioClips}
-                    onAddPendingAudioClip={(clip) =>
-                      setPendingAudioClips((prev) => [...prev, clip].slice(0, 3))
-                    }
+                    onAddPendingAudioClip={handleAddPendingAudioClip}
                     onRemovePendingAudioClip={(id) =>
                       setPendingAudioClips((prev) => {
                         const target = prev.find((c) => c.id === id);
@@ -394,7 +500,7 @@ export function EditSetoranSheet({
                         return prev.filter((c) => c.id !== id);
                       })
                     }
-                    isOffline={typeof navigator !== "undefined" ? !navigator.onLine : false}
+                    isOffline={!isOnline}
                     isSessionValid
                     isEditMode
                     isSubmitting={isSaving}
