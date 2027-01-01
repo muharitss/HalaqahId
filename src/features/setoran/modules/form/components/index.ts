@@ -1,4 +1,3 @@
-export { SetoranForm } from "./SetoranForm";
 export { SantriSelector } from "./SantriSelector";
 export { SesiSelector } from "./SesiSelector";
 export { KategoriSelector } from "./KategoriSelector";

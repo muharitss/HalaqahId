@@ -17,7 +17,6 @@ export type { FormMode } from "./hooks";
 
 // Modules (Form components & hooks)
 export {
-  SetoranForm,
   useFormInit,
   useDynamicSchema,
   buildPayload,
