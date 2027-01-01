@@ -25,10 +25,12 @@ export function useCreateSetoran() {
     onSuccess: (data) => {
       toast.success(data.message || "Setoran berhasil dicatat");
       queryClient.invalidateQueries({ queryKey: ["setoran-history"] });
+      queryClient.invalidateQueries({ queryKey: ["setoran-history-local"] });
       queryClient.invalidateQueries({ queryKey: ["all-setoran"] });
       queryClient.invalidateQueries({ queryKey: ["laporan-data"] });
       queryClient.invalidateQueries({ queryKey: ["setoran-leaderboard"] });
       queryClient.invalidateQueries({ queryKey: ["setoran-workspace-context"] });
+      queryClient.invalidateQueries({ queryKey: ["progres"] });
     },
   });
 
