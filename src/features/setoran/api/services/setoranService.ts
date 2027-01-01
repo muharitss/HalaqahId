@@ -35,13 +35,20 @@ import { santriService } from "@/features/santri/api/services/santriService";
 export interface SetoranCheckParams {
   id_santri: number;
   tanggal: string; // format: YYYY-MM-DD
-  id_sesi: number;
+  id_sesi?: number;
   id_kategori?: number;
 }
 
 export interface SetoranCheckResult {
   exists: boolean;
   setoran: SetoranRecord | null;
+  is_multi_juz?: boolean;
+  total_segments?: number;
+  count?: number;
+  segments?: SetoranRecord[];
+  setorans?: SetoranRecord[];
+  setoran_list?: SetoranRecord[];
+  records?: SetoranRecord[];
 }
 
 export interface LeaderboardParams {
@@ -151,7 +158,7 @@ export const setoranService = {
     }
   },
 
-  // Presign via /murajaah/audio/presign + PUT blob to object storage
+  // Presign via /murajaah/audio-presign + PUT blob to object storage
   uploadAudioBlob: async (
     blob: Blob,
     fileName: string,
@@ -164,7 +171,7 @@ export const setoranService = {
         uploadUrl?: string;
         storageKey: string;
       }>
-    >("/murajaah/audio/presign", {
+    >("/murajaah/audio-presign", {
       file_name: fileName,
       content_type: mimeType,
     });

@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { setoranService } from "../api/services/setoranService";
+import {
+  setoranService,
+  type SetoranCheckResult,
+} from "../api/services/setoranService";
 import { type SetoranRecord } from "../types";
 import axios from "axios";
 
@@ -8,6 +11,78 @@ import axios from "axios";
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type FormMode = "idle" | "create" | "edit";
+
+export interface ResolvedSetoranCheck {
+  mode: "create" | "edit";
+  recordId: number | null;
+  existingData: SetoranRecord | null;
+  existingRecords: SetoranRecord[];
+  isMultiJuz: boolean;
+  multiJuzCount: number;
+}
+
+export function resolveCheckSetoranResult(
+  data?: SetoranCheckResult | null,
+): ResolvedSetoranCheck {
+  if (!data || !data.exists) {
+    return {
+      mode: "create",
+      recordId: null,
+      existingData: null,
+      existingRecords: [],
+      isMultiJuz: false,
+      multiJuzCount: 0,
+    };
+  }
+
+  const candidateList = (
+    data.segments ??
+    data.setorans ??
+    data.setoran_list ??
+    data.records ??
+    []
+  ).filter((item): item is SetoranRecord => Boolean(item));
+
+  const primary = data.setoran ?? candidateList[0] ?? null;
+  if (!primary) {
+    return {
+      mode: "create",
+      recordId: null,
+      existingData: null,
+      existingRecords: [],
+      isMultiJuz: false,
+      multiJuzCount: 0,
+    };
+  }
+
+  const normalizedRecords =
+    candidateList.length > 0 ? candidateList : [primary];
+
+  const distinctJuz = new Set(
+    normalizedRecords
+      .map((r) => r.juz)
+      .filter((juz): juz is number => typeof juz === "number" && juz > 0),
+  );
+  const reportedCount = Math.max(
+    normalizedRecords.length,
+    data.total_segments ?? 0,
+    data.count ?? 0,
+  );
+  const isMultiJuz = Boolean(
+    data.is_multi_juz || reportedCount > 1 || distinctJuz.size > 1,
+  );
+
+  return {
+    mode: "edit",
+    recordId: primary.id_setoran,
+    existingData: primary,
+    existingRecords: normalizedRecords,
+    isMultiJuz,
+    multiJuzCount: isMultiJuz
+      ? Math.max(reportedCount, 2)
+      : normalizedRecords.length,
+  };
+}
 
 export interface SmartSetoranModeState {
   /** Mode saat ini: idle (belum trigger), create (data belum ada), edit (data ditemukan) */
@@ -20,6 +95,12 @@ export interface SmartSetoranModeState {
   recordId: number | null;
   /** Seluruh data setoran yang ditemukan, untuk pre-fill form */
   existingData: SetoranRecord | null;
+  /** Semua segmen setoran yang ditemukan (mendukung setoran multi-juz) */
+  existingRecords: SetoranRecord[];
+  /** true jika hasil check terdeteksi memiliki lebih dari satu segmen / juz */
+  isMultiJuz: boolean;
+  /** Jumlah segmen pada setoran multi-juz (0 saat mode create/idle) */
+  multiJuzCount: number;
 }
 
 export interface SmartSetoranModeActions {
@@ -55,6 +136,9 @@ export function useSmartSetoranMode(): SmartSetoranModeState &
   const [checkError, setCheckError] = useState<string | null>(null);
   const [recordId, setRecordId] = useState<number | null>(null);
   const [existingData, setExistingData] = useState<SetoranRecord | null>(null);
+  const [existingRecords, setExistingRecords] = useState<SetoranRecord[]>([]);
+  const [isMultiJuz, setIsMultiJuz] = useState(false);
+  const [multiJuzCount, setMultiJuzCount] = useState(0);
 
   // Untuk mencegah race condition — batalkan request lama saat trigger baru masuk
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -67,7 +151,7 @@ export function useSmartSetoranMode(): SmartSetoranModeState &
     async (
       santriId: number,
       tanggal: string,
-      sesiId: number,
+      sesiId?: number | null,
       kategoriId?: number | null,
     ) => {
       // 1. Batalkan request sebelumnya (race condition prevention)
@@ -86,7 +170,7 @@ export function useSmartSetoranMode(): SmartSetoranModeState &
           {
             id_santri: santriId,
             tanggal,
-            id_sesi: sesiId,
+            ...(sesiId ? { id_sesi: sesiId } : {}),
             ...(kategoriId ? { id_kategori: kategoriId } : {}),
           },
           signal,
@@ -94,15 +178,13 @@ export function useSmartSetoranMode(): SmartSetoranModeState &
 
         if (signal.aborted) return;
 
-        if (res.data && res.data.exists && res.data.setoran) {
-          setMode("edit");
-          setRecordId(res.data.setoran.id_setoran);
-          setExistingData(res.data.setoran);
-        } else {
-          setMode("create");
-          setRecordId(null);
-          setExistingData(null);
-        }
+        const resolved = resolveCheckSetoranResult(res.data);
+        setMode(resolved.mode);
+        setRecordId(resolved.recordId);
+        setExistingData(resolved.existingData);
+        setExistingRecords(resolved.existingRecords);
+        setIsMultiJuz(resolved.isMultiJuz);
+        setMultiJuzCount(resolved.multiJuzCount);
       } catch (err: unknown) {
         // AbortError = intentional cancellation, abaikan
         if (signal.aborted) return;
@@ -111,10 +193,15 @@ export function useSmartSetoranMode(): SmartSetoranModeState &
         if (err instanceof Error && err.name === "CanceledError") return;
 
         console.error("[useSmartSetoranMode] Check failed:", err);
-        setCheckError("Gagal memeriksa riwayat setoran santri untuk sesi ini. Silakan periksa koneksi internet Anda dan coba lagi.");
+        setCheckError(
+          "Gagal memeriksa riwayat setoran santri untuk tanggal ini. Silakan periksa koneksi internet Anda dan coba lagi.",
+        );
         setMode("idle");
         setRecordId(null);
         setExistingData(null);
+        setExistingRecords([]);
+        setIsMultiJuz(false);
+        setMultiJuzCount(0);
       } finally {
         if (!signal.aborted) {
           setIsChecking(false);
@@ -132,12 +219,15 @@ export function useSmartSetoranMode(): SmartSetoranModeState &
       clearTimeout(debounceTimerRef.current);
     }
 
-    if (!selectedSantriId || !selectedTanggal || !selectedSesiId || !selectedKategoriId) {
+    if (!selectedSantriId || !selectedTanggal || !selectedKategoriId) {
       // Belum lengkap — reset ke idle
       setMode("idle");
       setCheckError(null);
       setRecordId(null);
       setExistingData(null);
+      setExistingRecords([]);
+      setIsMultiJuz(false);
+      setMultiJuzCount(0);
       // Batalkan request yang sedang berjalan (jika ada)
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
@@ -147,7 +237,12 @@ export function useSmartSetoranMode(): SmartSetoranModeState &
 
     // Debounce: tunggu 400ms setelah user berhenti mengubah
     debounceTimerRef.current = setTimeout(() => {
-      runCheck(selectedSantriId, selectedTanggal, selectedSesiId, selectedKategoriId);
+      runCheck(
+        selectedSantriId,
+        selectedTanggal,
+        selectedSesiId,
+        selectedKategoriId,
+      );
     }, DEBOUNCE_MS);
 
     return () => {
@@ -177,11 +272,19 @@ export function useSmartSetoranMode(): SmartSetoranModeState &
     setCheckError(null);
     setRecordId(null);
     setExistingData(null);
+    setExistingRecords([]);
+    setIsMultiJuz(false);
+    setMultiJuzCount(0);
   }, []);
 
   const retryCheck = useCallback(() => {
-    if (selectedSantriId && selectedTanggal && selectedSesiId && selectedKategoriId) {
-      runCheck(selectedSantriId, selectedTanggal, selectedSesiId, selectedKategoriId);
+    if (selectedSantriId && selectedTanggal && selectedKategoriId) {
+      runCheck(
+        selectedSantriId,
+        selectedTanggal,
+        selectedSesiId,
+        selectedKategoriId,
+      );
     }
   }, [selectedSantriId, selectedTanggal, selectedSesiId, selectedKategoriId, runCheck]);
 
@@ -192,6 +295,9 @@ export function useSmartSetoranMode(): SmartSetoranModeState &
     checkError,
     recordId,
     existingData,
+    existingRecords,
+    isMultiJuz,
+    multiJuzCount,
     // Actions
     setSelectedSantriId,
     setSelectedTanggal,

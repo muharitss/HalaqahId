@@ -11,6 +11,8 @@ interface EditModeBannerProps {
   santriName?: string;
   tanggal?: string | null;
   sesiName?: string;
+  isMultiJuz?: boolean;
+  multiJuzCount?: number;
   onDismiss?: () => void;
   className?: string;
 }
@@ -19,6 +21,8 @@ export function EditModeBanner({
   santriName,
   tanggal,
   sesiName,
+  isMultiJuz = false,
+  multiJuzCount = 0,
   onDismiss,
   className,
 }: EditModeBannerProps) {
@@ -61,6 +65,13 @@ export function EditModeBanner({
           sudah tercatat. Form telah diisi otomatis — Anda dapat langsung
           memperbarui data tersebut.
         </p>
+        {isMultiJuz && (
+          <p className="mt-1.5 text-xs font-medium text-blue-800 dark:text-blue-200">
+            {multiJuzCount && multiJuzCount > 1
+              ? `Catatan: Setoran ini tercatat dalam ${multiJuzCount} segmen multi-juz. Perubahan di sini hanya memperbarui segmen yang dimuat; kelola segmen lainnya melalui halaman Laporan Setoran.`
+              : "Catatan: Setoran ini merupakan bagian dari setoran multi-juz. Perubahan di sini hanya memperbarui segmen yang dimuat."}
+          </p>
+        )}
       </div>
       {onDismiss && (
         <button
