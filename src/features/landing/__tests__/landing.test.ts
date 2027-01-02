@@ -12,7 +12,12 @@ import {
   resolveVisibleLandingSections,
 } from "@/features/landing/constants/seo-landings";
 import { splitHeroHeadline } from "@/features/landing/components/hero/hero-data";
-import { CONTACT_INFO } from "@/features/landing/constants/contact";
+import {
+  CONTACT_INFO,
+  CONTACT_TOPICS,
+  formatContactPayloadMessage,
+} from "@/features/landing/constants/contact";
+import { DEFAULT_TESTIMONIALS } from "@/features/landing/components/Testimonials";
 
 describe("Landing & SEO utilities", () => {
   describe("SEO safety validators", () => {
@@ -153,6 +158,42 @@ describe("Landing & SEO utilities", () => {
       expect(CONTACT_INFO.whatsappUrl).toMatch(/^https:\/\/wa\.me\/\d+$/);
       expect(CONTACT_INFO.phoneHref).toMatch(/^tel:\+\d+$/);
       expect(CONTACT_INFO.address.length).toBeGreaterThan(10);
+    });
+  });
+
+  describe("Redesigned testimonials fallback & contact payload formatter", () => {
+    it("provides default testimonials matching redesign fallback", () => {
+      expect(DEFAULT_TESTIMONIALS).toHaveLength(3);
+      for (const item of DEFAULT_TESTIMONIALS) {
+        expect(item.name.length).toBeGreaterThan(0);
+        expect(item.role.length).toBeGreaterThan(0);
+        expect(item.quote.length).toBeGreaterThan(10);
+      }
+    });
+
+    it("formats contact metadata into backend message body safely", () => {
+      expect(CONTACT_TOPICS).toContain("Permintaan Demo");
+
+      const full = formatContactPayloadMessage({
+        topic: "Permintaan Demo",
+        institution: "Ponpes Darul Huffaz",
+        whatsapp: "0812-3456-7890",
+        message: "Kami ingin menjadwalkan sesi demo untuk 120 santri.",
+      });
+      expect(full).toBe(
+        "Topik: Permintaan Demo\nLembaga: Ponpes Darul Huffaz\nWhatsApp: 0812-3456-7890\n\nKami ingin menjadwalkan sesi demo untuk 120 santri."
+      );
+
+      const minimal = formatContactPayloadMessage({
+        message: "   Halo tim HalaqahId   ",
+      });
+      expect(minimal).toBe("Halo tim HalaqahId");
+
+      const longMsg = formatContactPayloadMessage({
+        topic: "Dukungan Teknis",
+        message: "a".repeat(2500),
+      });
+      expect(longMsg.length).toBe(2000);
     });
   });
 });

@@ -38,10 +38,10 @@ export const DEFAULT_LANDING_SECTION_ORDER: readonly LandingSectionKey[] = [
 ];
 
 export const DEFAULT_HOME_HERO: KeywordLandingConfig = {
-  title: "Mengelola Halaqah, Lebih Mudah dan Terarah.",
+  title: "Mengelola Halaqah, Lebih Mudah dan Terarah",
   subtitle:
-    "Platform digital untuk membantu pengelolaan halaqah, santri, pengajar, dan perkembangan hafalan Al-Qur'an dalam satu tempat.",
-  keyword: "Platform Manajemen Halaqah",
+    "Satu sistem tenang dan terstruktur untuk mencatat kehadiran, setoran hafalan via mushaf digital, ujian tahfidz, hingga laporan otomatis ke orang tua santri.",
+  keyword: "Platform Manajemen Halaqah & Tahfidz",
   metaDesc:
     "Halaqah ID adalah sistem manajemen halaqah dan monitoring hafalan santri terbaik untuk pondok pesantren, rumah tahfidz, dan sekolah Islam.",
 };

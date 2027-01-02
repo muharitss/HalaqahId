@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { BookOpen, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { useAuth } from "@/features/auth/components/auth-provider";
-import { Button } from "@/components/ui/button";
 import { ThemeToggle } from "@/components/custom/theme/ThemeToggle";
+import { BrandMark } from "./BrandMark";
 
 export const Header: React.FC = () => {
   const { user } = useAuth();
@@ -11,8 +11,8 @@ export const Header: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const navigation = [
-    { name: "Fitur Utama", href: "/features" },
-    { name: "Tentang Kami", href: "/about" },
+    { name: "Fitur", href: "/features" },
+    { name: "Tentang", href: "/about" },
     { name: "Tanya Jawab", href: "/faq" },
     { name: "Blog", href: "/blog" },
     { name: "Portal Wali", href: "/portal" },
@@ -27,99 +27,131 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur-md supports-[backdrop-filter]:bg-background/60 pt-[env(safe-area-inset-top)]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex h-16 items-center justify-between">
-        
+    <header className="sticky top-0 z-50 w-full border-b border-[var(--pub-border)] bg-[var(--pub-bg)]/95 backdrop-blur-md supports-[backdrop-filter]:bg-[var(--pub-bg)]/90 pt-[env(safe-area-inset-top)] font-[family-name:var(--font-display)]">
+      <div className="max-w-[1200px] mx-auto px-5 sm:px-6 lg:px-8 xl:px-0 h-[72px] flex items-center justify-between gap-4">
         {/* Brand Logo */}
-        <Link to="/" className="flex items-center gap-2">
-          <BookOpen className="text-primary w-6 h-6 shrink-0" />
-          <span className="font-bold text-lg tracking-tight font-display text-foreground">
-            HalaqahId
-          </span>
+        <Link
+          to="/"
+          className="inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-brand)] rounded-lg"
+          aria-label="HalaqahId Beranda"
+        >
+          <BrandMark />
         </Link>
 
         {/* Desktop Nav */}
-        <nav className="hidden md:flex gap-6 items-center">
-          {navigation.map((item) => (
-            <Link
-              key={item.name}
-              to={item.href}
-              className={`text-sm font-medium transition-colors duration-200 ${
-                isActive(item.href)
-                  ? "text-foreground font-semibold"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {item.name}
-            </Link>
-          ))}
+        <nav aria-label="Navigasi utama" className="hidden lg:flex items-center gap-1">
+          {navigation.map((item) => {
+            const active = isActive(item.href);
+            return (
+              <Link
+                key={item.name}
+                to={item.href}
+                aria-current={active ? "page" : undefined}
+                className={`rounded-lg px-3 py-2 text-[14px] leading-[20px] transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-brand)] ${
+                  active
+                    ? "bg-[var(--pub-meadow)] text-[var(--pub-moss)] font-semibold"
+                    : "text-[var(--pub-slate)] hover:text-[var(--pub-ink)] hover:bg-[var(--pub-surface)] font-medium"
+                }`}
+              >
+                {item.name}
+              </Link>
+            );
+          })}
         </nav>
 
         {/* Actions */}
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <ThemeToggle />
           {user ? (
-            <Button asChild size="sm">
-              <Link to="/dashboard">Ke Dashboard</Link>
-            </Button>
+            <Link
+              to="/dashboard"
+              className="hidden sm:inline-flex items-center justify-center h-10 px-5 rounded-lg bg-[var(--pub-brand)] hover:bg-[var(--pub-brand-hover)] text-white text-[14px] leading-[20px] font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-brand)] focus-visible:ring-offset-2"
+            >
+              Ke Dashboard
+            </Link>
           ) : (
-            <div className="hidden sm:flex items-center gap-2">
-              <Button asChild variant="ghost" size="sm">
-                <Link to="/login">Masuk</Link>
-              </Button>
-              <Button asChild size="sm">
-                <Link to="/register-tenant">Uji Coba Gratis</Link>
-              </Button>
+            <div className="hidden sm:flex items-center gap-3">
+              <Link
+                to="/login"
+                className="inline-flex items-center justify-center h-10 px-4 rounded-lg border border-[var(--pub-border)] bg-[var(--pub-bg)] hover:bg-[var(--pub-surface)] text-[var(--pub-ink)] text-[14px] leading-[20px] font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-brand)]"
+              >
+                Masuk
+              </Link>
+              <Link
+                to="/register-tenant"
+                className="inline-flex items-center justify-center h-10 px-5 rounded-lg bg-[var(--pub-brand)] hover:bg-[var(--pub-brand-hover)] text-white text-[14px] leading-[20px] font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-brand)] focus-visible:ring-offset-2"
+              >
+                Uji Coba Gratis
+              </Link>
             </div>
           )}
 
           {/* Mobile Menu Button */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="md:hidden"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
             aria-label="Toggle menu"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="public-mobile-menu"
+            className="lg:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-[var(--pub-border)] bg-[var(--pub-bg)] hover:bg-[var(--pub-surface)] text-[var(--pub-ink)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-brand)]"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-          </Button>
+          </button>
         </div>
       </div>
 
       {/* Mobile Nav Menu */}
       {mobileMenuOpen && (
-        <div className="md:hidden border-t border-border bg-background px-4 py-4 flex flex-col gap-3">
-          {navigation.map((item) => (
-            <Link
-              key={item.name}
-              to={item.href}
-              onClick={() => setMobileMenuOpen(false)}
-              className={`text-sm font-medium py-2 transition-colors ${
-                isActive(item.href) ? "text-foreground font-semibold" : "text-muted-foreground"
-              }`}
-            >
-              {item.name}
-            </Link>
-          ))}
-          <div className="border-t border-border pt-4 flex flex-col gap-2">
-            {user ? (
-              <Button asChild className="w-full">
-                <Link to="/dashboard" onClick={() => setMobileMenuOpen(false)}>
-                  Ke Dashboard
+        <div
+          id="public-mobile-menu"
+          className="lg:hidden border-t border-[var(--pub-border)] bg-[var(--pub-bg)] px-5 py-4 space-y-1.5"
+        >
+          <nav aria-label="Navigasi mobile" className="flex flex-col gap-1">
+            {navigation.map((item) => {
+              const active = isActive(item.href);
+              return (
+                <Link
+                  key={item.name}
+                  to={item.href}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`rounded-lg px-3 py-2.5 text-[14px] leading-[20px] transition-colors ${
+                    active
+                      ? "bg-[var(--pub-meadow)] text-[var(--pub-moss)] font-semibold"
+                      : "text-[var(--pub-slate)] hover:text-[var(--pub-ink)] hover:bg-[var(--pub-surface)] font-medium"
+                  }`}
+                >
+                  {item.name}
                 </Link>
-              </Button>
+              );
+            })}
+          </nav>
+
+          <div className="border-t border-[var(--pub-border)] pt-4 mt-3 flex flex-col gap-2.5">
+            {user ? (
+              <Link
+                to="/dashboard"
+                onClick={() => setMobileMenuOpen(false)}
+                className="inline-flex items-center justify-center h-10 w-full rounded-lg bg-[var(--pub-brand)] hover:bg-[var(--pub-brand-hover)] text-white text-[14px] font-semibold transition-colors"
+              >
+                Ke Dashboard
+              </Link>
             ) : (
               <>
-                <Button asChild variant="outline" className="w-full">
-                  <Link to="/login" onClick={() => setMobileMenuOpen(false)}>
-                    Masuk
-                  </Link>
-                </Button>
-                <Button asChild className="w-full">
-                  <Link to="/register-tenant" onClick={() => setMobileMenuOpen(false)}>
-                    Uji Coba Gratis
-                  </Link>
-                </Button>
+                <Link
+                  to="/login"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex items-center justify-center h-10 w-full rounded-lg border border-[var(--pub-border)] bg-[var(--pub-bg)] hover:bg-[var(--pub-surface)] text-[var(--pub-ink)] text-[14px] font-medium transition-colors"
+                >
+                  Masuk
+                </Link>
+                <Link
+                  to="/register-tenant"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="inline-flex items-center justify-center h-10 w-full rounded-lg bg-[var(--pub-brand)] hover:bg-[var(--pub-brand-hover)] text-white text-[14px] font-semibold transition-colors"
+                >
+                  Uji Coba Gratis
+                </Link>
               </>
             )}
           </div>

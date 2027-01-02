@@ -1,7 +1,5 @@
 import React from "react";
-import { BookOpen, ClipboardList, Play, Sparkles } from "lucide-react";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Link } from "react-router-dom";
 
 interface FeaturesProps {
   section?: {
@@ -10,139 +8,234 @@ interface FeaturesProps {
   };
 }
 
+const WAVE_BARS = [
+  { id: "w1", h: 12, active: false },
+  { id: "w2", h: 20, active: true },
+  { id: "w3", h: 28, active: true },
+  { id: "w4", h: 16, active: false },
+  { id: "w5", h: 24, active: true },
+  { id: "w6", h: 32, active: true },
+  { id: "w7", h: 18, active: false },
+  { id: "w8", h: 26, active: true },
+  { id: "w9", h: 30, active: true },
+  { id: "w10", h: 14, active: false },
+  { id: "w11", h: 22, active: true },
+  { id: "w12", h: 16, active: false },
+  { id: "w13", h: 28, active: true },
+  { id: "w14", h: 12, active: false },
+] as const;
+
+const ATTENDANCE_PREVIEW = [
+  {
+    name: "Ahmad Naufal",
+    status: "Hadir",
+    className: "bg-[var(--pub-meadow)] text-[var(--pub-moss)]",
+  },
+  {
+    name: "Sarah Amira",
+    status: "Izin",
+    className: "bg-[var(--pub-warn-bg)] text-[var(--pub-warn-text)]",
+  },
+  {
+    name: "Rizky Ramadhan",
+    status: "Alfa",
+    className: "bg-[var(--pub-danger-bg)] text-[var(--pub-danger-text)]",
+  },
+] as const;
+
 export const Features: React.FC<FeaturesProps> = ({ section }) => {
-  const labelText = section?.title || "FITUR SISTEM";
+  const labelText = section?.title || "Fitur Sistem";
   const headingText =
-    section?.subtitle || "Didesain Khusus untuk Alur Kerja Pembelajaran Quran";
+    section?.subtitle || "Dirancang Khusus untuk Alur Kerja Kelas Tahfidz";
 
   return (
-    <section className="py-16 sm:py-24 bg-background text-left border-b border-border" id="fitur">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16 space-y-4">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-primary">
-            {labelText}
-          </h2>
-          <h3 className="text-3xl sm:text-4xl text-foreground font-display font-bold tracking-tight">
-            {headingText}
-          </h3>
-          <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-            Menyajikan kemudahan pengelolaan administrasi kelas tahfidz terintegrasi dalam satu sistem.
-          </p>
+    <section
+      id="fitur"
+      className="bg-[var(--pub-surface)] border-y border-[var(--pub-border)] py-16 lg:py-20 text-left scroll-mt-20"
+    >
+      <div className="max-w-[1200px] mx-auto px-5 sm:px-6 lg:px-8 xl:px-0 space-y-8">
+        {/* Header Row */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="max-w-[680px] space-y-3">
+            <span className="inline-flex items-center rounded-full bg-[var(--pub-meadow)] px-3 py-1 text-[12px] leading-[16px] font-semibold text-[var(--pub-moss)]">
+              {labelText}
+            </span>
+            <h2 className="text-[28px] leading-[36px] sm:text-[32px] sm:leading-[40px] font-semibold tracking-[-0.02em] text-[var(--pub-ink)]">
+              {headingText}
+            </h2>
+          </div>
+
+          <Link
+            to="/features"
+            className="inline-flex self-start sm:self-auto items-center justify-center h-10 px-5 rounded-[8px] border border-[var(--pub-border)] bg-[var(--pub-bg)] hover:bg-[var(--pub-muted)] text-[14px] leading-[20px] font-medium text-[var(--pub-ink)] transition-colors whitespace-nowrap shrink-0"
+          >
+            Lihat Semua Fitur
+          </Link>
         </div>
-        
-        {/* Bento Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          
-          {/* Card 1: Asisten Verifikasi AI (Span 2) */}
-          <Card className="md:col-span-2 shadow-sm border border-border hover:shadow-md transition-shadow relative overflow-hidden group">
-            <CardHeader className="pb-4">
-              <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center text-primary mb-4 shrink-0 group-hover:scale-105 transition-transform duration-300">
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <CardTitle className="text-lg font-bold text-foreground">Asisten Verifikasi AI</CardTitle>
-              <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed max-w-xl">
-                Deteksi bacaan santri menggunakan mikrofon dan temukan letak surat serta ayat mutasyabihat yang mirip untuk meminimalkan kesalahan simakan asatidz.
+
+        {/* Row 1: 7 / 5 asymmetric split */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          {/* Card 1: Mushaf 15 Baris */}
+          <div className="lg:col-span-7 rounded-[16px] bg-[var(--pub-bg)] border border-[var(--pub-border)] p-6 sm:p-8 flex flex-col justify-between gap-6">
+            <div className="space-y-2">
+              <h3 className="text-[20px] leading-[28px] font-semibold text-[var(--pub-ink)]">
+                Input Setoran dari Mushaf 15 Baris
+              </h3>
+              <p className="mt-0 text-[14px] leading-[22px] text-[var(--pub-slate)]">
+                Muhafiz cukup memilih ayat awal dan akhir langsung pada lembar mushaf digital interaktif. Surah, halaman, dan juz tersimpan otomatis dalam hitungan detik.
               </p>
-            </CardHeader>
-            
-            <CardContent className="pb-6">
-              {/* React Live Waveform / Voice transcript mockup */}
-              <div className="border border-border p-4 rounded-lg bg-muted/20 space-y-3 max-w-md">
-                <div className="flex items-center justify-between text-xs pb-2 border-b border-border/40">
-                  <span className="font-semibold flex items-center gap-1.5 text-foreground">
-                    <Play className="w-3 h-3 text-primary fill-primary" />
-                    Rekaman Setoran Murid
+            </div>
+
+            <div className="rounded-[12px] bg-[var(--pub-surface)] border border-[var(--pub-border)] p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[14px] leading-[20px] font-semibold text-[var(--pub-ink)]">
+                  Surah Al-Baqarah · Juz 1
+                </span>
+                <span className="inline-flex items-center rounded-full bg-[var(--pub-meadow)] px-3 py-1 text-[12px] leading-[16px] font-semibold text-[var(--pub-moss)]">
+                  Ayat 1–16 dipilih
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-[8px] bg-[var(--pub-brand)] px-4 py-2 text-[12px] leading-[16px] font-semibold text-white">
+                  Sabaq
+                </span>
+                <span className="inline-flex items-center rounded-[8px] bg-[var(--pub-bg)] border border-[var(--pub-border)] px-4 py-2 text-[12px] leading-[16px] font-medium text-[var(--pub-slate)]">
+                  Sabqi
+                </span>
+                <span className="inline-flex items-center rounded-[8px] bg-[var(--pub-bg)] border border-[var(--pub-border)] px-4 py-2 text-[12px] leading-[16px] font-medium text-[var(--pub-slate)]">
+                  Manzil
+                </span>
+                <span className="inline-flex items-center rounded-full bg-[var(--pub-meadow)] px-3 py-2 text-[12px] leading-[16px] font-semibold text-[var(--pub-moss)]">
+                  Mutqin · 94
+                </span>
+              </div>
+
+              <div className="grid grid-cols-5 gap-2 pt-1" aria-hidden="true">
+                <span className="h-1.5 rounded-full bg-[var(--pub-vivid)]" />
+                <span className="h-1.5 rounded-full bg-[var(--pub-vivid)]" />
+                <span className="h-1.5 rounded-full bg-[var(--pub-vivid)]" />
+                <span className="h-1.5 rounded-full bg-[var(--pub-border)]" />
+                <span className="h-1.5 rounded-full bg-[var(--pub-border)]" />
+              </div>
+            </div>
+          </div>
+
+          {/* Card 2: Tahfidz AI */}
+          <div className="lg:col-span-5 rounded-[16px] bg-[var(--pub-bg)] border border-[var(--pub-border)] p-6 sm:p-8 flex flex-col justify-between gap-6">
+            <div className="space-y-2">
+              <h3 className="text-[20px] leading-[28px] font-semibold text-[var(--pub-ink)]">
+                Asisten Verifikasi Tahfidz AI
+              </h3>
+              <p className="mt-0 text-[14px] leading-[22px] text-[var(--pub-slate)]">
+                Verifikasi rekaman bacaan santri terhadap ayat Al-Quran dan deteksi ayat mutasyabihat yang mirip.
+              </p>
+            </div>
+
+            <div className="rounded-[12px] bg-[var(--pub-surface)] border border-[var(--pub-border)] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2 text-[12px] leading-[16px]">
+                <span className="font-semibold text-[var(--pub-ink)]">
+                  Rekaman Setoran Santri
+                </span>
+                <span className="font-semibold text-[var(--pub-moss)] tabular-nums">
+                  99,8% Cocok
+                </span>
+              </div>
+
+              <div className="h-8 flex items-center justify-center gap-1.5 sm:gap-2" aria-hidden="true">
+                {WAVE_BARS.map((bar) => (
+                  <span
+                    key={bar.id}
+                    style={{ height: `${bar.h}px` }}
+                    className={`w-1 rounded-full shrink-0 ${
+                      bar.active ? "bg-[var(--pub-vivid)]" : "bg-[var(--pub-border)]"
+                    }`}
+                  />
+                ))}
+              </div>
+
+              <p className="mt-0 text-[12px] leading-[16px] text-[var(--pub-slate)]">
+                Rujukan: Al-Baqarah 1–5 · Deteksi mutasyabihat aktif
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Row 2: 3 equal columns */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
+          {/* Card 3: Absensi */}
+          <div className="rounded-[16px] bg-[var(--pub-bg)] border border-[var(--pub-border)] p-6 sm:p-7 flex flex-col justify-between gap-5">
+            <div className="space-y-2">
+              <h3 className="text-[20px] leading-[28px] font-semibold text-[var(--pub-ink)]">
+                Absensi Harian Santri &amp; Muhafiz
+              </h3>
+              <p className="mt-0 text-[14px] leading-[22px] text-[var(--pub-slate)]">
+                Catat status Hadir, Sakit, Izin, dan Alfa per sesi halaqah beserta rekapitulasi PDF.
+              </p>
+            </div>
+
+            <div className="rounded-[12px] bg-[var(--pub-surface)] border border-[var(--pub-border)] p-4 space-y-2">
+              {ATTENDANCE_PREVIEW.map((row) => (
+                <div key={row.name} className="flex items-center justify-between gap-2 text-[12px] leading-[16px]">
+                  <span className="font-medium text-[var(--pub-ink)]">{row.name}</span>
+                  <span className={`inline-flex items-center rounded-full px-3 py-1 font-semibold ${row.className}`}>
+                    {row.status}
                   </span>
-                  <Badge variant="outline" className="text-[9px] px-1.5 text-primary border-primary/20 bg-primary/5">Aktif</Badge>
                 </div>
-                
-                {/* Waveform Visualization Bars */}
-                <div className="flex items-end gap-1 h-8 justify-center select-none pt-1">
-                  {[4, 8, 12, 16, 24, 20, 16, 8, 12, 18, 28, 20, 16, 12, 22, 28, 24, 18, 12, 8, 14, 20, 24, 16, 8, 4].map((h, i) => (
-                    <div
-                      key={i}
-                      style={{ height: `${h}px` }}
-                      className={`w-1 rounded-full shrink-0 ${h > 18 ? "bg-primary" : "bg-muted-foreground/30"}`}
-                    />
-                  ))}
-                </div>
-                
-                {/* Live Transcript text */}
-                <div className="text-[11px] bg-card p-2.5 border border-border/60 rounded-md font-mono space-y-1">
-                  <div className="flex justify-between text-[9px] text-muted-foreground">
-                    <span>Hasil Deteksi AI</span>
-                    <span className="text-primary font-bold">99.8% Cocok</span>
-                  </div>
-                  <p className="text-foreground font-medium">"Alif-Laam-Meem. Dzaalikal kitaabu laa rayba fiih..."</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-          
-          {/* Card 2: Sistem Absensi & Kehadiran (Span 1 width) */}
-          <Card className="md:col-span-1 shadow-sm border border-border hover:shadow-md transition-shadow flex flex-col justify-between group overflow-hidden">
-            <CardHeader className="pb-4">
-              <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center text-primary mb-4 shrink-0 group-hover:scale-105 transition-transform duration-300">
-                <ClipboardList className="w-5 h-5" />
-              </div>
-              <CardTitle className="text-lg font-bold text-foreground">Sistem Absensi & Kehadiran</CardTitle>
-              <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
-                Pencatatan kehadiran harian santri secara cepat dengan pilihan status Hadir, Sakit, Izin, dan Alfa demi pemantauan kedisiplinan belajar.
+              ))}
+            </div>
+          </div>
+
+          {/* Card 4: Ujian & Rapor */}
+          <div className="rounded-[16px] bg-[var(--pub-bg)] border border-[var(--pub-border)] p-6 sm:p-7 flex flex-col justify-between gap-5">
+            <div className="space-y-2">
+              <h3 className="text-[20px] leading-[28px] font-semibold text-[var(--pub-ink)]">
+                Ruang Ujian, Rapor &amp; Ijazah
+              </h3>
+              <p className="mt-0 text-[14px] leading-[22px] text-[var(--pub-slate)]">
+                Rubrik ujian fleksibel, predikat otomatis, rapor PDF kolektif, hingga verifikasi ijazah publik.
               </p>
-            </CardHeader>
-            
-            <CardContent className="pb-6">
-              {/* Attendance Table Mockup */}
-              <div className="border border-border rounded-lg overflow-hidden bg-card font-sans shadow-sm text-left">
-                <div className="bg-muted/40 text-[10px] px-3 py-2 font-bold border-b border-border text-muted-foreground uppercase tracking-wider">
-                  Absensi Halaqah Hari Ini
-                </div>
-                <div className="p-2 space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] p-1.5 bg-muted/10 rounded border border-border/40">
-                    <span className="font-semibold text-foreground">Ahmad Naufal</span>
-                    <Badge variant="outline" className="text-[9px] px-1.5 py-0.5 bg-emerald-500/10 text-emerald-500 border-emerald-500/20">Hadir</Badge>
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] p-1.5 bg-muted/10 rounded border border-border/40">
-                    <span className="font-semibold text-foreground">Sarah Amira</span>
-                    <Badge variant="outline" className="text-[9px] px-1.5 py-0.5 bg-yellow-500/10 text-yellow-500 border-yellow-500/20">Izin</Badge>
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] p-1.5 bg-muted/10 rounded border border-border/40">
-                    <span className="font-semibold text-foreground">Rizky Ramadhan</span>
-                    <Badge variant="outline" className="text-[9px] px-1.5 py-0.5 bg-rose-500/10 text-rose-500 border-rose-500/20">Alfa</Badge>
-                  </div>
-                </div>
+            </div>
+
+            <div className="rounded-[12px] bg-[var(--pub-surface)] border border-[var(--pub-border)] p-4 space-y-2.5 text-[12px] leading-[16px]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--pub-slate)]">Tajwid &amp; Makhorijul</span>
+                <span className="font-semibold text-[var(--pub-ink)] tabular-nums">94</span>
               </div>
-            </CardContent>
-          </Card>
-          
-          {/* Card 3: Input Setoran Langsung dari Mushaf */}
-          <Card className="shadow-sm border border-border hover:shadow-md transition-shadow">
-            <CardHeader className="pb-6">
-              <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center text-primary mb-4">
-                <BookOpen className="w-5 h-5" />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[var(--pub-slate)]">Kelancaran (Fashahah)</span>
+                <span className="font-semibold text-[var(--pub-ink)] tabular-nums">90</span>
               </div>
-              <CardTitle className="text-base font-bold text-foreground">Input Setoran Langsung dari Mushaf</CardTitle>
-              <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
-                Input setoran cepat dengan mengeklik ayat awal dan akhir langsung pada lembar mushaf digital yang interaktif dan mudah dikelola.
+              <div className="pt-2 border-t border-[var(--pub-border)] flex items-center justify-between gap-2">
+                <span className="font-semibold text-[var(--pub-ink)]">Predikat Akhir</span>
+                <span className="inline-flex items-center rounded-full bg-[var(--pub-meadow)] px-3 py-1 font-semibold text-[var(--pub-moss)] tabular-nums">
+                  Mumtaz · 92,0
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Card 5: Portal Wali & WA */}
+          <div className="rounded-[16px] bg-[var(--pub-bg)] border border-[var(--pub-border)] p-6 sm:p-7 flex flex-col justify-between gap-5">
+            <div className="space-y-2">
+              <h3 className="text-[20px] leading-[28px] font-semibold text-[var(--pub-ink)]">
+                Portal Wali &amp; Laporan WhatsApp
+              </h3>
+              <p className="mt-0 text-[14px] leading-[22px] text-[var(--pub-slate)]">
+                Kirim ringkasan hafalan otomatis ke ponsel wali santri beserta akses Portal OTP.
               </p>
-            </CardHeader>
-          </Card>
-          
-          {/* Card 4: Evaluasi & Ujian Kustom */}
-          <Card className="shadow-sm border border-border hover:shadow-md transition-shadow">
-            <CardHeader className="pb-6">
-              <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center text-primary mb-4">
-                <ClipboardList className="w-5 h-5" />
+            </div>
+
+            <div className="rounded-[12px] bg-[var(--pub-meadow)] border border-[var(--pub-border)] p-4 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[12px] leading-[16px]">
+                <span className="font-semibold text-[var(--pub-moss)]">Laporan Setoran Harian</span>
+                <span className="text-[var(--pub-slate)] tabular-nums">16:15</span>
               </div>
-              <CardTitle className="text-base font-bold text-foreground">Evaluasi & Ujian Kustom</CardTitle>
-              <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
-                SOP penilaian ujian tahfidz yang fleksibel sesuai regulasi kelulusan lembaga Anda sendiri demi kredibilitas rekam jejak.
+              <p className="mt-0 text-[12px] leading-[18px] text-[var(--pub-ink)]">
+                Ahmad Fauzan telah menyelesaikan setoran Sabaq Surah An-Naba ayat 1–15 dengan predikat Mutqin. Kehadiran: Hadir.
               </p>
-            </CardHeader>
-          </Card>
-          
+            </div>
+          </div>
         </div>
       </div>
     </section>

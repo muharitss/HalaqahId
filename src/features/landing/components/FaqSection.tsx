@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Link } from "react-router-dom";
+import { Minus, Plus } from "lucide-react";
 
 interface FaqItem {
   q: string;
@@ -15,96 +15,124 @@ interface FaqSectionProps {
   asPage?: boolean;
 }
 
-export const FaqSection: React.FC<FaqSectionProps> = ({ section, asPage = false }) => {
-  const [openIdx, setOpenIdx] = useState<number | null>(null);
-  const labelText = section?.title || "FAQ (TANYA JAWAB)";
-  const headingText = section?.subtitle || "Pertanyaan yang Sering Diajukan";
+const LANDING_FAQS: readonly FaqItem[] = [
+  {
+    q: "Apakah HalaqahId bisa dicoba secara gratis terlebih dahulu?",
+    a: "Ya. Tersedia masa uji coba gratis selama 14 hari dengan akses fitur pencatatan standar untuk menguji alur kerja bersama asatidz di lembaga Anda.",
+  },
+  {
+    q: "Apakah data hafalan santri aman dari kehilangan?",
+    a: "Sangat aman. Seluruh data disimpan di cloud database terpusat yang dicadangkan secara harian otomatis. Data yang terhapus juga tersimpan di Tempat Sampah selama 30 hari sebelum dihapus permanen.",
+  },
+  {
+    q: "Bisakah rubrik penilaian dan KKM ujian disesuaikan?",
+    a: "Tentu bisa. Administrator lembaga dapat merancang formula rubrik penilaian kustom (kelancaran, tajwid, fashahah, adab), KKM, dan predikat sesuai SOP lembaga Anda.",
+  },
+  {
+    q: "Apakah guru perlu menginstal aplikasi dari Play Store?",
+    a: "Tidak perlu. HalaqahId berbasis web PWA yang ringan dan langsung dapat digunakan melalui browser di ponsel, tablet, maupun laptop, termasuk dengan dukungan mode offline.",
+  },
+];
 
-  const faqs: FaqItem[] = [
-    {
-      q: "Apakah Halaqah ID bisa digunakan secara gratis?",
-      a: "Ya! Kami menyediakan paket uji coba gratis (Free Trial) untuk dicoba lembaga Anda dengan kuota santri dan fitur pencatatan standar secara gratis.",
-    },
-    {
-      q: "Apakah data hafalan santri kami aman dari kehilangan?",
-      a: "Sangat aman. Seluruh data disimpan di cloud database terpusat yang dicadangkan secara harian otomatis. Tidak perlu khawatir kehilangan data layaknya buku saku fisik.",
-    },
-    {
-      q: "Apakah kami bisa memodifikasi kriteria penilaian dan target ujian?",
-      a: "Tentu bisa! Administrator sekolah memiliki akses penuh di dashboard Pengaturan Ujian untuk merancang kriteria penilaian kustom (kesalahan tajwid, kelancaran, fashahah), target kurikulum, serta kategori setoran sesuai kebutuhan lembaga.",
-    },
-    {
-      q: "Bagaimana cara mencatat setoran santri di kelas?",
-      a: "Asatidz dapat mencatat setoran dengan sangat mudah dengan cara mengeklik nomor ayat awal dan akhir secara langsung pada visualisasi lembaran mushaf digital yang interaktif di aplikasi.",
-    },
-    {
-      q: "Apakah lembaga kami bisa merilis artikel wawasan atau berita?",
-      a: "Ya. Melalui dashboard superadmin, pengelola (superadmin) dapat mempublikasikan wawasan baru, tips menghafal, info kegiatan, maupun berita edukasi lainnya yang akan otomatis tampil pada halaman Blog website.",
-    },
-  ];
+const EXTRA_PAGE_FAQ: readonly FaqItem[] = [
+  {
+    q: "Apakah lembaga kami bisa merilis artikel wawasan atau berita?",
+    a: "Ya. Melalui dashboard superadmin, pengelola dapat mempublikasikan wawasan baru, tips menghafal, info kegiatan, maupun berita edukasi lainnya yang otomatis tampil pada halaman Blog website.",
+  },
+];
+
+export const FaqSection: React.FC<FaqSectionProps> = ({ section, asPage = false }) => {
+  const [openIdx, setOpenIdx] = useState<number | null>(0);
+  const headingText = section?.subtitle || "Pertanyaan yang Sering Diajukan";
+  const faqs = asPage ? [...LANDING_FAQS, ...EXTRA_PAGE_FAQ] : LANDING_FAQS;
 
   const toggle = (idx: number) => {
-    setOpenIdx(openIdx === idx ? null : idx);
+    setOpenIdx((prev) => (prev === idx ? null : idx));
   };
 
   return (
-    <section className="py-16 sm:py-24 bg-muted/30 border-b border-border text-left" id="faq">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* Title */}
-        <div className="text-center space-y-4 mb-16">
-          <h2 className="text-xs font-bold uppercase tracking-wider text-primary">
-            {labelText}
-          </h2>
-          {asPage ? (
-            <h1 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight font-display">
-              {headingText}
-            </h1>
-          ) : (
-            <h3 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight font-display">
-              {headingText}
-            </h3>
-          )}
-          <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-            Menemukan kebingungan mengenai fitur, biaya, atau instalasi? Temukan jawaban cepat Anda di bawah ini.
-          </p>
-        </div>
-
-        {/* Collapsible FAQ List */}
-        <div className="space-y-4">
-          {faqs.map((faq, idx) => {
-            const isOpen = openIdx === idx;
-            return (
-              <Card
-                key={idx}
-                className="bg-card rounded-2xl border border-border overflow-hidden shadow-xs flex flex-col gap-0 py-0"
-              >
-                <button
-                  onClick={() => toggle(idx)}
-                  className="w-full px-6 py-5 flex items-center justify-between text-left focus:outline-none"
+    <section
+      id="faq"
+      className="bg-[var(--pub-bg)] py-16 lg:py-20 text-left scroll-mt-20 font-[family-name:var(--font-display)]"
+    >
+      <div className="max-w-[1200px] mx-auto px-5 sm:px-6 lg:px-8 xl:px-0">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,400px)_1fr] gap-10 lg:gap-16 items-start">
+          {/* Left Column */}
+          <div className="space-y-4">
+            {asPage ? (
+              <h1 className="text-[32px] leading-[40px] sm:text-[40px] sm:leading-[48px] font-semibold tracking-[-0.02em] text-[var(--pub-ink)]">
+                {headingText}
+              </h1>
+            ) : (
+              <h2 className="text-[28px] leading-[36px] sm:text-[32px] sm:leading-[40px] font-semibold tracking-[-0.02em] text-[var(--pub-ink)]">
+                {headingText}
+              </h2>
+            )}
+            <p className="mt-0 text-[14px] leading-[22px] text-[var(--pub-slate)]">
+              Penjelasan ringkas mengenai uji coba, keamanan data, kustomisasi ujian, dan kemudahan penggunaan bagi pengajar.
+            </p>
+            {!asPage && (
+              <div className="pt-1">
+                <Link
+                  to="/faq"
+                  className="inline-flex items-center justify-center h-10 px-5 rounded-[8px] border border-[var(--pub-border)] bg-[var(--pub-bg)] hover:bg-[var(--pub-surface)] text-[14px] leading-[20px] font-medium text-[var(--pub-ink)] transition-colors whitespace-nowrap"
                 >
-                  <span className="font-bold text-foreground text-sm sm:text-base">
-                    {faq.q}
-                  </span>
-                  {isOpen ? (
-                    <ChevronUp className="text-muted-foreground shrink-0 ml-4 w-5 h-5" />
-                  ) : (
-                    <ChevronDown className="text-muted-foreground shrink-0 ml-4 w-5 h-5" />
+                  Lihat Semua FAQ
+                </Link>
+              </div>
+            )}
+          </div>
+
+          {/* Right Accordion */}
+          <div className="space-y-3">
+            {faqs.map((faq, idx) => {
+              const isOpen = openIdx === idx;
+              const panelId = `faq-answer-${idx}`;
+              return (
+                <div
+                  key={faq.q}
+                  className={`rounded-[12px] border transition-colors ${
+                    isOpen
+                      ? "bg-[var(--pub-surface)] border-[var(--pub-brand)]"
+                      : "bg-[var(--pub-bg)] border-[var(--pub-border)]"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => toggle(idx)}
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    className="w-full p-5 flex items-center justify-between gap-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-brand)] rounded-[12px]"
+                  >
+                    <span className="text-[14px] leading-[22px] font-semibold text-[var(--pub-ink)]">
+                      {faq.q}
+                    </span>
+                    <span
+                      className={`shrink-0 ${
+                        isOpen ? "text-[var(--pub-moss)]" : "text-[var(--pub-slate)]"
+                      }`}
+                      aria-hidden="true"
+                    >
+                      {isOpen ? (
+                        <Minus className="w-4 h-4" strokeWidth={2.2} />
+                      ) : (
+                        <Plus className="w-4 h-4" strokeWidth={2.2} />
+                      )}
+                    </span>
+                  </button>
+
+                  {isOpen && (
+                    <div id={panelId} className="px-5 pb-5">
+                      <p className="mt-0 text-[14px] leading-[22px] text-[var(--pub-slate)]">
+                        {faq.a}
+                      </p>
+                    </div>
                   )}
-                </button>
-
-                {isOpen && (
-                  <div className="px-6 pb-5 text-left border-t border-border/40 pt-4 bg-muted/[0.01]">
-                    <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed">
-                      {faq.a}
-                    </p>
-                  </div>
-                )}
-              </Card>
-            );
-          })}
+                </div>
+              );
+            })}
+          </div>
         </div>
-
       </div>
     </section>
   );

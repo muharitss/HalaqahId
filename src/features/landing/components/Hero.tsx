@@ -1,8 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, CheckCircle2, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Check } from "lucide-react";
 import { HeroDashboardMockup } from "./hero/HeroDashboardMockup";
 import { HERO_TRUST_INDICATORS, splitHeroHeadline } from "./hero/hero-data";
 
@@ -14,112 +12,79 @@ export interface HeroProps {
 }
 
 export const Hero: React.FC<HeroProps> = ({
-  title = "Mengelola Halaqah, Lebih Mudah dan Terarah.",
-  subtitle = "Platform digital untuk membantu pengelolaan halaqah, santri, pengajar, dan perkembangan hafalan Al-Qur'an dalam satu tempat.",
-  keyword = "Platform Manajemen Halaqah",
+  title = "Mengelola Halaqah, Lebih Mudah dan Terarah",
+  subtitle = "Satu sistem tenang dan terstruktur untuk mencatat kehadiran, setoran hafalan via mushaf digital, ujian tahfidz, hingga laporan otomatis ke orang tua santri.",
+  keyword = "Platform Manajemen Halaqah & Tahfidz",
   hasFeaturesSection = true,
 }) => {
   const { leading, accent } = splitHeroHeadline(title);
 
   return (
-    <section className="relative overflow-hidden bg-[var(--hero-bg)] text-[var(--hero-text)] border-b border-[var(--hero-border)] font-hero-body pt-14 pb-20 sm:pt-20 sm:pb-24 lg:pt-24 lg:pb-32 transition-colors duration-300">
-      {/* Subtle ambient radial lighting */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 right-0 w-[680px] h-[540px] opacity-80"
-        style={{ background: "var(--hero-ambient-glow)" }}
-      />
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 xl:gap-14 items-center">
-          {/* Left Column: Editorial Copy, CTAs & Trust Indicators */}
-          <div className="lg:col-span-5 flex flex-col items-center text-center lg:items-start lg:text-left">
-            <Badge
-              variant="outline"
-              className="hero-animate-in bg-[var(--hero-soft-green)] text-[var(--hero-text)] border-[var(--hero-brand)]/25 px-3.5 py-1.5 text-xs font-medium tracking-wide rounded-full gap-2 select-none"
-            >
+    <section className="bg-[var(--pub-bg)] text-[var(--pub-ink)]">
+      <div className="max-w-[1200px] mx-auto px-5 sm:px-6 lg:px-8 xl:px-0 pt-12 pb-16 lg:pt-16 lg:pb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,512px)_minmax(0,638px)] lg:justify-between gap-10 lg:gap-12 items-center">
+          {/* Left Copy Column */}
+          <div className="flex flex-col items-start text-left space-y-6">
+            <span className="inline-flex items-center gap-2 rounded-full bg-[var(--pub-meadow)] px-4 py-2 text-[12px] leading-[16px] font-semibold text-[var(--pub-moss)]">
               <span
-                className="w-1.5 h-1.5 rounded-full bg-[var(--hero-brand)] shrink-0"
+                className="w-2 h-2 rounded-full bg-[var(--pub-brand)] shrink-0"
                 aria-hidden="true"
               />
               {keyword}
-            </Badge>
+            </span>
 
-            <h1
-              style={{ animationDelay: "80ms" }}
-              className="hero-animate-in mt-6 font-hero-heading font-extrabold text-[2.25rem] sm:text-5xl lg:text-[2.75rem] xl:text-[3.35rem] leading-[1.08] tracking-[-0.03em] text-[var(--hero-text)]"
-            >
-              {leading}
+            <h1 className="text-[36px] leading-[44px] sm:text-[44px] sm:leading-[52px] lg:text-[48px] lg:leading-[56px] font-semibold tracking-[-0.02em] text-[var(--pub-ink)]">
+              <span className="block">{leading}</span>
               {accent ? (
-                <>
-                  {leading.endsWith(",") ? (
-                    <br className="hidden sm:inline" />
-                  ) : null}{" "}
-                  <span className="text-[var(--hero-brand)]">{accent}</span>
-                </>
+                <span className="block text-[var(--pub-moss)]">{accent}</span>
               ) : null}
             </h1>
 
-            <p
-              style={{ animationDelay: "150ms" }}
-              className="hero-animate-in mt-6 text-base sm:text-[17px] leading-[1.7] text-[var(--hero-text-muted)] max-w-xl"
-            >
+            <p className="mt-0 text-[14px] leading-[22px] text-[var(--pub-slate)] max-w-[512px]">
               {subtitle}
             </p>
 
-            <div
-              style={{ animationDelay: "220ms" }}
-              className="hero-animate-in mt-8 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 w-full sm:w-auto"
-            >
-              <Button
-                asChild
-                size="lg"
-                className="bg-[var(--hero-cta-bg)] hover:bg-[var(--hero-cta-hover)] text-white rounded-xl h-12 px-7 text-sm font-semibold shadow-[0_12px_24px_-8px_rgba(96,165,14,0.45)] hover:shadow-[0_16px_28px_-8px_rgba(96,165,14,0.55)] hover:-translate-y-0.5 transition-all duration-200 w-full sm:w-auto group"
+            <div className="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
+              <Link
+                to="/register-tenant"
+                className="inline-flex items-center justify-center h-11 px-6 rounded-[8px] bg-[var(--pub-brand)] hover:bg-[var(--pub-brand-hover)] text-white text-[14px] leading-[20px] font-semibold transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-brand)] focus-visible:ring-offset-2"
               >
-                <Link to="/register-tenant">
-                  Mulai Sekarang
-                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                </Link>
-              </Button>
+                Mulai Uji Coba Gratis
+              </Link>
 
-              <Button
-                asChild
-                variant="outline"
-                size="lg"
-                className="bg-[var(--hero-surface)] text-[var(--hero-text)] border-[var(--hero-border)] hover:bg-[var(--hero-soft-green)] hover:border-[var(--hero-brand)]/35 hover:text-[var(--hero-text)] hover:-translate-y-0.5 rounded-xl h-12 px-6 text-sm font-semibold shadow-none transition-all duration-200 w-full sm:w-auto"
-              >
-                {hasFeaturesSection ? (
-                  <a href="#fitur">
-                    Pelajari Fitur
-                    <ChevronRight className="w-4 h-4 text-[var(--hero-text-muted)]" />
-                  </a>
-                ) : (
-                  <Link to="/features">
-                    Pelajari Fitur
-                    <ChevronRight className="w-4 h-4 text-[var(--hero-text-muted)]" />
-                  </Link>
-                )}
-              </Button>
+              {hasFeaturesSection ? (
+                <a
+                  href="#fitur"
+                  className="inline-flex items-center justify-center h-11 px-5 rounded-[8px] border border-[var(--pub-border)] bg-[var(--pub-bg)] hover:bg-[var(--pub-surface)] text-[var(--pub-ink)] text-[14px] leading-[20px] font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-brand)]"
+                >
+                  Pelajari Fitur Utama
+                </a>
+              ) : (
+                <Link
+                  to="/features"
+                  className="inline-flex items-center justify-center h-11 px-5 rounded-[8px] border border-[var(--pub-border)] bg-[var(--pub-bg)] hover:bg-[var(--pub-surface)] text-[var(--pub-ink)] text-[14px] leading-[20px] font-medium transition-colors whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pub-brand)]"
+                >
+                  Pelajari Fitur Utama
+                </Link>
+              )}
             </div>
 
-            <div
-              style={{ animationDelay: "290ms" }}
-              className="hero-animate-in mt-10 pt-6 border-t border-[var(--hero-border)] w-full flex flex-wrap items-center justify-center lg:justify-start gap-x-5 gap-y-2.5 text-xs font-medium text-[var(--hero-text-muted)]"
-            >
+            <div className="w-full pt-5 border-t border-[var(--pub-border)] flex flex-wrap items-center gap-x-4 gap-y-2.5 text-[12px] leading-[16px] font-medium text-[var(--pub-slate)]">
               {HERO_TRUST_INDICATORS.map((item) => (
-                <div key={item} className="flex items-center gap-1.5">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[var(--hero-brand)] shrink-0" />
+                <div key={item} className="inline-flex items-center gap-2">
+                  <Check
+                    className="w-3.5 h-3.5 text-[var(--pub-brand)] shrink-0"
+                    strokeWidth={2.2}
+                    aria-hidden="true"
+                  />
                   <span>{item}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Right Column: Custom HTML/CSS Application Dashboard Mockup */}
-          <div
-            style={{ animationDelay: "180ms" }}
-            className="lg:col-span-7 w-full hero-animate-in"
-          >
+          {/* Right Dashboard Window */}
+          <div className="w-full">
             <HeroDashboardMockup />
           </div>
         </div>

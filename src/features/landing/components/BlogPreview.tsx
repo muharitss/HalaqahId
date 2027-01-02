@@ -4,8 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Calendar, User, Clock } from "lucide-react";
 import { blogService, type BlogPostSummary } from "@/features/blog/api";
 import { formatBlogDate } from "@/features/blog/utils/blogUtils";
-import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 
 interface BlogPreviewProps {
   section?: {
@@ -32,94 +30,91 @@ export const BlogPreview: React.FC<BlogPreviewProps> = ({ section }) => {
     return null;
   }
 
-  const labelText = section?.title || "ARTIKEL TERBARU";
+  const labelText = section?.title || "Artikel Terbaru";
   const headingText = section?.subtitle || "Wawasan & Edukasi Pengelolaan Tahfidz";
 
   return (
-    <section className="py-16 sm:py-24 bg-background border-b border-border text-left">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <section className="bg-[var(--pub-surface)] border-y border-[var(--pub-border)] py-16 lg:py-20 text-left">
+      <div className="max-w-[1200px] mx-auto px-5 sm:px-6 lg:px-8 xl:px-0 space-y-10">
         {/* Title & Header */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-4">
-          <div className="space-y-4 max-w-2xl">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-primary">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-3 max-w-[680px]">
+            <span className="inline-flex items-center rounded-full bg-[var(--pub-meadow)] px-3 py-1 text-[12px] leading-[16px] font-semibold text-[var(--pub-moss)]">
               {labelText}
-            </h2>
-            <h3 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight font-display">
+            </span>
+            <h2 className="text-[28px] leading-[36px] sm:text-[32px] sm:leading-[40px] font-semibold tracking-[-0.02em] text-[var(--pub-ink)]">
               {headingText}
-            </h3>
-            <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
+            </h2>
+            <p className="mt-0 text-[14px] leading-[22px] text-[var(--pub-slate)]">
               Dapatkan info terkini, tips, dan strategi mengajar Al-Quran secara efektif dari para praktisi pendidikan tahfidz berpengalaman.
             </p>
           </div>
 
           <Link
             to="/blog"
-            className="inline-flex items-center gap-2 text-primary hover:text-primary/80 font-bold text-base shrink-0 transition-colors"
+            className="inline-flex self-start sm:self-auto items-center gap-2 h-10 px-5 rounded-[8px] border border-[var(--pub-border)] bg-[var(--pub-bg)] hover:bg-[var(--pub-muted)] text-[14px] leading-[20px] font-medium text-[var(--pub-ink)] transition-colors whitespace-nowrap shrink-0"
           >
             <span>Lihat Semua Artikel</span>
-            <ArrowRight size={18} />
+            <ArrowRight className="w-4 h-4" />
           </Link>
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {[...Array(3)].map((_, i) => (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className="animate-pulse bg-muted/40 dark:bg-muted/10 rounded-2xl h-80 border border-border/80"
+                className="animate-pulse bg-[var(--pub-muted)] rounded-[16px] h-72 border border-[var(--pub-border)]"
               />
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
             {posts.map((post) => (
-              <Card
+              <article
                 key={post.id_post}
-                className="border border-border/85 bg-card overflow-hidden flex flex-col justify-between hover:shadow-xs transition-shadow duration-300 py-0 gap-0"
+                className="rounded-[16px] border border-[var(--pub-border)] bg-[var(--pub-bg)] overflow-hidden flex flex-col justify-between"
               >
                 <div>
                   {post.thumbnail && (
                     <img
                       src={post.thumbnail}
                       alt={post.title}
-                      className="w-full h-48 object-cover border-b border-border/40"
+                      className="w-full h-44 object-cover border-b border-[var(--pub-border)]"
                     />
                   )}
-                  <CardContent className="p-6 space-y-4">
+                  <div className="p-6 space-y-3">
                     {post.category && (
-                      <Badge
-                        variant="outline"
-                        className="bg-primary/5 text-primary border-primary/20 hover:bg-primary/10 select-none"
-                      >
+                      <span className="inline-flex items-center rounded-full bg-[var(--pub-meadow)] px-3 py-1 text-[12px] leading-[16px] font-semibold text-[var(--pub-moss)]">
                         {post.category.name}
-                      </Badge>
+                      </span>
                     )}
-                    <h4 className="text-lg font-bold text-foreground leading-snug hover:text-primary transition-colors line-clamp-2">
+                    <h3 className="text-[18px] leading-[26px] font-semibold text-[var(--pub-ink)] hover:text-[var(--pub-moss)] transition-colors line-clamp-2">
                       <Link to={`/blog/${post.slug}`}>{post.title}</Link>
-                    </h4>
-                    <p className="text-muted-foreground text-xs sm:text-sm leading-relaxed line-clamp-3">
+                    </h3>
+                    <p className="mt-0 text-[14px] leading-[22px] text-[var(--pub-slate)] line-clamp-3">
                       {post.excerpt}
                     </p>
-                  </CardContent>
+                  </div>
                 </div>
 
-                <div className="p-6 border-t border-border/40 flex items-center justify-between text-xs text-muted-foreground bg-muted/[0.01]">
-                  <div className="flex items-center gap-1">
-                    <User size={14} className="text-primary" />
-                    <span>{post.author?.name || "Admin"}</span>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <span className="flex items-center gap-1">
-                      <Calendar size={14} className="text-primary" />
+                <div className="px-6 py-4 border-t border-[var(--pub-border)] flex items-center justify-between gap-2 text-[12px] leading-[16px] text-[var(--pub-slate)]">
+                  <span className="inline-flex items-center gap-1.5 min-w-0 truncate">
+                    <User className="w-3.5 h-3.5 text-[var(--pub-moss)] shrink-0" />
+                    <span className="truncate">{post.author?.name || "Admin"}</span>
+                  </span>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-[var(--pub-moss)]" />
                       {formatBlogDate(post.published_at)}
                     </span>
-                    <span className="flex items-center gap-1">
-                      <Clock size={14} className="text-primary" />
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5 text-[var(--pub-moss)]" />
                       {post.reading_time} Min
                     </span>
                   </div>
                 </div>
-              </Card>
+              </article>
             ))}
           </div>
         )}

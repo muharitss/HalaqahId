@@ -1,85 +1,75 @@
 import React from "react";
-import { Progress } from "@/components/ui/progress";
 import { HeroDashboardAnalytics } from "./HeroDashboardAnalytics";
 import { HeroDashboardSidebar } from "./HeroDashboardSidebar";
-import { HeroFloatingCards } from "./HeroFloatingCards";
 import { HERO_KPI_METRICS, HERO_MEMORIZATION_PROGRESS } from "./hero-data";
 
 /**
- * Custom HTML/CSS/SVG application dashboard preview displayed in the hero right column.
+ * Quiet Classroom dashboard preview displayed in the hero right column.
  */
 export const HeroDashboardMockup: React.FC = () => {
   return (
     <div
-      className="relative mx-auto w-full max-w-[640px] lg:max-w-none"
+      className="relative mx-auto w-full max-w-[638px] lg:max-w-none"
       role="img"
-      aria-label="Ilustrasi antarmuka dashboard manajemen Halaqah ID"
+      aria-label="Ilustrasi antarmuka dashboard manajemen HalaqahId"
     >
-      {/* Subtle radial lighting backdrop behind dashboard */}
       <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -inset-6 sm:-inset-10 rounded-[36px]"
-        style={{ background: "var(--hero-mockup-glow)" }}
-      />
-
-      {/* Main application window */}
-      <div
-        className="relative rounded-[22px] bg-[var(--hero-surface)] border border-[var(--hero-border)] overflow-hidden transition-colors duration-300"
-        style={{ boxShadow: "var(--hero-window-shadow)" }}
+        className="rounded-[16px] bg-[var(--pub-bg)] border border-[var(--pub-border)] overflow-hidden"
+        style={{ boxShadow: "var(--pub-card-shadow)" }}
       >
         {/* Window top bar */}
-        <div className="bg-[var(--hero-surface-subtle)] border-b border-[var(--hero-border)] px-4 py-2.5 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5" aria-hidden="true">
-            <span className="w-2 h-2 rounded-full bg-[var(--hero-dot)]" />
-            <span className="w-2 h-2 rounded-full bg-[var(--hero-dot)]" />
-            <span className="w-2 h-2 rounded-full bg-[var(--hero-dot)]" />
+        <div className="h-10 bg-[var(--pub-surface)] border-b border-[var(--pub-border)] px-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2" aria-hidden="true">
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--pub-border)]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--pub-border)]" />
+            <span className="w-2.5 h-2.5 rounded-full bg-[var(--pub-border)]" />
           </div>
-          <span className="text-[11px] font-medium text-[var(--hero-text-muted)] truncate">
-            halaqah.id / ringkasan
+          <span className="text-[12px] leading-[16px] font-medium text-[var(--pub-slate)] truncate">
+            halaqah.id/ringkasan
           </span>
-          <span className="bg-[var(--hero-soft-green)] text-[var(--hero-brand)] text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0">
+          <span className="bg-[var(--pub-meadow)] text-[var(--pub-moss)] text-[12px] leading-[16px] font-medium px-3 py-1 rounded-full shrink-0">
             Contoh Data
           </span>
         </div>
 
+        {/* Window body split */}
         <div className="flex">
           <HeroDashboardSidebar />
 
-          {/* Main dashboard canvas */}
-          <div className="flex-1 min-w-0 p-4 sm:p-5 bg-[var(--hero-surface)] space-y-3.5 text-left transition-colors duration-300">
-            {/* Overview header */}
-            <div className="flex items-start justify-between gap-2">
+          <div className="flex-1 min-w-0 p-4 bg-[var(--pub-bg)] space-y-3 text-left">
+            {/* Header */}
+            <div className="flex items-start justify-between gap-3">
               <div>
-                <div className="font-hero-heading font-bold text-sm text-[var(--hero-text)] leading-tight">
+                <div className="text-[14px] leading-[20px] font-semibold text-[var(--pub-ink)]">
                   Ringkasan Halaqah
                 </div>
-                <div className="text-[11px] text-[var(--hero-text-muted)] mt-0.5">
+                <div className="text-[12px] leading-[16px] text-[var(--pub-slate)] mt-0.5">
                   Pantauan santri, kehadiran &amp; hafalan
                 </div>
               </div>
-              <span className="text-[10px] font-medium text-[var(--hero-text-muted)] bg-[var(--hero-surface-subtle)] border border-[var(--hero-border)] rounded-full px-2.5 py-0.5 shrink-0">
+              <span className="text-[12px] leading-[16px] font-medium text-[var(--pub-slate)] bg-[var(--pub-surface)] border border-[var(--pub-border)] rounded-full px-3 py-1 shrink-0 hidden sm:inline-flex">
                 Semester Genap
               </span>
             </div>
 
-            {/* KPI cards grid */}
-            <div className="grid grid-cols-3 gap-2.5">
+            {/* KPI cards */}
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
               {HERO_KPI_METRICS.map((metric) => (
                 <div
                   key={metric.id}
-                  className="rounded-xl bg-[var(--hero-surface-subtle)] border border-[var(--hero-border)] p-2.5 sm:p-3 space-y-1"
+                  className="rounded-[12px] bg-[var(--pub-surface)] border border-[var(--pub-border)] p-2.5 sm:p-3 space-y-1 min-w-0"
                 >
-                  <div className="text-[10px] font-medium text-[var(--hero-text-muted)] truncate">
+                  <div className="text-[11px] sm:text-[12px] leading-[16px] font-medium text-[var(--pub-slate)] truncate">
                     {metric.label}
                   </div>
-                  <div className="font-hero-heading font-extrabold text-base sm:text-lg text-[var(--hero-text)] tabular-nums leading-none">
+                  <div className="text-[18px] sm:text-[20px] leading-[24px] sm:leading-[28px] font-semibold text-[var(--pub-ink)] tabular-nums">
                     {metric.value}
                   </div>
                   <div
                     className={
                       metric.accent
-                        ? "text-[10px] font-medium text-[var(--hero-brand)] truncate"
-                        : "text-[10px] font-medium text-[var(--hero-text-muted)] truncate"
+                        ? "text-[11px] sm:text-[12px] leading-[16px] font-medium text-[var(--pub-moss)] truncate"
+                        : "text-[11px] sm:text-[12px] leading-[16px] font-medium text-[var(--pub-slate)] truncate"
                     }
                   >
                     {metric.detail}
@@ -88,16 +78,17 @@ export const HeroDashboardMockup: React.FC = () => {
               ))}
             </div>
 
+            {/* Analytics */}
             <HeroDashboardAnalytics />
 
-            {/* Quran memorization progress list */}
-            <div className="rounded-xl border border-[var(--hero-border)] bg-[var(--hero-surface-subtle)] p-3 space-y-2.5">
+            {/* Memorization progress list */}
+            <div className="rounded-[12px] border border-[var(--pub-border)] bg-[var(--pub-surface)] p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold text-[var(--hero-text)]">
-                  Progres Hafalan Santri
+                <span className="text-[12px] leading-[16px] font-semibold text-[var(--pub-ink)]">
+                  Progres Hafalan Terbaru
                 </span>
-                <span className="text-[10px] font-medium text-[var(--hero-text-muted)]">
-                  Terbaru
+                <span className="text-[12px] leading-[16px] font-medium text-[var(--pub-moss)]">
+                  Lihat semua
                 </span>
               </div>
 
@@ -105,35 +96,24 @@ export const HeroDashboardMockup: React.FC = () => {
                 {HERO_MEMORIZATION_PROGRESS.map((student) => (
                   <div
                     key={student.id}
-                    className="rounded-lg bg-[var(--hero-surface)] border border-[var(--hero-border)] px-2.5 py-2 space-y-1.5"
+                    className="rounded-[8px] bg-[var(--pub-bg)] border border-[var(--pub-border)] px-3 py-2 space-y-2"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="w-6 h-6 rounded-full bg-[var(--hero-soft-green)] text-[var(--hero-text)] text-[10px] font-bold flex items-center justify-center shrink-0">
-                          {student.initials}
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-[11px] font-semibold text-[var(--hero-text)] truncate leading-tight">
-                            {student.name}
-                          </div>
-                          <div className="text-[9px] text-[var(--hero-text-muted)] truncate leading-tight">
-                            {student.halaqah}
-                          </div>
-                        </div>
-                      </div>
-                      <span className="text-[10px] font-medium text-[var(--hero-text-muted)] shrink-0">
+                    <div className="flex items-center justify-between gap-2 text-[12px] leading-[16px]">
+                      <span className="font-semibold text-[var(--pub-ink)] truncate">
+                        {student.name}
+                      </span>
+                      <span className="text-[var(--pub-slate)] truncate hidden sm:inline">
                         {student.surah}
                       </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Progress
-                        value={student.progress}
-                        aria-label={`Progres hafalan ${student.name}`}
-                        className="h-1.5 bg-[var(--hero-soft-green)] [&_[data-slot=progress-indicator]]:bg-[var(--hero-brand)]"
-                      />
-                      <span className="text-[10px] font-bold text-[var(--hero-brand)] tabular-nums w-7 text-right shrink-0">
+                      <span className="font-semibold text-[var(--pub-moss)] tabular-nums shrink-0">
                         {student.progress}%
                       </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-[var(--pub-meadow)] overflow-hidden">
+                      <div
+                        style={{ width: `${student.progress}%` }}
+                        className="h-full rounded-full bg-[var(--pub-vivid)]"
+                      />
                     </div>
                   </div>
                 ))}
@@ -142,8 +122,6 @@ export const HeroDashboardMockup: React.FC = () => {
           </div>
         </div>
       </div>
-
-      <HeroFloatingCards />
     </div>
   );
 };

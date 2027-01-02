@@ -1,8 +1,5 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 
 interface CtaSectionProps {
   section?: {
@@ -13,41 +10,46 @@ interface CtaSectionProps {
 
 export const CtaSection: React.FC<CtaSectionProps> = ({ section }) => {
   const titleText =
-    section?.title || "Mulai Transformasi Digital Program Tahfidz Lembaga Anda Sekarang";
+    section?.title || "Mulai Transformasi Digital Program Tahfidz Lembaga Anda";
   const subtitleText =
     section?.subtitle ||
-    "Tinggalkan pencatatan manual yang melelahkan dan rawan hilang. Wujudkan pengelolaan administrasi tahfidz yang terstruktur, aman, dan profesional bersama HalaqahId.";
+    "Tinggalkan pencatatan manual yang rawan hilang. Wujudkan administrasi tahfidz yang tertib, aman, dan transparan bersama HalaqahId.";
 
   return (
-    <section className="py-16 sm:py-24 bg-background border-b border-border text-left">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        <Card className="border border-primary/20 dark:border-primary/45 bg-primary/[0.01] dark:bg-primary/[0.03] p-8 md:p-12 rounded-2xl relative overflow-hidden shadow-xs">
-          {/* Subtle decoration */}
-          <div className="absolute -top-24 -right-24 w-48 h-48 rounded-full bg-primary/5 blur-2xl pointer-events-none" />
-          
-          <CardContent className="flex flex-col items-center text-center space-y-6 relative z-10 p-0">
-            <h2 className="text-3xl font-black font-display tracking-tight text-foreground max-w-2xl leading-tight">
-              {titleText}
-            </h2>
-            <p className="text-muted-foreground text-sm sm:text-base leading-relaxed max-w-2xl">
-              {subtitleText}
-            </p>
-            
-            <div className="flex flex-col items-center gap-3">
-              <Button asChild size="lg" className="font-bold shadow-md">
-                <Link to="/register-tenant">
-                  Mulai Uji Coba Gratis 14 Hari
-                  <ArrowRight className="w-4 h-4 ml-2" />
-                </Link>
-              </Button>
-              <span className="text-xs text-muted-foreground">
-                Hubungi tim kami untuk panduan migrasi data santri dari sistem lama Anda secara cuma-cuma.
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-        
+    <section className="bg-[var(--pub-bg)] pt-14 pb-16 lg:pt-16 lg:pb-20">
+      <div className="max-w-[1200px] mx-auto px-5 sm:px-6 lg:px-8 xl:px-0">
+        <div className="rounded-[20px] bg-[var(--pub-dark-bg)] border border-[var(--pub-dark-border)] px-6 py-12 sm:px-12 lg:px-20 lg:py-16 flex flex-col items-center text-center space-y-5">
+          <span className="inline-flex items-center rounded-full bg-[var(--pub-dark-surface)] border border-[var(--pub-dark-border)] px-4 py-2 text-[12px] leading-[16px] font-semibold text-[var(--pub-dark-accent)]">
+            Siap Memulai dalam 5 Menit
+          </span>
+
+          <h2 className="text-[28px] leading-[36px] sm:text-[32px] sm:leading-[40px] font-semibold tracking-[-0.02em] text-[var(--pub-dark-ink)] max-w-[720px]">
+            {titleText}
+          </h2>
+
+          <p className="mt-0 text-[14px] leading-[22px] text-[var(--pub-dark-muted)] max-w-[620px]">
+            {subtitleText}
+          </p>
+
+          <div className="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 w-full sm:w-auto">
+            <Link
+              to="/register-tenant"
+              className="inline-flex items-center justify-center h-11 px-6 rounded-[8px] bg-[var(--pub-brand)] hover:bg-[var(--pub-brand-hover)] text-white text-[14px] leading-[20px] font-semibold transition-colors whitespace-nowrap"
+            >
+              Mulai Uji Coba Gratis 14 Hari
+            </Link>
+            <Link
+              to="/contact"
+              className="inline-flex items-center justify-center h-11 px-6 rounded-[8px] bg-[var(--pub-dark-surface)] hover:bg-[var(--pub-dark-border)] border border-[var(--pub-dark-border)] text-[var(--pub-dark-ink)] text-[14px] leading-[20px] font-medium transition-colors whitespace-nowrap"
+            >
+              Jadwalkan Demo
+            </Link>
+          </div>
+
+          <p className="mt-0 text-[12px] leading-[16px] text-[var(--pub-dark-muted)]">
+            Gratis panduan migrasi data santri dari Excel untuk seluruh lembaga baru
+          </p>
+        </div>
       </div>
     </section>
   );

@@ -3,18 +3,9 @@ export interface HeroHeadlineParts {
   accent: string;
 }
 
-export type HeroSidebarIconKey =
-  | "overview"
-  | "halaqah"
-  | "students"
-  | "memorization"
-  | "attendance"
-  | "schedule";
-
 export interface HeroSidebarItem {
   id: string;
   label: string;
-  icon: HeroSidebarIconKey;
   active?: boolean;
 }
 
@@ -27,6 +18,7 @@ export interface HeroKpiMetric {
 }
 
 export interface HeroWeeklyBar {
+  id: string;
   day: string;
   pages: number;
   isHighlight?: boolean;
@@ -40,9 +32,7 @@ export interface HeroAttendanceSegment {
 
 export interface HeroStudentProgress {
   id: string;
-  initials: string;
   name: string;
-  halaqah: string;
   surah: string;
   progress: number;
 }
@@ -76,18 +66,18 @@ export function splitHeroHeadline(title: string): HeroHeadlineParts {
 }
 
 export const HERO_TRUST_INDICATORS: readonly string[] = [
-  "Terstruktur per Halaqah",
-  "Pemantauan Real-time",
-  "Laporan Progres Terpadu",
+  "Uji coba gratis 14 hari",
+  "Tanpa instalasi aplikasi",
+  "Bantuan migrasi data",
 ];
 
 export const HERO_SIDEBAR_ITEMS: readonly HeroSidebarItem[] = [
-  { id: "overview", label: "Ringkasan", icon: "overview", active: true },
-  { id: "halaqah", label: "Halaqah", icon: "halaqah" },
-  { id: "students", label: "Santri", icon: "students" },
-  { id: "memorization", label: "Setoran", icon: "memorization" },
-  { id: "attendance", label: "Kehadiran", icon: "attendance" },
-  { id: "schedule", label: "Jadwal", icon: "schedule" },
+  { id: "overview", label: "Ringkasan", active: true },
+  { id: "halaqah", label: "Halaqah" },
+  { id: "students", label: "Santri" },
+  { id: "memorization", label: "Setoran" },
+  { id: "attendance", label: "Kehadiran" },
+  { id: "exam", label: "Ujian" },
 ];
 
 export const HERO_KPI_METRICS: readonly HeroKpiMetric[] = [
@@ -102,7 +92,7 @@ export const HERO_KPI_METRICS: readonly HeroKpiMetric[] = [
     id: "active-halaqah",
     label: "Halaqah Aktif",
     value: "8",
-    detail: "4 pengajar",
+    detail: "4 muhafiz",
   },
   {
     id: "attendance-rate",
@@ -114,13 +104,13 @@ export const HERO_KPI_METRICS: readonly HeroKpiMetric[] = [
 ];
 
 export const HERO_WEEKLY_MEMORIZATION: readonly HeroWeeklyBar[] = [
-  { day: "Sen", pages: 4 },
-  { day: "Sel", pages: 6 },
-  { day: "Rab", pages: 5 },
-  { day: "Kam", pages: 8, isHighlight: true },
-  { day: "Jum", pages: 7 },
-  { day: "Sab", pages: 9, isHighlight: true },
-  { day: "Ahd", pages: 3 },
+  { id: "sen", day: "S", pages: 4 },
+  { id: "sel", day: "S", pages: 6 },
+  { id: "rab", day: "R", pages: 5 },
+  { id: "kam", day: "K", pages: 8, isHighlight: true },
+  { id: "jum", day: "J", pages: 7 },
+  { id: "sab", day: "S", pages: 9, isHighlight: true },
+  { id: "ahd", day: "A", pages: 3 },
 ];
 
 export const HERO_ATTENDANCE_SUMMARY: readonly HeroAttendanceSegment[] = [
@@ -132,25 +122,19 @@ export const HERO_ATTENDANCE_SUMMARY: readonly HeroAttendanceSegment[] = [
 export const HERO_MEMORIZATION_PROGRESS: readonly HeroStudentProgress[] = [
   {
     id: "ahmad",
-    initials: "AF",
     name: "Ahmad Fauzan",
-    halaqah: "Halaqah Al-Fatih",
-    surah: "Juz 30 · An-Naba'",
+    surah: "Juz 30 · An-Naba",
     progress: 84,
   },
   {
     id: "aisyah",
-    initials: "AR",
     name: "Aisyah Rahma",
-    halaqah: "Halaqah Khadijah",
     surah: "Juz 29 · Al-Mulk",
     progress: 68,
   },
   {
     id: "zaid",
-    initials: "ZP",
     name: "Zaid Pratama",
-    halaqah: "Halaqah Al-Ikhlas",
     surah: "Juz 1 · Al-Baqarah",
     progress: 92,
   },

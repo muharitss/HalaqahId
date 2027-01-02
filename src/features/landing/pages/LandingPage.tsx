@@ -5,9 +5,9 @@ import { landingService } from "../api";
 import { SEO } from "@/components/custom/seo/SEO";
 import { Header } from "../components/Header";
 import { Hero } from "../components/Hero";
+import { TrustStrip } from "../components/TrustStrip";
 import { Description } from "../components/Description";
 import { Features } from "../components/Features";
-import { Advantages } from "../components/Advantages";
 import { HowItWorks } from "../components/HowItWorks";
 import { Testimonials } from "../components/Testimonials";
 import { FaqSection } from "../components/FaqSection";
@@ -72,7 +72,7 @@ export default function LandingPage() {
       case "description":
         return <Description key={key} section={normalizedSection} />;
       case "advantages":
-        return <Advantages key={key} section={normalizedSection} />;
+        return null;
       case "features":
         return <Features key={key} section={normalizedSection} />;
       case "howitworks":
@@ -89,7 +89,7 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen text-foreground bg-background font-sans">
+    <div className="pub-page flex flex-col min-h-screen">
       <SEO
         title={pageTitle}
         description={config.metaDesc}
@@ -105,6 +105,8 @@ export default function LandingPage() {
           keyword={config.keyword}
           hasFeaturesSection={hasFeaturesSection}
         />
+
+        <TrustStrip />
 
         {visibleSections.map(({ key, section }) => renderSection(key, section))}
       </main>
