@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/components/auth-provider";
 import { isKepalaRole } from "@/types/domain/enums";
@@ -15,8 +15,63 @@ import {
 import type { Sekolah } from "@/types/domain/sekolah";
 import { toast } from "sonner";
 
+export const TRASH_RETENTION_DAYS = 30;
+const MS_PER_DAY = 86_400_000;
+
+export interface TrashRetentionInfo {
+  deletedDateLabel: string;
+  daysRemaining: number;
+  remainingLabel: string;
+  isUrgent: boolean;
+}
+
+export function getTrashRetentionInfo(
+  deletedAt?: string | null,
+  now: Date = new Date()
+): TrashRetentionInfo | null {
+  if (!deletedAt) return null;
+  const parsed = new Date(deletedAt);
+  if (Number.isNaN(parsed.getTime())) return null;
+
+  const deletedDateLabel = new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(parsed);
+
+  const elapsedMs = Math.max(0, now.getTime() - parsed.getTime());
+  const elapsedDays = Math.floor(elapsedMs / MS_PER_DAY);
+  const daysRemaining = Math.max(0, TRASH_RETENTION_DAYS - elapsedDays);
+  const remainingLabel =
+    daysRemaining === 0 ? "Segera dibersihkan" : `${daysRemaining} hari lagi`;
+
+  return {
+    deletedDateLabel,
+    daysRemaining,
+    remainingLabel,
+    isUrgent: daysRemaining <= 7,
+  };
+}
+
+export function resolveTrashTab(
+  rawTab: string | null | undefined,
+  options: { isSuperadmin: boolean; canManageUjian: boolean }
+): string {
+  if (options.isSuperadmin) {
+    const allowed = new Set(["sekolah", "muhafiz"]);
+    return rawTab && allowed.has(rawTab) ? rawTab : "sekolah";
+  }
+
+  const allowed = options.canManageUjian
+    ? new Set(["muhafiz", "halaqah", "ujian-template", "ujian-jadwal"])
+    : new Set(["muhafiz", "halaqah"]);
+
+  return rawTab && allowed.has(rawTab) ? rawTab : "muhafiz";
+}
+
 export function useTrashSection() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const isSuperadmin = user?.role === "SUPERADMIN";
@@ -27,7 +82,21 @@ export function useTrashSection() {
       ? "/kepala-muhafidz/settings"
       : "/muhafidz/settings";
 
-  const [activeTab, setActiveTab] = useState<string>(isSuperadmin ? "sekolah" : "muhafiz");
+  const activeTab = resolveTrashTab(searchParams.get("tab"), {
+    isSuperadmin,
+    canManageUjian,
+  });
+
+  const setActiveTab = useCallback(
+    (nextTab: string) => {
+      const resolved = resolveTrashTab(nextTab, { isSuperadmin, canManageUjian });
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.set("tab", resolved);
+      setSearchParams(nextParams, { replace: true });
+    },
+    [isSuperadmin, canManageUjian, searchParams, setSearchParams]
+  );
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [processingKey, setProcessingKey] = useState<string | null>(null);
@@ -38,10 +107,6 @@ export function useTrashSection() {
   const [deletedUjianTemplates, setDeletedUjianTemplates] = useState<ExamTemplate[]>([]);
   const [deletedUjianSchedules, setDeletedUjianSchedules] = useState<ExamSchedule[]>([]);
   const requestIdRef = useRef(0);
-
-  useEffect(() => {
-    setActiveTab(isSuperadmin ? "sekolah" : "muhafiz");
-  }, [isSuperadmin]);
 
   const fetchData = useCallback(async () => {
     const reqId = ++requestIdRef.current;
@@ -69,8 +134,8 @@ export function useTrashSection() {
       const [halaqahRes, muhafizRes, ujianTplRes, ujianJadwalRes] = await Promise.allSettled([
         halaqahService.getDeletedHalaqah(),
         muhafizService.getDeletedMuhafiz(),
-        canManageUjian ? ujianService.getDeletedTemplates() : Promise.resolve({ data: [] }),
-        canManageUjian ? ujianService.getDeletedSchedules() : Promise.resolve({ data: [] }),
+        canManageUjian ? ujianService.getDeletedTemplates() : Promise.resolve(null),
+        canManageUjian ? ujianService.getDeletedSchedules() : Promise.resolve(null),
       ]);
       if (reqId !== requestIdRef.current) return;
 
@@ -80,8 +145,17 @@ export function useTrashSection() {
       if (muhafizRes.status === "fulfilled") setDeletedMuhafiz(muhafizRes.value || []);
       else failedParts.push("muhafiz");
 
-      if (ujianTplRes.status === "fulfilled") setDeletedUjianTemplates((ujianTplRes.value as any)?.data || []);
-      if (ujianJadwalRes.status === "fulfilled") setDeletedUjianSchedules((ujianJadwalRes.value as any)?.data || []);
+      if (ujianTplRes.status === "fulfilled") {
+        setDeletedUjianTemplates(ujianTplRes.value?.data || []);
+      } else {
+        failedParts.push("templat ujian");
+      }
+
+      if (ujianJadwalRes.status === "fulfilled") {
+        setDeletedUjianSchedules(ujianJadwalRes.value?.data || []);
+      } else {
+        failedParts.push("jadwal ujian");
+      }
 
       setDeletedSchools([]);
     }
@@ -179,6 +253,14 @@ export function useTrashSection() {
     }
   };
 
+  const counts = {
+    sekolah: deletedSchools.length,
+    muhafiz: deletedMuhafiz.length,
+    halaqah: deletedHalaqah.length,
+    "ujian-template": deletedUjianTemplates.length,
+    "ujian-jadwal": deletedUjianSchedules.length,
+  };
+
   return {
     navigate,
     isSuperadmin,
@@ -190,6 +272,7 @@ export function useTrashSection() {
     error,
     refetch: fetchData,
     processingKey,
+    counts,
     deletedHalaqah,
     deletedMuhafiz,
     deletedSchools,

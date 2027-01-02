@@ -8,8 +8,10 @@ import {
   ArrowLeft,
   ArrowRight,
   AlertTriangle,
+  AlertCircle,
   CalendarClock,
   Minus,
+  WifiOff,
 } from "lucide-react";
 import {
   platformService,
@@ -17,6 +19,8 @@ import {
   type SubscribeResponse,
 } from "../api/platformService";
 import { useAuth } from "@/features/auth/components/auth-provider";
+import { Role } from "@/types/domain/enums";
+import { useOnlineStatus } from "@/features/settings/hooks/useOnlineStatus";
 import { formatDateOnlyId } from "@/features/akademik/utils/date";
 import {
   Card,
@@ -67,6 +71,11 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
   const { user } = useAuth();
   const isAuthenticated = Boolean(user) && !publicMode;
   const canManageBilling = user?.role === "ADMIN" || user?.role === "SUPERADMIN";
+  const backPath =
+    user?.role === Role.SUPERADMIN
+      ? "/superadmin/settings"
+      : "/kepala-muhafidz/settings";
+  const isOnline = useOnlineStatus();
 
   const [durationMonths, setDurationMonths] = useState<number>(1);
   const [provider, setProvider] = useState<"midtrans" | "xendit">("midtrans");
@@ -74,7 +83,12 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
   const [pendingResult, setPendingResult] = useState<SubscribeResponse | null>(null);
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
 
-  const { data: plans = [], isLoading: loadingPlans } = useQuery({
+  const {
+    data: plans = [],
+    isLoading: loadingPlans,
+    isError: plansError,
+    refetch: refetchPlans,
+  } = useQuery({
     queryKey: ["subscription-plans"],
     queryFn: platformService.getPlans,
   });
@@ -192,7 +206,7 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
       className={
         publicMode
           ? "min-h-screen bg-background p-4 md:p-8 max-w-6xl mx-auto space-y-6"
-          : "space-y-6 w-full"
+          : "space-y-6 w-full pb-20 md:pb-12"
       }
     >
       {publicMode && (
@@ -206,20 +220,35 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
       )}
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b pb-5">
-        <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-            Langganan &amp; Kuota Lembaga
-          </h1>
-          <p className="text-sm text-muted-foreground max-w-[65ch]">
-            Pantau kapasitas aktif pesantren, bandingkan paket dengan jelas, dan selesaikan perpanjangan atau upgrade melalui Midtrans maupun Xendit.
-          </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-5">
+        <div className="flex items-start gap-3 min-w-0">
+          {!publicMode && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => navigate(backPath)}
+              className="rounded-xl h-9 w-9 shrink-0 bg-card hover:bg-muted shadow-xs mt-0.5"
+              title="Kembali ke Pengaturan"
+              aria-label="Kembali ke Pengaturan"
+            >
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          )}
+          <div className="min-w-0 space-y-1">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+              Langganan &amp; Kuota Lembaga
+            </h1>
+            <p className="text-sm text-muted-foreground max-w-[65ch]">
+              Pantau kapasitas aktif pesantren, bandingkan paket dengan jelas, dan selesaikan perpanjangan atau upgrade melalui Midtrans maupun Xendit.
+            </p>
+          </div>
         </div>
 
         <div
           role="group"
           aria-label="Pilih durasi langganan"
-          className="inline-flex items-center rounded-lg border bg-muted/50 p-1 self-start sm:self-auto"
+          className="inline-flex items-center rounded-lg border border-border bg-muted/50 p-1 self-start sm:self-center shrink-0"
         >
           {DURATION_OPTIONS.map((m) => (
             <button
@@ -229,7 +258,7 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
               aria-pressed={durationMonths === m}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 durationMonths === m
-                  ? "bg-background text-foreground shadow-sm"
+                  ? "bg-card text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
@@ -239,10 +268,28 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
         </div>
       </div>
 
+      {/* Offline Banner */}
+      {!publicMode && !isOnline && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-500/40 bg-amber-500/5 px-4 py-3 flex items-start gap-2.5 text-xs"
+        >
+          <WifiOff className="h-4 w-4 text-amber-700 dark:text-amber-300 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="space-y-0.5">
+            <p className="font-medium text-amber-900 dark:text-amber-200">
+              Koneksi Internet Terputus
+            </p>
+            <p className="text-amber-800/90 dark:text-amber-300/90 max-w-[65ch]">
+              Mode baca aktif. Perubahan paket dan pembatalan langganan dinonaktifkan sampai koneksi kembali tersambung.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Top Row: Active Plan + Quota Usage */}
       {isAuthenticated && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <Card className="lg:col-span-5 shadow-sm flex flex-col justify-between">
+          <Card className="lg:col-span-5 rounded-xl border border-border shadow-sm flex flex-col justify-between">
             <CardHeader className="pb-3">
               <CardTitle className="text-base">Paket Aktif Saat Ini</CardTitle>
               <CardDescription className="text-xs">
@@ -263,7 +310,14 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
                     <span className="text-lg font-bold text-foreground leading-snug">
                       {currentSub?.plan?.nama_plan || usage?.plan_name || "Belum Berlangganan"}
                     </span>
-                    <Badge variant={statusMeta.variant} className="shrink-0 text-[11px]">
+                    <Badge
+                      variant={statusMeta.variant}
+                      className={`shrink-0 text-[11px] ${
+                        statusMeta.variant === "default"
+                          ? "bg-sidebar-accent text-sidebar-accent-foreground border-0"
+                          : ""
+                      }`}
+                    >
                       {statusMeta.label}
                     </Badge>
                   </div>
@@ -282,7 +336,7 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
                   )}
 
                   {isTrialOrExpiringSoon && (
-                    <div className="rounded-lg border bg-muted/50 p-3 flex items-start gap-2.5 text-xs text-muted-foreground">
+                    <div className="rounded-lg border border-border bg-muted/50 p-3 flex items-start gap-2.5 text-xs text-muted-foreground">
                       <AlertTriangle
                         className="h-4 w-4 text-foreground shrink-0 mt-0.5"
                         aria-hidden="true"
@@ -304,7 +358,7 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
                   variant="outline"
                   size="sm"
                   className="text-destructive border-destructive/30 hover:bg-destructive/10 text-xs gap-1.5"
-                  disabled={cancelMutation.isPending}
+                  disabled={cancelMutation.isPending || !isOnline}
                   onClick={() => setCancelConfirmOpen(true)}
                 >
                   <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -320,7 +374,7 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
 
       {/* Smart Plan Recommendation */}
       {showRecommendationBanner && recommendedPlan && (
-        <div className="rounded-xl border bg-muted/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-xl border border-border bg-muted/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-sm font-semibold text-foreground">
@@ -338,6 +392,7 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
             <Button
               size="sm"
               className="gap-1.5 shrink-0 self-start sm:self-center"
+              disabled={!isOnline}
               onClick={() => {
                 const matched = plans.find((p) => p.kode_plan === recommendedPlan.kode_plan);
                 if (matched) handlePlanSelect(matched);
@@ -360,6 +415,7 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
           onConfirm={handleConfirmCheckout}
           onCancel={() => setSelectedPlan(null)}
           isSubmitting={subscribeMutation.isPending}
+          isOnline={isOnline}
           pendingResult={pendingResult}
           onDismissResult={() => setPendingResult(null)}
         />
@@ -378,7 +434,7 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
         {loadingPlans ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {[1, 2, 3].map((i) => (
-              <Card key={i} className="shadow-sm">
+              <Card key={i} className="rounded-xl border border-border shadow-sm">
                 <CardHeader className="space-y-2">
                   <Skeleton className="h-5 w-40" />
                   <Skeleton className="h-7 w-28" />
@@ -394,6 +450,18 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
               </Card>
             ))}
           </div>
+        ) : plansError ? (
+          <Card className="rounded-xl border border-destructive/30 bg-destructive/5 shadow-sm">
+            <CardContent className="py-10 flex flex-col items-center text-center gap-3">
+              <AlertCircle className="h-5 w-5 text-destructive" aria-hidden="true" />
+              <p className="text-sm font-medium text-destructive">
+                Gagal memuat daftar paket langganan.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => void refetchPlans()}>
+                Coba Lagi
+              </Button>
+            </CardContent>
+          </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             {plans.map((plan) => {
@@ -408,8 +476,8 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
               return (
                 <Card
                   key={plan.id_plan}
-                  className={`shadow-sm flex flex-col justify-between ${
-                    isCurrent || isRecommended ? "border-foreground/40" : "border-border"
+                  className={`rounded-xl shadow-sm flex flex-col justify-between ${
+                    isCurrent || isRecommended ? "border-primary/40" : "border-border"
                   }`}
                 >
                   <CardHeader className="space-y-2">
@@ -418,7 +486,10 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
                         {plan.nama_plan}
                       </CardTitle>
                       {isCurrent ? (
-                        <Badge variant="secondary" className="text-[11px] shrink-0">
+                        <Badge
+                          variant="secondary"
+                          className="text-[11px] shrink-0 bg-sidebar-accent text-sidebar-accent-foreground border-0"
+                        >
                           Aktif
                         </Badge>
                       ) : isRecommended ? (
@@ -487,7 +558,8 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
                       disabled={
                         isCurrent ||
                         subscribeMutation.isPending ||
-                        (isAuthenticated && !canManageBilling)
+                        (isAuthenticated && !canManageBilling) ||
+                        (!publicMode && !isOnline)
                       }
                       onClick={() => handlePlanSelect(plan)}
                     >
@@ -496,7 +568,7 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
                         : isCurrent
                           ? "Paket Aktif"
                           : !canManageBilling
-                            ? "Khusus Admin"
+                            ? "Lihat Saja"
                             : isPaid
                               ? "Pilih Paket"
                               : "Aktifkan Paket Gratis"}
@@ -511,7 +583,7 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
 
       {/* Comparison Matrix */}
       {plans.length > 1 && allFeatureCodes.length > 0 && (
-        <Card className="shadow-sm">
+        <Card className="rounded-xl border border-border shadow-sm">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Perbandingan Fitur &amp; Kuota</CardTitle>
             <CardDescription className="text-xs">
@@ -584,6 +656,18 @@ export default function SubscriptionPage({ publicMode = false }: { publicMode?: 
           invoices={invoices}
           isLoading={loadingInvoices && loadingSub}
         />
+      )}
+
+      {/* Read-only scope note for Koordinator Tahfidz */}
+      {isAuthenticated && !canManageBilling && (
+        <div className="rounded-xl border border-border bg-muted/40 px-4 py-3 flex flex-wrap items-center gap-2.5 text-xs text-muted-foreground">
+          <Badge variant="secondary" className="shrink-0">
+            Lihat Saja
+          </Badge>
+          <p className="max-w-[65ch]">
+            Koordinator Tahfidz melihat halaman ini dalam mode Lihat Saja. Hubungi Admin Lembaga untuk melakukan upgrade, perpanjangan, atau pembatalan langganan.
+          </p>
+        </div>
       )}
 
       <AlertDialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>

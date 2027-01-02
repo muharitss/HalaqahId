@@ -98,7 +98,14 @@ export function InvoiceHistoryCard({ invoices, isLoading }: InvoiceHistoryCardPr
                         {formatRupiah(inv.jumlah)}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
-                        <Badge variant={statusMeta.variant} className="text-[11px] gap-1 font-medium">
+                        <Badge
+                          variant={statusMeta.variant}
+                          className={`text-[11px] gap-1 font-medium ${
+                            inv.status === "PAID"
+                              ? "bg-sidebar-accent text-sidebar-accent-foreground border-0"
+                              : ""
+                          }`}
+                        >
                           <StatusIcon className="h-3 w-3" aria-hidden="true" />
                           {statusMeta.label}
                         </Badge>

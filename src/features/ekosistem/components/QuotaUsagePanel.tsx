@@ -177,7 +177,10 @@ export function QuotaUsagePanel({ usage, isLoading }: QuotaUsagePanelProps) {
                 <span className="text-xs font-semibold tabular-nums text-foreground">
                   {ai.current.toLocaleString("id-ID")} rekaman bulan ini
                 </span>
-                <Badge variant="outline" className="text-[10px] gap-1 py-0 h-5 font-medium">
+                <Badge
+                  variant="secondary"
+                  className="text-[10px] gap-1 py-0 h-5 font-medium bg-sidebar-accent text-sidebar-accent-foreground border-0"
+                >
                   <InfinityIcon className="h-3 w-3" aria-hidden="true" />
                   Aktif
                 </Badge>

@@ -16,6 +16,7 @@ interface CheckoutPanelProps {
   onConfirm: () => void;
   onCancel: () => void;
   isSubmitting: boolean;
+  isOnline?: boolean;
   pendingResult: SubscribeResponse | null;
   onDismissResult: () => void;
 }
@@ -45,6 +46,7 @@ export function CheckoutPanel({
   onConfirm,
   onCancel,
   isSubmitting,
+  isOnline = true,
   pendingResult,
   onDismissResult,
 }: CheckoutPanelProps) {
@@ -231,7 +233,7 @@ export function CheckoutPanel({
             <Button type="button" variant="outline" size="sm" onClick={onCancel} disabled={isSubmitting}>
               Batal
             </Button>
-            <Button type="button" size="sm" onClick={onConfirm} disabled={isSubmitting} className="gap-1.5">
+            <Button type="button" size="sm" onClick={onConfirm} disabled={isSubmitting || !isOnline} className="gap-1.5">
               {isSubmitting ? "Membuat Invoice..." : "Buat Invoice & Lanjut Bayar"}
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
