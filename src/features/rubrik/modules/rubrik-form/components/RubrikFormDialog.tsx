@@ -55,6 +55,7 @@ interface RubrikFormDialogProps {
   initialData?: RubrikTemplate | null;
   inline?: boolean;
   presetTemplate?: RubrikPresetSeed | null;
+  onLinkKategori?: () => void;
 }
 
 export function RubrikFormDialog({
@@ -63,11 +64,13 @@ export function RubrikFormDialog({
   initialData,
   inline = false,
   presetTemplate = null,
+  onLinkKategori,
 }: RubrikFormDialogProps) {
   const isEdit = !!initialData;
   const { createMutation, updateMutation } = useRubrikMutations();
 
   const [nama, setNama] = useState("");
+  const [namaError, setNamaError] = useState<string | undefined>();
   const [tipe, setTipe] = useState<TipeRubrik>("SETORAN");
   const [isDefault, setIsDefault] = useState(false);
   const [kriteria, setKriteria] = useState<KriteriaItemFormValues[]>(DEFAULT_KRITERIA);
@@ -102,11 +105,13 @@ export function RubrikFormDialog({
       setIsDefault(false);
       setKriteria(DEFAULT_KRITERIA);
     }
+    setNamaError(undefined);
     setKriteriaError(undefined);
   }, [initialData, presetTemplate, open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setNamaError(undefined);
     setKriteriaError(undefined);
 
     const validationResult = rubrikFormSchema.safeParse({
@@ -118,7 +123,9 @@ export function RubrikFormDialog({
 
     if (!validationResult.success) {
       const issue = validationResult.error.issues[0];
-      if (issue.path.includes("kriteria")) {
+      if (issue.path.includes("nama")) {
+        setNamaError(issue.message);
+      } else if (issue.path.includes("kriteria")) {
         setKriteriaError(issue.message);
       } else {
         toast.error(issue.message);
@@ -171,7 +178,7 @@ export function RubrikFormDialog({
   };
 
   const formContent = (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="space-y-1.5">
           <Label htmlFor="rubrik-nama" className="text-xs font-medium">
@@ -181,10 +188,19 @@ export function RubrikFormDialog({
             id="rubrik-nama"
             placeholder="Misal: Rubrik Standar Ziyadah"
             value={nama}
-            onChange={(e) => setNama(e.target.value)}
+            onChange={(e) => {
+              setNama(e.target.value);
+              if (namaError) setNamaError(undefined);
+            }}
+            aria-invalid={Boolean(namaError)}
+            aria-describedby={namaError ? "rubrik-nama-error" : undefined}
             className="h-9 text-sm"
-            required
           />
+          {namaError && (
+            <p id="rubrik-nama-error" role="alert" className="text-xs text-destructive">
+              {namaError}
+            </p>
+          )}
         </div>
 
         <div className="space-y-1.5">
@@ -231,19 +247,36 @@ export function RubrikFormDialog({
         />
       </div>
 
-      <div className="pt-4 border-t flex items-center justify-end gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => onOpenChange(false)}
-          disabled={isSubmitting}
-        >
-          Batal
-        </Button>
-        <Button type="submit" size="sm" disabled={isSubmitting}>
-          {isSubmitting ? "Menyimpan..." : isEdit ? "Perbarui Rubrik" : "Simpan Rubrik"}
-        </Button>
+      <div className="pt-4 border-t border-border flex flex-wrap items-center justify-between gap-2">
+        <div>
+          {onLinkKategori && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onLinkKategori}
+              disabled={isSubmitting}
+              className="h-9 text-xs"
+            >
+              Tautkan Kategori
+            </Button>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onOpenChange(false)}
+            disabled={isSubmitting}
+            className="h-9"
+          >
+            Batal
+          </Button>
+          <Button type="submit" size="sm" disabled={isSubmitting} className="h-9">
+            {isSubmitting ? "Menyimpan..." : isEdit ? "Simpan Rubrik" : "Simpan Rubrik"}
+          </Button>
+        </div>
       </div>
     </form>
   );
@@ -251,18 +284,18 @@ export function RubrikFormDialog({
   if (inline) {
     if (!open) return null;
     return (
-      <Card className="shadow-sm border bg-card">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">
-            {isEdit ? `Edit Template Rubrik: ${initialData.nama}` : "Tambah Template Rubrik Baru"}
-          </CardTitle>
-          <CardDescription className="text-xs">
+      <Card className="shadow-sm border border-border bg-card">
+        <CardHeader className="pb-3 border-b border-border">
+          <CardTitle className="text-base font-semibold">
             {isEdit
-              ? "Perbarui parameter penilaian dan bobot kriteria pada template rubrik ini."
-              : "Tentukan nama, peruntukan, serta bobot kriteria (total 100%) untuk evaluasi setoran atau ujian."}
+              ? `Editor Kriteria — ${initialData.nama}`
+              : "Tambah Template Rubrik Baru"}
+          </CardTitle>
+          <CardDescription className="text-xs max-w-[65ch]">
+            Pastikan total bobot seluruh kriteria berjumlah tepat 100% agar nilai akhir terhitung akurat.
           </CardDescription>
         </CardHeader>
-        <CardContent>{formContent}</CardContent>
+        <CardContent className="pt-4">{formContent}</CardContent>
       </Card>
     );
   }

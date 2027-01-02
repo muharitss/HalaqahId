@@ -1,13 +1,13 @@
-import { Checkbox } from "@/components/ui/checkbox";
+import { cn } from "@/lib/utils";
 
 const HARI_OPTIONS = [
-  { value: 1, label: "Senin" },
-  { value: 2, label: "Selasa" },
-  { value: 3, label: "Rabu" },
-  { value: 4, label: "Kamis" },
-  { value: 5, label: "Jumat" },
-  { value: 6, label: "Sabtu" },
-  { value: 7, label: "Ahad" },
+  { value: 1, short: "Sen", full: "Senin" },
+  { value: 2, short: "Sel", full: "Selasa" },
+  { value: 3, short: "Rab", full: "Rabu" },
+  { value: 4, short: "Kam", full: "Kamis" },
+  { value: 5, short: "Jum", full: "Jumat" },
+  { value: 6, short: "Sab", full: "Sabtu" },
+  { value: 7, short: "Ahd", full: "Ahad" },
 ] as const;
 
 const PRESET_HARI = [
@@ -23,11 +23,11 @@ interface HariAktifPickerProps {
 export function HariAktifPicker({ value, onChange }: HariAktifPickerProps) {
   const selected = value ?? [];
 
-  const handleCheckedChange = (day: number, checked: boolean) => {
-    if (checked) {
-      onChange([...selected, day].sort((a, b) => a - b));
-    } else {
+  const toggleDay = (day: number) => {
+    if (selected.includes(day)) {
       onChange(selected.filter((d) => d !== day));
+    } else {
+      onChange([...selected, day].sort((a, b) => a - b));
     }
   };
 
@@ -37,37 +37,49 @@ export function HariAktifPicker({ value, onChange }: HariAktifPickerProps) {
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <label className="text-sm font-medium">Hari Setoran Aktif <span className="text-red-500">*</span></label>
-        <div className="flex gap-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-foreground">
+          Hari Aktif <span className="text-destructive">*</span>
+        </span>
+        <div className="flex gap-1.5 flex-wrap">
           {PRESET_HARI.map((preset) => (
             <button
               key={preset.label}
               type="button"
               onClick={() => applyPreset(preset.days)}
-              className="text-[11px] px-2 py-0.5 rounded border border-dashed border-primary/40 text-primary hover:bg-primary/5 transition-colors"
+              className="text-[11px] px-2 py-0.5 rounded-full border border-border bg-muted/40 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
             >
               {preset.label} ({preset.desc})
             </button>
           ))}
         </div>
       </div>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 border rounded-md p-3">
-        {HARI_OPTIONS.map((h) => (
-          <div key={h.value} className="flex items-center space-x-2">
-            <Checkbox
-              id={`hari-${h.value}`}
-              checked={selected.includes(h.value)}
-              onCheckedChange={(checked) => handleCheckedChange(h.value, !!checked)}
-            />
-            <label
-              htmlFor={`hari-${h.value}`}
-              className="font-normal cursor-pointer text-sm select-none"
+
+      <div
+        role="group"
+        aria-label="Pilih hari setoran aktif"
+        className="grid grid-cols-7 gap-1.5"
+      >
+        {HARI_OPTIONS.map((h) => {
+          const isSelected = selected.includes(h.value);
+          return (
+            <button
+              key={h.value}
+              type="button"
+              aria-pressed={isSelected}
+              aria-label={h.full}
+              onClick={() => toggleDay(h.value)}
+              className={cn(
+                "h-9 rounded-md border text-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                isSelected
+                  ? "bg-sidebar-accent text-sidebar-accent-foreground border-primary/50 font-semibold"
+                  : "bg-background text-muted-foreground border-border hover:bg-muted/50 hover:text-foreground font-medium"
+              )}
             >
-              {h.label}
-            </label>
-          </div>
-        ))}
+              {h.short}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

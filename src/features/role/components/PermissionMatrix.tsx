@@ -104,6 +104,7 @@ export function PermissionMatrix({
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
               placeholder="Cari modul atau kode izin..."
+              aria-label="Cari modul atau kode izin"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-8 h-8 text-xs bg-card"
@@ -111,7 +112,7 @@ export function PermissionMatrix({
           </div>
 
           <div className="flex items-center gap-2 flex-wrap justify-between sm:justify-end">
-            <span className="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold bg-[#e2f6d4] text-[#336400] dark:bg-emerald-950/60 dark:text-emerald-300 tabular-nums">
+            <span className="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold bg-sidebar-accent text-sidebar-accent-foreground tabular-nums">
               {selectedCodes.length} / {totalPossible} izin aktif
             </span>
 
@@ -145,7 +146,7 @@ export function PermissionMatrix({
         {/* Matrix Grid */}
         <div className="bg-card divide-y divide-border">
           {/* Header Row */}
-          <div className="hidden lg:grid grid-cols-12 gap-3 px-4 py-2.5 bg-muted/35 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-border">
+          <div className="hidden lg:grid grid-cols-12 gap-3 px-4 py-2.5 bg-muted/35 text-xs font-semibold text-muted-foreground border-b border-border">
             <div className="col-span-3">Modul &amp; Fitur</div>
             <div className="col-span-9 grid grid-cols-5 gap-2">
               {ACTION_COLUMNS.map((col) => (
@@ -250,7 +251,7 @@ export function PermissionMatrix({
                                       "flex items-start gap-1.5 px-1.5 py-1 rounded text-[11px] leading-tight transition-colors select-none",
                                       readOnly ? "cursor-default" : "cursor-pointer",
                                       isChecked
-                                        ? "bg-[#e2f6d4]/80 text-[#336400] dark:bg-emerald-950/60 dark:text-emerald-300 font-medium"
+                                        ? "bg-sidebar-accent/80 text-sidebar-accent-foreground font-medium"
                                         : "text-muted-foreground hover:text-foreground hover:bg-muted/50"
                                     )}
                                   >

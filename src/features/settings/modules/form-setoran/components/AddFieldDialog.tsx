@@ -20,6 +20,11 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import type { CustomField } from "../types/form-setoran.types";
+import {
+  normalizeFieldId,
+  type CustomFieldValidationErrors,
+} from "../utils/formSetoranUtils";
 
 interface AddFieldDialogProps {
   isAddOpen: boolean;
@@ -28,13 +33,15 @@ interface AddFieldDialogProps {
   setNewFieldLabel: (val: string) => void;
   newFieldId: string;
   setNewFieldId: (val: string) => void;
-  newFieldType: "text" | "number" | "select" | "boolean";
-  setNewFieldType: (val: "text" | "number" | "select" | "boolean") => void;
+  newFieldType: CustomField["type"];
+  setNewFieldType: (val: CustomField["type"]) => void;
   newFieldOptionsString: string;
   setNewFieldOptionsString: (val: string) => void;
   newFieldRequired: boolean;
   setNewFieldRequired: (val: boolean) => void;
-  handleAddField: () => void;
+  fieldErrors: CustomFieldValidationErrors;
+  clearFieldError: (key: keyof CustomFieldValidationErrors) => void;
+  handleAddField: () => boolean;
 }
 
 export function AddFieldDialog({
@@ -50,6 +57,8 @@ export function AddFieldDialog({
   setNewFieldOptionsString,
   newFieldRequired,
   setNewFieldRequired,
+  fieldErrors,
+  clearFieldError,
   handleAddField,
 }: AddFieldDialogProps) {
   const [isIdManuallyEdited, setIsIdManuallyEdited] = useState(false);
@@ -60,128 +69,185 @@ export function AddFieldDialog({
     }
   }, [isAddOpen]);
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    handleAddField();
+  };
+
   return (
     <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-1">
-          <Plus size={14} />
+        <Button type="button" size="sm" className="h-9 gap-1.5 shrink-0">
+          <Plus className="h-4 w-4" aria-hidden="true" />
           Tambah Field
         </Button>
       </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Tambah Field Kustom Baru</DialogTitle>
-          <DialogDescription>
-            Tambahkan kolom input kustom baru ke dalam formulir setoran.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogContent className="sm:max-w-[460px]">
+        <form onSubmit={handleSubmit} noValidate>
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold">
+              Tambah Field Kustom Baru
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Tambahkan kolom input kustom baru ke dalam formulir setoran muhafiz.
+            </DialogDescription>
+          </DialogHeader>
 
-        <div className="space-y-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="field-label">Label Field (Bahasa Indonesia)</Label>
-            <Input
-              id="field-label"
-              placeholder="Contoh: Status Lancar, Jumlah Salah"
-              value={newFieldLabel}
-              onChange={(e) => {
-                const value = e.target.value;
-                setNewFieldLabel(value);
-                if (!isIdManuallyEdited) {
-                  setNewFieldId(
-                    value
-                      .toLowerCase()
-                      .replace(/[^a-z0-9_]/g, "_")
-                      .replace(/_+/g, "_")
-                      .replace(/^_+|_+$/g, ""),
-                  );
-                }
-              }}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="field-id">
-              ID / Key Field (Unik, huruf kecil & underscore saja)
-            </Label>
-            <Input
-              id="field-id"
-              placeholder="Contoh: status_lancar, jumlah_salah"
-              value={newFieldId}
-              onChange={(e) => {
-                setIsIdManuallyEdited(true);
-                setNewFieldId(e.target.value);
-              }}
-            />
-            <p className="text-[10px] text-muted-foreground flex items-center gap-1">
-              <HelpCircle size={10} />
-              Digunakan sebagai kunci penyimpanan di database.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="field-type">Tipe Input / Kontrol Form</Label>
-            <Select
-              value={newFieldType}
-              onValueChange={(val: any) => setNewFieldType(val)}
-            >
-              <SelectTrigger id="field-type">
-                <SelectValue placeholder="Pilih tipe..." />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="text">Teks Bebas (Satu Baris)</SelectItem>
-                <SelectItem value="number">
-                  Angka / Numerik (seperti Taqwim)
-                </SelectItem>
-                <SelectItem value="select">
-                  Pilihan Ganda (Dropdown Select)
-                </SelectItem>
-                <SelectItem value="boolean">
-                  Konfirmasi Checkbox (Ya/Tidak)
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {newFieldType === "select" && (
-            <div className="space-y-2 animate-in slide-in-from-top duration-300">
-              <Label htmlFor="field-options">
-                Pilihan Opsi (Pisahkan dengan koma)
+          <div className="space-y-4 py-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="field-label" className="text-xs font-semibold">
+                Label Field <span className="text-destructive">*</span>
               </Label>
               <Input
-                id="field-options"
-                placeholder="Contoh: Lanjut, Ulang, Lancar Sekali"
-                value={newFieldOptionsString}
-                onChange={(e) => setNewFieldOptionsString(e.target.value)}
+                id="field-label"
+                placeholder="Contoh: Kualitas Tajwid, Buku Mutaba'ah"
+                value={newFieldLabel}
+                maxLength={80}
+                aria-invalid={Boolean(fieldErrors.label)}
+                aria-describedby={fieldErrors.label ? "field-label-error" : undefined}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setNewFieldLabel(value);
+                  if (fieldErrors.label) clearFieldError("label");
+                  if (!isIdManuallyEdited) {
+                    setNewFieldId(normalizeFieldId(value));
+                    if (fieldErrors.id) clearFieldError("id");
+                  }
+                }}
+                className="h-9 text-sm"
               />
-              <p className="text-[10px] text-muted-foreground">
-                Masukkan opsi yang ingin ditampilkan pada pilihan dropdown.
-              </p>
+              {fieldErrors.label && (
+                <p id="field-label-error" role="alert" className="text-xs text-destructive">
+                  {fieldErrors.label}
+                </p>
+              )}
             </div>
-          )}
 
-          <div className="flex items-center space-x-2 pt-2">
-            <Checkbox
-              id="field-required"
-              checked={newFieldRequired}
-              onCheckedChange={(checked: boolean) =>
-                setNewFieldRequired(checked)
-              }
-            />
-            <Label
-              htmlFor="field-required"
-              className="text-xs font-normal cursor-pointer select-none"
-            >
-              Wajib diisi oleh Muhafiz (Required field)
-            </Label>
+            <div className="space-y-1.5">
+              <Label htmlFor="field-id" className="text-xs font-semibold">
+                ID / Key Field <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="field-id"
+                placeholder="Contoh: kualitas_tajwid"
+                value={newFieldId}
+                maxLength={64}
+                aria-invalid={Boolean(fieldErrors.id)}
+                aria-describedby={fieldErrors.id ? "field-id-error" : "field-id-hint"}
+                onChange={(e) => {
+                  setIsIdManuallyEdited(true);
+                  setNewFieldId(e.target.value);
+                  if (fieldErrors.id) clearFieldError("id");
+                }}
+                className="h-9 text-sm font-mono"
+              />
+              {fieldErrors.id ? (
+                <p id="field-id-error" role="alert" className="text-xs text-destructive">
+                  {fieldErrors.id}
+                </p>
+              ) : (
+                <p
+                  id="field-id-hint"
+                  className="text-[11px] text-muted-foreground flex items-center gap-1"
+                >
+                  <HelpCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                  Kunci penyimpanan di database (huruf kecil, angka, underscore).
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="field-type" className="text-xs font-semibold">
+                Tipe Input
+              </Label>
+              <Select
+                value={newFieldType}
+                onValueChange={(val) => {
+                  setNewFieldType(val as CustomField["type"]);
+                  if (fieldErrors.options) clearFieldError("options");
+                }}
+              >
+                <SelectTrigger id="field-type" className="h-9 text-xs">
+                  <SelectValue placeholder="Pilih tipe..." />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="text" className="text-xs">
+                    Teks Bebas (Satu Baris)
+                  </SelectItem>
+                  <SelectItem value="number" className="text-xs">
+                    Angka / Numerik
+                  </SelectItem>
+                  <SelectItem value="select" className="text-xs">
+                    Pilihan (Dropdown Select)
+                  </SelectItem>
+                  <SelectItem value="boolean" className="text-xs">
+                    Checkbox (Ya / Tidak)
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {newFieldType === "select" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="field-options" className="text-xs font-semibold">
+                  Pilihan Opsi <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="field-options"
+                  placeholder="Contoh: Mumtaz, Jayyid Jiddan, Jayyid, Maqbul"
+                  value={newFieldOptionsString}
+                  aria-invalid={Boolean(fieldErrors.options)}
+                  aria-describedby={
+                    fieldErrors.options ? "field-options-error" : "field-options-hint"
+                  }
+                  onChange={(e) => {
+                    setNewFieldOptionsString(e.target.value);
+                    if (fieldErrors.options) clearFieldError("options");
+                  }}
+                  className="h-9 text-sm"
+                />
+                {fieldErrors.options ? (
+                  <p id="field-options-error" role="alert" className="text-xs text-destructive">
+                    {fieldErrors.options}
+                  </p>
+                ) : (
+                  <p id="field-options-hint" className="text-[11px] text-muted-foreground">
+                    Pisahkan setiap pilihan dropdown dengan tanda koma.
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center space-x-2 pt-1">
+              <Checkbox
+                id="field-required"
+                checked={newFieldRequired}
+                onCheckedChange={(checked) => setNewFieldRequired(checked === true)}
+              />
+              <Label
+                htmlFor="field-required"
+                className="text-xs font-normal cursor-pointer select-none"
+              >
+                Wajib diisi oleh Muhafiz
+              </Label>
+            </div>
           </div>
-        </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setIsAddOpen(false)}>
-            Batal
-          </Button>
-          <Button onClick={handleAddField}>Tambahkan</Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsAddOpen(false)}
+              className="h-9"
+            >
+              Batal
+            </Button>
+            <Button type="submit" size="sm" className="h-9">
+              Tambahkan Field
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

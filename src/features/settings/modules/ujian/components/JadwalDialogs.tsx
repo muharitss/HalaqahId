@@ -124,7 +124,7 @@ export function JadwalDialogs({
       <Dialog open={isJadwalModalOpen} onOpenChange={setIsJadwalModalOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm font-extrabold flex items-center gap-2">
+            <DialogTitle className="text-sm font-bold flex items-center gap-2">
               <CalendarIcon className="h-4.5 w-4.5 text-primary" />
               Jadwalkan Ujian Baru
             </DialogTitle>
@@ -267,17 +267,18 @@ export function JadwalDialogs({
       <Dialog open={isEditJadwalOpen} onOpenChange={setIsEditJadwalOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm font-extrabold flex items-center justify-between">
+            <DialogTitle className="text-sm font-bold flex items-center justify-between gap-2">
               <span>Detail Pelaksanaan Ujian</span>
               <Badge
-                className={`text-[9px] font-black uppercase ${
+                variant="outline"
+                className={`rounded-full text-[11px] font-semibold ${
                   jadwalStatus === "AKTIF"
-                    ? "bg-green-500/10 text-green-700 dark:text-green-400 border-green-200"
+                    ? "bg-sidebar-accent text-sidebar-accent-foreground border-transparent"
                     : jadwalStatus === "SELESAI"
-                      ? "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-200"
+                      ? "bg-blue-500/10 text-blue-800 dark:text-blue-300 border-blue-500/25"
                       : jadwalStatus === "DIBATALKAN"
-                        ? "bg-red-500/10 text-red-700 dark:text-red-400 border-red-200"
-                        : "bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border-yellow-200"
+                        ? "bg-destructive/10 text-destructive border-destructive/25"
+                        : "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/25"
                 }`}
               >
                 {jadwalStatus}
@@ -416,18 +417,21 @@ export function JadwalDialogs({
             {/* Locked Snapshot Feature Action */}
             <div className="bg-muted/30 border border-dashed rounded-lg p-3 flex items-center justify-between gap-4 mt-2">
               <div className="space-y-0.5">
-                <span className="text-[10px] font-bold text-foreground block">
+                <span className="text-xs font-semibold text-foreground block">
                   Snapshot Materi Hafalan
                 </span>
-                <span className="text-[9px] text-muted-foreground block leading-normal">
+                <span className="text-[11px] text-muted-foreground block leading-normal">
                   {isSnapshotLocked
                     ? "Snapshot materi untuk jadwal ini sudah dikunci permanen."
                     : "Kunci rentang ayat & statistik setoran santri untuk periode ini sekarang."}
                 </span>
               </div>
               {isSnapshotLocked ? (
-                <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 text-[10px] font-bold gap-1 shrink-0">
-                  <CheckCircle2 className="h-3 w-3" />
+                <Badge
+                  variant="outline"
+                  className="rounded-full bg-sidebar-accent text-sidebar-accent-foreground border-transparent text-[11px] font-medium gap-1 shrink-0"
+                >
+                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                   Terkunci
                 </Badge>
               ) : (
@@ -437,9 +441,9 @@ export function JadwalDialogs({
                   size="sm"
                   onClick={handleLockSnapshot}
                   disabled={isLockingSnapshot}
-                  className="h-7.5 px-3 text-[10px] font-black text-primary gap-1 border-primary/20 hover:border-primary/40 shrink-0"
+                  className="h-8 px-3 text-xs font-semibold text-primary gap-1 border-primary/30 hover:border-primary/50 shrink-0"
                 >
-                  <Lock className="h-3 w-3" />
+                  <Lock className="h-3 w-3" aria-hidden="true" />
                   {isLockingSnapshot ? "Mengunci..." : "Kunci"}
                 </Button>
               )}

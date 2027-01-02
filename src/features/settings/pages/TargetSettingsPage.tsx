@@ -1,5 +1,6 @@
-import { Plus, ChevronLeft, Loader2 } from "lucide-react";
+import { ArrowLeft, BookOpen, Loader2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,33 +37,48 @@ export default function TargetSettingsPage() {
   } = useTargetSettings();
 
   return (
-    <div className="w-full space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+    <div className="w-full space-y-6 text-left pb-20 md:pb-12">
+      {/* Unified Settings Shell Header (Artboard 16) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <Button
+            type="button"
             variant="outline"
             size="icon"
             onClick={() => navigate("/kepala-muhafidz/settings")}
-            className="rounded-full h-9 w-9 shrink-0"
+            className="rounded-xl h-9 w-9 shrink-0 bg-card hover:bg-muted shadow-xs"
+            title="Kembali ke Pengaturan"
+            aria-label="Kembali ke Pengaturan"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </Button>
-          <div>
-            <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0">
-              Target Setoran
-            </h3>
-            <p className="text-sm text-muted-foreground mt-1 mb-0">
-              Atur target capaian hafalan kurikulum tahfiz untuk santri.
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0">
+                Target Setoran
+              </h1>
+              <Badge
+                variant="outline"
+                className="rounded-full text-[11px] font-medium bg-sidebar-accent text-sidebar-accent-foreground border-transparent"
+              >
+                Fitur Aktif
+              </Badge>
+            </div>
+            <p className="text-sm text-muted-foreground mt-1 mb-0 max-w-[65ch]">
+              Kelola target capaian setoran harian atau mingguan, hari aktif halaqah, dan arah hafalan per kategori.
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <Button onClick={openCreate} size="sm" className="shadow-sm">
-            <Plus className="h-4 w-4 mr-2" />
-            Tambah Target
-          </Button>
-        </div>
+
+        <Button
+          type="button"
+          onClick={openCreate}
+          size="sm"
+          className="h-9 gap-1.5 self-start sm:self-center shrink-0"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Tambah Target
+        </Button>
       </div>
 
       {/* Target List Component */}
@@ -74,6 +90,21 @@ export default function TargetSettingsPage() {
         openEdit={openEdit}
         setDeletingTarget={setDeletingTarget}
       />
+
+      {/* Info Box Standar Mushaf (tanpa emoji — ikon Lucide BookOpen) */}
+      <div className="rounded-xl border border-border bg-muted/40 p-4 flex items-start gap-3">
+        <div className="h-7 w-7 rounded-full bg-sidebar-accent text-sidebar-accent-foreground flex items-center justify-center shrink-0 mt-0.5">
+          <BookOpen className="h-4 w-4" aria-hidden="true" />
+        </div>
+        <div className="space-y-0.5 text-xs min-w-0">
+          <p className="font-semibold text-foreground">
+            Standar Mushaf: 15 Baris / Halaman
+          </p>
+          <p className="text-muted-foreground leading-relaxed max-w-[65ch]">
+            Kalkulasi capaian memakai standar mushaf Madinah (15 baris/halaman, 20 halaman/juz) secara konsisten.
+          </p>
+        </div>
+      </div>
 
       {/* Target Form Dialog Component */}
       <TargetDialog
@@ -88,12 +119,6 @@ export default function TargetSettingsPage() {
         handleSubmit={handleSubmit}
       />
 
-      {/* Info Box */}
-      <div className="rounded-xl border border-dashed bg-muted/30 p-4 text-sm text-muted-foreground space-y-1">
-        <p className="font-semibold text-foreground">📐 Standar Mushaf: 15 Baris/Halaman</p>
-        <p>Sistem menggunakan standar mushaf pojok (Madinah) Indonesia — 15 baris per halaman, 20 halaman per juz. Semua kalkulasi capaian menggunakan standar ini secara konsisten.</p>
-      </div>
-
       {/* Delete Confirmation */}
       <AlertDialog
         open={!!deletingTarget}
@@ -105,10 +130,14 @@ export default function TargetSettingsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Hapus Target?</AlertDialogTitle>
             <AlertDialogDescription>
-              Target <strong>&quot;{deletingTarget?.nama_target}&quot;</strong> akan dihapus. Santri yang
-              menggunakan target ini akan menjadi tidak memiliki target (status Bebas).
-              <br /><br />
-              Tindakan ini tidak dapat dibatalkan, tetapi riwayat setoran santri tetap aman.
+              Target{" "}
+              <strong>&quot;{deletingTarget?.nama_target}&quot;</strong> akan
+              dihapus. Santri yang menggunakan target ini akan menjadi tidak
+              memiliki target (status Bebas).
+              <br />
+              <br />
+              Tindakan ini tidak dapat dibatalkan, tetapi riwayat setoran santri
+              tetap aman.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -121,7 +150,9 @@ export default function TargetSettingsPage() {
               }}
               className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
             >
-              {isDeleting && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              {isDeleting && (
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" aria-hidden="true" />
+              )}
               Hapus Target
             </AlertDialogAction>
           </AlertDialogFooter>

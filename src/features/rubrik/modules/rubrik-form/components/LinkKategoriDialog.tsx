@@ -96,7 +96,9 @@ export function LinkKategoriDialog({
               <label
                 key={kat.id_kategori}
                 className={`flex items-center justify-between p-3 border rounded-lg transition-colors gap-3 ${
-                  isLinked ? "bg-muted/50 border-foreground/30" : "bg-background hover:bg-muted/20"
+                  isLinked
+                    ? "bg-sidebar-accent/45 border-primary/40"
+                    : "bg-background border-border hover:bg-muted/30"
                 } ${isBusy ? "opacity-70 cursor-wait" : "cursor-pointer"}`}
               >
                 <div className="flex items-start gap-2.5 min-w-0">
@@ -114,7 +116,14 @@ export function LinkKategoriDialog({
                   </div>
                 </div>
 
-                <Badge variant={isLinked ? "default" : "outline"} className="text-[10px] shrink-0">
+                <Badge
+                  variant={isLinked ? "outline" : "secondary"}
+                  className={`rounded-full text-[11px] font-medium shrink-0 ${
+                    isLinked
+                      ? "bg-sidebar-accent text-sidebar-accent-foreground border-transparent"
+                      : "text-muted-foreground"
+                  }`}
+                >
                   {isLinked ? "Tertaut" : "Belum"}
                 </Badge>
               </label>

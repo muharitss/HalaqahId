@@ -1,4 +1,5 @@
-import { Lock, XCircle } from "lucide-react";
+import { useState, useEffect } from "react";
+import { Loader2, Lock, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,12 +21,23 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   JENIS_KATEGORI_OPTIONS,
   JENIS_KONTEN_OPTIONS,
   type JenisKategoriSetoran,
   type JenisKontenSetoran,
   type KategoriSetoran,
 } from "../types/kategori.types";
+import { isKategoriLocked, validateKategoriInput } from "../utils/kategoriUtils";
 
 interface KategoriDialogsProps {
   isCreateOpen: boolean;
@@ -66,6 +78,8 @@ function KategoriFormFields({
   perluValidasiUrutan,
   setPerluValidasiUrutan,
   lockJenisKonten = false,
+  errors,
+  onClearError,
 }: {
   prefix: "create" | "edit";
   namaKategori: string;
@@ -79,30 +93,47 @@ function KategoriFormFields({
   perluValidasiUrutan: boolean;
   setPerluValidasiUrutan: (val: boolean) => void;
   lockJenisKonten?: boolean;
+  errors: { namaError?: string; deskripsiError?: string };
+  onClearError: (field: "namaError" | "deskripsiError") => void;
 }) {
   const isQuran = jenisKonten === "QURAN";
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-4">
       <div className="space-y-1.5">
         <Label htmlFor={`${prefix}-nama`} className="text-xs font-semibold">
-          Nama Kategori
+          Nama Kategori <span className="text-destructive">*</span>
         </Label>
         <Input
           id={`${prefix}-nama`}
           value={namaKategori}
-          onChange={(e) => setNamaKategori(e.target.value)}
-          placeholder="Contoh: Ziyadah Harian, Setoran Hadits Arbain"
+          onChange={(e) => {
+            setNamaKategori(e.target.value);
+            if (errors.namaError) onClearError("namaError");
+          }}
+          placeholder="Contoh: Setoran Ziyadah Harian"
           className="h-9 text-sm"
-          required
+          maxLength={100}
+          aria-invalid={Boolean(errors.namaError)}
+          aria-describedby={errors.namaError ? `${prefix}-nama-error` : undefined}
         />
+        {errors.namaError && (
+          <p id={`${prefix}-nama-error`} role="alert" className="text-xs text-destructive">
+            {errors.namaError}
+          </p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div className="space-y-1.5">
-          <Label htmlFor={`${prefix}-konten`} className="text-xs font-semibold flex items-center gap-1">
+          <Label
+            htmlFor={`${prefix}-konten`}
+            className="text-xs font-semibold flex items-center gap-1"
+          >
             Jenis Konten
-            {lockJenisKonten ? <Lock className="h-3 w-3 text-muted-foreground" /> : null}
+            {lockJenisKonten ? (
+              <Lock className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+            ) : null}
           </Label>
           <Select
             value={jenisKonten}
@@ -121,7 +152,7 @@ function KategoriFormFields({
             </SelectContent>
           </Select>
           {lockJenisKonten ? (
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-[11px] text-muted-foreground">
               Terkunci karena kategori sudah memiliki data setoran aktif.
             </p>
           ) : null}
@@ -150,24 +181,40 @@ function KategoriFormFields({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor={`${prefix}-deskripsi`} className="text-xs font-semibold">
-          Deskripsi (Opsional)
-        </Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor={`${prefix}-deskripsi`} className="text-xs font-semibold">
+            Deskripsi (Opsional)
+          </Label>
+          <span className="text-[11px] text-muted-foreground tabular-nums">
+            {deskripsi.length}/300
+          </span>
+        </div>
         <Textarea
           id={`${prefix}-deskripsi`}
           value={deskripsi}
-          onChange={(e) => setDeskripsi(e.target.value)}
-          placeholder="Keterangan singkat mengenai kategori ini..."
-          className="text-sm min-h-[72px]"
+          onChange={(e) => {
+            setDeskripsi(e.target.value);
+            if (errors.deskripsiError) onClearError("deskripsiError");
+          }}
+          placeholder="Setoran hafalan baru harian santri sesuai urutan mushaf standar."
+          className="text-sm min-h-[72px] resize-none"
+          maxLength={300}
+          aria-invalid={Boolean(errors.deskripsiError)}
+          aria-describedby={errors.deskripsiError ? `${prefix}-deskripsi-error` : undefined}
         />
+        {errors.deskripsiError && (
+          <p id={`${prefix}-deskripsi-error`} role="alert" className="text-xs text-destructive">
+            {errors.deskripsiError}
+          </p>
+        )}
       </div>
 
-      <div className="flex items-start gap-2.5 pt-1 rounded-lg border border-border bg-muted/20 p-3">
+      <div className="flex items-start gap-2.5 rounded-lg border border-border bg-muted/30 p-3">
         <Checkbox
           id={`${prefix}-validasi`}
           checked={isQuran && perluValidasiUrutan}
           disabled={!isQuran}
-          onCheckedChange={(checked) => setPerluValidasiUrutan(!!checked)}
+          onCheckedChange={(checked) => setPerluValidasiUrutan(checked === true)}
           className="mt-0.5"
         />
         <div className="space-y-0.5">
@@ -175,11 +222,11 @@ function KategoriFormFields({
             htmlFor={`${prefix}-validasi`}
             className={`text-xs font-semibold block ${isQuran ? "cursor-pointer" : "text-muted-foreground"}`}
           >
-            Validasi Urutan Ayat (Sequence Validation)
+            Validasi Urutan Ayat
           </Label>
-          <span className="text-[11px] text-muted-foreground block leading-tight">
+          <span className="text-[11px] text-muted-foreground block leading-snug">
             {isQuran
-              ? "Maksimal 1 kategori Al-Quran aktif dapat menggunakan validasi berurutan (misalnya Ziyadah)."
+              ? "Pastikan ayat setoran berikutnya melanjutkan ayat terakhir santri (maksimal 1 kategori Al-Quran)."
               : "Hanya tersedia untuk kategori berjenis konten Al-Quran."}
           </span>
         </div>
@@ -213,18 +260,47 @@ export function KategoriDialogs({
   handleUpdate,
   handleDelete,
 }: KategoriDialogsProps) {
-  const isEditLocked = (selectedKategori?._count?.setoran ?? 0) > 0;
+  const isEditLocked = isKategoriLocked(selectedKategori);
+  const [errors, setErrors] = useState<{ namaError?: string; deskripsiError?: string }>({});
+
+  useEffect(() => {
+    if (!isCreateOpen && !isEditOpen) {
+      setErrors({});
+    }
+  }, [isCreateOpen, isEditOpen]);
+
+  const clearError = (field: "namaError" | "deskripsiError") => {
+    setErrors((prev) => ({ ...prev, [field]: undefined }));
+  };
+
+  const onCreateSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const validation = validateKategoriInput(namaKategori, deskripsi);
+    setErrors({ namaError: validation.namaError, deskripsiError: validation.deskripsiError });
+    if (!validation.valid) return;
+    handleCreate(e);
+  };
+
+  const onEditSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const validation = validateKategoriInput(namaKategori, deskripsi);
+    setErrors({ namaError: validation.namaError, deskripsiError: validation.deskripsiError });
+    if (!validation.valid) return;
+    handleUpdate(e);
+  };
 
   return (
     <>
-      {/* ── DIALOG: TAMBAH ── */}
+      {/* ── DIALOG: TAMBAH (Artboard 25 Modal 4) ── */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
         <DialogContent className="sm:max-w-[460px]">
-          <form onSubmit={handleCreate} className="space-y-4">
+          <form onSubmit={onCreateSubmit} className="space-y-4" noValidate>
             <DialogHeader>
-              <DialogTitle className="text-base font-bold">Tambah Kategori Setoran</DialogTitle>
+              <DialogTitle className="text-base font-bold">
+                Tambah Kategori Setoran
+              </DialogTitle>
               <DialogDescription className="text-xs">
-                Buat kategori setoran Al-Quran maupun materi non-Al-Quran (Hadits, Doa/Dzikir, Matan, atau Kustom).
+                Definisikan jenis setoran hafalan baru untuk pencatatan harian halaqah.
               </DialogDescription>
             </DialogHeader>
             <KategoriFormFields
@@ -239,6 +315,8 @@ export function KategoriDialogs({
               setDeskripsi={setDeskripsi}
               perluValidasiUrutan={perluValidasiUrutan}
               setPerluValidasiUrutan={setPerluValidasiUrutan}
+              errors={errors}
+              onClearError={clearError}
             />
             <DialogFooter className="pt-2">
               <Button
@@ -246,11 +324,20 @@ export function KategoriDialogs({
                 variant="outline"
                 size="sm"
                 onClick={() => setIsCreateOpen(false)}
+                disabled={isCreating}
                 className="text-xs h-9"
               >
                 Batal
               </Button>
-              <Button type="submit" size="sm" disabled={isCreating} className="text-xs h-9 font-semibold">
+              <Button
+                type="submit"
+                size="sm"
+                disabled={isCreating}
+                className="text-xs h-9 font-semibold"
+              >
+                {isCreating && (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                )}
                 {isCreating ? "Menyimpan..." : "Simpan Kategori"}
               </Button>
             </DialogFooter>
@@ -261,9 +348,11 @@ export function KategoriDialogs({
       {/* ── DIALOG: UBAH ── */}
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
         <DialogContent className="sm:max-w-[460px]">
-          <form onSubmit={handleUpdate} className="space-y-4">
+          <form onSubmit={onEditSubmit} className="space-y-4" noValidate>
             <DialogHeader>
-              <DialogTitle className="text-base font-bold">Ubah Kategori</DialogTitle>
+              <DialogTitle className="text-base font-bold">
+                Ubah Kategori Setoran
+              </DialogTitle>
               <DialogDescription className="text-xs">
                 Perbarui detail kategori setoran sekolah Anda.
               </DialogDescription>
@@ -281,6 +370,8 @@ export function KategoriDialogs({
               perluValidasiUrutan={perluValidasiUrutan}
               setPerluValidasiUrutan={setPerluValidasiUrutan}
               lockJenisKonten={isEditLocked}
+              errors={errors}
+              onClearError={clearError}
             />
             <DialogFooter className="pt-2">
               <Button
@@ -288,11 +379,20 @@ export function KategoriDialogs({
                 variant="outline"
                 size="sm"
                 onClick={() => setIsEditOpen(false)}
+                disabled={isUpdating}
                 className="text-xs h-9"
               >
                 Batal
               </Button>
-              <Button type="submit" size="sm" disabled={isUpdating} className="text-xs h-9 font-semibold">
+              <Button
+                type="submit"
+                size="sm"
+                disabled={isUpdating}
+                className="text-xs h-9 font-semibold"
+              >
+                {isUpdating && (
+                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                )}
                 {isUpdating ? "Menyimpan..." : "Simpan Perubahan"}
               </Button>
             </DialogFooter>
@@ -300,38 +400,57 @@ export function KategoriDialogs({
         </DialogContent>
       </Dialog>
 
-      {/* ── DIALOG: HAPUS ── */}
-      <Dialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
-        <DialogContent className="sm:max-w-[400px]">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold flex items-center gap-2 text-destructive">
-              <XCircle className="h-5 w-5" />
+      {/* ── ALERT DIALOG: HAPUS ── */}
+      <AlertDialog
+        open={isDeleteOpen}
+        onOpenChange={(open) => {
+          if (!isDeleting) setIsDeleteOpen(open);
+        }}
+      >
+        <AlertDialogContent className="sm:max-w-[420px]">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-base font-bold flex items-center gap-2 text-destructive">
+              <Trash2 className="h-5 w-5" aria-hidden="true" />
               Hapus Kategori?
-            </DialogTitle>
-            <DialogDescription className="text-xs pt-1.5 leading-relaxed">
-              Apakah Anda yakin ingin menghapus kategori <strong>&quot;{selectedKategori?.nama_kategori}&quot;</strong>?
-              <br />
-              <span className="text-muted-foreground block mt-1.5 text-[11px] bg-muted/40 p-2 rounded border border-border">
-                <strong>Catatan:</strong> Penghapusan ini bersifat aman. Riwayat setoran lama yang telah dicatat di bawah kategori ini tidak akan hilang dari database. Namun, kategori ini tidak dapat dipilih lagi untuk setoran baru.
-              </span>
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="pt-3">
-            <Button variant="outline" size="sm" onClick={() => setIsDeleteOpen(false)} className="text-xs h-9">
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="text-xs pt-1 leading-relaxed space-y-2 text-muted-foreground">
+                <p>
+                  Apakah Anda yakin ingin menghapus kategori{" "}
+                  <strong className="text-foreground">
+                    &quot;{selectedKategori?.nama_kategori}&quot;
+                  </strong>
+                  ?
+                </p>
+                <div className="text-[11px] bg-muted/40 p-2.5 rounded-lg border border-border">
+                  <strong>Catatan:</strong> Penghapusan ini bersifat aman. Riwayat
+                  setoran lama yang telah dicatat di bawah kategori ini tetap
+                  tersimpan di database, tetapi kategori ini tidak lagi muncul
+                  pada pilihan setoran baru.
+                </div>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="pt-2">
+            <AlertDialogCancel disabled={isDeleting} className="text-xs h-9">
               Batal
-            </Button>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={handleDelete}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault();
+                handleDelete();
+              }}
               disabled={isDeleting}
-              className="text-xs h-9 font-semibold"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90 text-xs h-9 font-semibold"
             >
+              {isDeleting && (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              )}
               {isDeleting ? "Menghapus..." : "Ya, Hapus"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

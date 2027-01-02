@@ -1,7 +1,8 @@
-import { Loader2, Compass } from "lucide-react";
+import { Compass } from "lucide-react";
 import { type UseFormReturn } from "react-hook-form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   Select,
@@ -76,7 +77,7 @@ export function TargetDialog({
             {editingTarget ? "Edit Target Setoran" : "Tambah Target Setoran"}
           </DialogTitle>
           <DialogDescription>
-            Buat target hafalan yang fleksibel sesuai kurikulum sekolah Anda.
+            Atur target capaian harian atau mingguan untuk kelompok halaqah.
           </DialogDescription>
         </DialogHeader>
 
@@ -88,7 +89,7 @@ export function TargetDialog({
               name="nama_target"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Nama Target <span className="text-red-500">*</span></FormLabel>
+                  <FormLabel>Nama Target <span className="text-destructive">*</span></FormLabel>
                   <FormControl>
                     <Input placeholder="Contoh: Setoran Harian 1 Halaman" {...field} />
                   </FormControl>
@@ -103,7 +104,7 @@ export function TargetDialog({
               name="id_kategori"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Kategori Setoran <span className="text-red-500">*</span></FormLabel>
+                  <FormLabel>Kategori Setoran <span className="text-destructive">*</span></FormLabel>
                   <Select
                     onValueChange={(val) => field.onChange(parseInt(val, 10))}
                     value={field.value?.toString()}
@@ -115,9 +116,9 @@ export function TargetDialog({
                     </FormControl>
                     <SelectContent>
                       {isLoadingKategori ? (
-                        <div className="flex items-center justify-center p-2 text-xs text-muted-foreground">
-                          <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                          Memuat kategori...
+                        <div className="p-2 space-y-1.5" aria-busy="true">
+                          <Skeleton className="h-7 w-full rounded" />
+                          <Skeleton className="h-7 w-full rounded" />
                         </div>
                       ) : kategoriList.length === 0 ? (
                         <div className="p-2 text-xs text-muted-foreground">
@@ -144,7 +145,7 @@ export function TargetDialog({
                 name="tipe"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Periode <span className="text-red-500">*</span></FormLabel>
+                    <FormLabel>Periode <span className="text-destructive">*</span></FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
@@ -169,7 +170,7 @@ export function TargetDialog({
                 name="satuan"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Satuan <span className="text-red-500">*</span></FormLabel>
+                    <FormLabel>Satuan <span className="text-destructive">*</span></FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
@@ -215,7 +216,7 @@ export function TargetDialog({
               name="nilai_target"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Nilai Target <span className="text-red-500">*</span></FormLabel>
+                  <FormLabel>Nilai Target <span className="text-destructive">*</span></FormLabel>
                   <FormControl>
                     <Input
                       type="number"

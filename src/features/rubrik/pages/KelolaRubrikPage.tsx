@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Card,
@@ -19,12 +19,6 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -37,12 +31,12 @@ import {
 import {
   ClipboardCheck,
   Plus,
-  MoreVertical,
-  Edit,
+  Edit2,
   Trash2,
   Layers,
   ArrowLeft,
   CheckCircle2,
+  Loader2,
 } from "lucide-react";
 import { useRubrikList } from "../api/queries/useRubrikQueries";
 import { useRubrikMutations } from "../api/mutations/useRubrikMutations";
@@ -53,6 +47,7 @@ import {
   type RubrikPresetSeed,
 } from "../modules/rubrik-form";
 import type { RubrikTemplate, TipeRubrik } from "../types";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/utils/error";
 
@@ -60,9 +55,13 @@ export function KelolaRubrikPage() {
   const navigate = useNavigate();
   const [filterTipe, setFilterTipe] = useState<TipeRubrik | "ALL">("ALL");
 
-  const { data: rubrikList = [], isLoading } = useRubrikList(
-    filterTipe === "ALL" ? undefined : filterTipe
-  );
+  const {
+    data: rubrikList = [],
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = useRubrikList(filterTipe === "ALL" ? undefined : filterTipe);
   const { removeMutation } = useRubrikMutations();
 
   const [formOpen, setFormOpen] = useState(false);
@@ -74,6 +73,19 @@ export function KelolaRubrikPage() {
   const linkingRubrik = rubrikList.find((r) => r.id_rubrik === linkingRubrikId) ?? null;
 
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const editorRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if ((formOpen || linkOpen) && editorRef.current) {
+      const prefersReduced =
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      editorRef.current.scrollIntoView({
+        behavior: prefersReduced ? "auto" : "smooth",
+        block: "nearest",
+      });
+    }
+  }, [formOpen, linkOpen, editingRubrik?.id_rubrik, linkingRubrikId]);
 
   const handleOpenCreate = (preset: RubrikPresetSeed | null = null) => {
     setLinkOpen(false);
@@ -99,6 +111,14 @@ export function KelolaRubrikPage() {
     if (!deletingId) return;
     try {
       await removeMutation.mutateAsync(deletingId);
+      if (editingRubrik?.id_rubrik === deletingId) {
+        setFormOpen(false);
+        setEditingRubrik(null);
+      }
+      if (linkingRubrikId === deletingId) {
+        setLinkOpen(false);
+        setLinkingRubrikId(null);
+      }
       toast.success("Template rubrik berhasil dihapus");
     } catch (err: unknown) {
       toast.error(getErrorMessage(err, "Gagal menghapus rubrik"));
@@ -108,103 +128,133 @@ export function KelolaRubrikPage() {
   };
 
   return (
-    <div className="w-full space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
+    <div className="w-full space-y-6 text-left pb-20 md:pb-12">
+      {/* Unified Settings Shell Header (Artboard 15) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <Button
-            variant="ghost"
+            type="button"
+            variant="outline"
             size="icon"
             onClick={() => navigate("/kepala-muhafidz/settings")}
-            className="h-9 w-9 shrink-0 mt-0.5"
-            aria-label="Kembali ke pengaturan"
+            className="rounded-xl h-9 w-9 shrink-0 bg-card hover:bg-muted shadow-xs"
+            title="Kembali ke Pengaturan"
+            aria-label="Kembali ke Pengaturan"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </Button>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Rubrik Penilaian
-            </h1>
-            <p className="text-sm text-muted-foreground mt-1 max-w-[65ch]">
-              Kelola template kriteria &amp; bobot penilaian terstandar untuk setoran harian dan ujian tahfidz.
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0">
+                Rubrik Penilaian
+              </h1>
+              <Badge
+                variant="outline"
+                className="rounded-full text-[11px] font-medium bg-sidebar-accent text-sidebar-accent-foreground border-transparent"
+              >
+                Fitur Aktif
+              </Badge>
+            </div>
+            <p className="text-sm text-muted-foreground mt-1 mb-0 max-w-[65ch]">
+              Kelola template kriteria dan bobot penilaian terstruktur untuk setoran harian dan ujian tahfidz.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-center">
-          <Button
-            onClick={() => handleOpenCreate(null)}
-            size="sm"
-            className="gap-2"
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Tambah Rubrik
-          </Button>
-        </div>
+        <Button
+          type="button"
+          onClick={() => handleOpenCreate(null)}
+          size="sm"
+          className="h-9 gap-1.5 self-start sm:self-center shrink-0"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Tambah Rubrik
+        </Button>
       </div>
 
-      {/* Inline Rubrik Editor Panel */}
-      <RubrikFormDialog
-        inline
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        initialData={editingRubrik}
-        presetTemplate={presetTemplate}
-      />
+      {/* Main Card: Daftar Template Rubrik */}
+      <Card className="shadow-sm border-border overflow-hidden">
+        <CardHeader className="py-4 px-6 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 space-y-0">
+          <div className="space-y-0.5 min-w-0">
+            <CardTitle className="text-base font-semibold">
+              Daftar Template Rubrik
+            </CardTitle>
+            <CardDescription className="text-xs max-w-[65ch]">
+              Pilih rubrik untuk mengubah kriteria penilaian atau menautkannya ke kategori setoran.
+            </CardDescription>
+          </div>
 
-      {/* Inline Link Kategori Panel */}
-      <LinkKategoriDialog
-        inline
-        open={linkOpen}
-        onOpenChange={setLinkOpen}
-        rubrik={linkingRubrik}
-      />
-
-      {/* Main Card */}
-      <Card className="shadow-sm">
-        <CardHeader className="pb-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-base">Daftar Template Rubrik</CardTitle>
-              <CardDescription className="text-xs max-w-[65ch]">
-                Rubrik aktif dapat ditautkan ke kategori setoran agar penilaian otomatis memakai bobot kriteria.
-              </CardDescription>
-            </div>
-
-            {/* Filter buttons */}
-            <div
-              role="group"
-              aria-label="Filter tipe rubrik"
-              className="flex items-center gap-1 bg-muted/60 p-1 rounded-lg self-start sm:self-auto"
-            >
-              {(["ALL", "SETORAN", "UJIAN"] as const).map((tipe) => (
+          {/* Segmented Filter */}
+          <div
+            role="group"
+            aria-label="Filter tipe rubrik"
+            className="flex items-center gap-1 bg-muted/60 border border-border p-1 rounded-lg self-start sm:self-auto shrink-0"
+          >
+            {(["ALL", "SETORAN", "UJIAN"] as const).map((tipe) => {
+              const isActive = filterTipe === tipe;
+              return (
                 <button
                   key={tipe}
                   type="button"
-                  aria-pressed={filterTipe === tipe}
+                  aria-pressed={isActive}
                   onClick={() => setFilterTipe(tipe)}
-                  className={`h-7 text-xs px-2.5 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                    filterTipe === tipe
-                      ? "bg-background text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-foreground"
-                  }`}
+                  className={cn(
+                    "h-7 text-xs px-3 rounded-md transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    isActive
+                      ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
+                      : "text-muted-foreground hover:text-foreground font-medium"
+                  )}
                 >
                   {tipe === "ALL" ? "Semua" : tipe === "SETORAN" ? "Setoran" : "Ujian"}
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
         </CardHeader>
 
-        <CardContent>
+        <CardContent className="p-0">
           {isLoading ? (
-            <div className="space-y-3 py-2">
-              <Skeleton className="h-10 w-full rounded-md" />
-              <Skeleton className="h-14 w-full rounded-md" />
-              <Skeleton className="h-14 w-full rounded-md" />
+            <div
+              className="divide-y divide-border"
+              aria-busy="true"
+              aria-label="Memuat daftar rubrik penilaian"
+            >
+              {Array.from({ length: 3 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="px-6 py-4 grid grid-cols-1 sm:grid-cols-5 gap-3 items-center"
+                >
+                  <div className="space-y-1.5">
+                    <Skeleton className="h-4 w-40 rounded" />
+                    <Skeleton className="h-3 w-24 rounded" />
+                  </div>
+                  <Skeleton className="h-5 w-16 rounded-full" />
+                  <Skeleton className="h-4 w-48 rounded" />
+                  <Skeleton className="h-5 w-24 rounded-full" />
+                  <div className="flex justify-end gap-2">
+                    <Skeleton className="h-8 w-20 rounded-md" />
+                    <Skeleton className="h-8 w-16 rounded-md" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : isError ? (
+            <div className="p-10 text-center space-y-3">
+              <p className="text-sm text-destructive font-medium">
+                Gagal memuat rubrik penilaian:{" "}
+                {getErrorMessage(error, "Terjadi kesalahan")}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void refetch()}
+              >
+                Muat Ulang
+              </Button>
             </div>
           ) : rubrikList.length === 0 ? (
-            <div className="py-12 px-4 text-center space-y-3 border border-dashed rounded-lg bg-muted/20">
+            <div className="py-12 px-6 text-center space-y-3">
               <div className="h-12 w-12 rounded-full bg-muted text-muted-foreground mx-auto flex items-center justify-center">
                 <ClipboardCheck className="h-6 w-6" aria-hidden="true" />
               </div>
@@ -218,6 +268,7 @@ export function KelolaRubrikPage() {
               </div>
               <div className="flex flex-wrap justify-center gap-2 pt-1">
                 <Button
+                  type="button"
                   size="sm"
                   onClick={() => handleOpenCreate(STANDARD_RUBRIK_TEMPLATE)}
                   className="gap-1.5 text-xs"
@@ -226,6 +277,7 @@ export function KelolaRubrikPage() {
                   Gunakan Template Standar
                 </Button>
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => handleOpenCreate(null)}
@@ -236,15 +288,25 @@ export function KelolaRubrikPage() {
               </div>
             </div>
           ) : (
-            <div className="rounded-lg border overflow-x-auto">
+            <div className="overflow-x-auto">
               <Table>
-                <TableHeader className="bg-muted/40">
+                <TableHeader className="bg-muted/35">
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="w-[260px] text-xs font-medium">Nama Rubrik</TableHead>
-                    <TableHead className="text-xs font-medium">Tipe</TableHead>
-                    <TableHead className="text-xs font-medium">Kriteria Penilaian</TableHead>
-                    <TableHead className="text-xs font-medium">Kategori Terkait</TableHead>
-                    <TableHead className="text-right text-xs font-medium">Aksi</TableHead>
+                    <TableHead className="pl-6 min-w-[230px] text-xs font-semibold">
+                      Nama Rubrik
+                    </TableHead>
+                    <TableHead className="text-xs font-semibold whitespace-nowrap">
+                      Cakupan
+                    </TableHead>
+                    <TableHead className="text-xs font-semibold min-w-[220px]">
+                      Kriteria &amp; Bobot
+                    </TableHead>
+                    <TableHead className="text-xs font-semibold min-w-[160px]">
+                      Kategori Tertaut
+                    </TableHead>
+                    <TableHead className="text-right pr-6 text-xs font-semibold whitespace-nowrap">
+                      Aksi
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -252,117 +314,121 @@ export function KelolaRubrikPage() {
                     const kriteriaSummary = (rubrik.kriteria || [])
                       .map((k) => `${k.nama} (${k.bobot}%)`)
                       .join(", ");
+                    const isEditingThis =
+                      formOpen && editingRubrik?.id_rubrik === rubrik.id_rubrik;
 
                     return (
-                      <TableRow key={rubrik.id_rubrik}>
-                        <TableCell>
-                          <div className="space-y-1">
+                      <TableRow
+                        key={rubrik.id_rubrik}
+                        className={cn(
+                          "transition-colors",
+                          isEditingThis
+                            ? "bg-sidebar-accent/35 hover:bg-sidebar-accent/45"
+                            : "hover:bg-muted/20"
+                        )}
+                      >
+                        <TableCell className="pl-6 py-3.5">
+                          <div className="space-y-0.5">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-semibold text-sm text-foreground">
                                 {rubrik.nama}
                               </span>
                               {rubrik.is_default && (
-                                <Badge variant="secondary" className="text-[10px] gap-1 py-0 h-5">
+                                <Badge
+                                  variant="outline"
+                                  className="rounded-full text-[11px] font-medium bg-sidebar-accent text-sidebar-accent-foreground border-transparent gap-1 py-0 h-5"
+                                >
                                   <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
                                   Default
                                 </Badge>
                               )}
                             </div>
-                            <div className="text-xs text-muted-foreground">
+                            <div className="text-xs text-muted-foreground tabular-nums">
                               {rubrik.kriteria?.length || 0} kriteria penilaian
                             </div>
                           </div>
                         </TableCell>
 
-                        <TableCell>
+                        <TableCell className="py-3.5 whitespace-nowrap">
                           <Badge
                             variant={rubrik.tipe === "SETORAN" ? "outline" : "secondary"}
-                            className="text-[10px]"
+                            className="rounded-full text-[11px] font-medium px-2.5"
                           >
                             {rubrik.tipe}
                           </Badge>
                         </TableCell>
 
-                        <TableCell>
+                        <TableCell className="py-3.5">
                           <div
-                            className="text-xs text-muted-foreground max-w-[280px] truncate"
+                            className="text-xs text-muted-foreground max-w-[300px] truncate"
                             title={kriteriaSummary}
                           >
                             {kriteriaSummary || "—"}
                           </div>
                         </TableCell>
 
-                        <TableCell>
-                          <div className="flex flex-wrap gap-1 max-w-[220px]">
-                            {rubrik.kategori && rubrik.kategori.length > 0 ? (
-                              rubrik.kategori.map((kat) => (
-                                <Badge
-                                  key={kat.id_kategori}
-                                  variant="outline"
-                                  className="text-[10px] px-1.5 py-0 h-5"
-                                >
-                                  {kat.nama_kategori}
-                                </Badge>
-                              ))
-                            ) : (
-                              <span className="text-xs text-muted-foreground italic">
-                                Belum ditautkan
-                              </span>
-                            )}
-                          </div>
+                        <TableCell className="py-3.5">
+                          {rubrik.tipe === "UJIAN" ? (
+                            <span className="text-xs text-muted-foreground">
+                              Dipakai di Ujian
+                            </span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1 max-w-[220px]">
+                              {rubrik.kategori && rubrik.kategori.length > 0 ? (
+                                rubrik.kategori.map((kat) => (
+                                  <Badge
+                                    key={kat.id_kategori}
+                                    variant="outline"
+                                    className="rounded-full text-[11px] font-medium px-2 py-0 h-5"
+                                  >
+                                    {kat.nama_kategori}
+                                  </Badge>
+                                ))
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  Belum ditautkan
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </TableCell>
 
-                        <TableCell className="text-right">
-                          <div className="flex items-center justify-end gap-1">
+                        <TableCell className="text-right pr-6 py-3.5 whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5">
                             {rubrik.tipe === "SETORAN" && (
                               <Button
+                                type="button"
                                 variant="outline"
                                 size="sm"
-                                className="h-8 gap-1 text-xs hidden md:flex"
+                                className="h-8 gap-1 text-xs"
+                                aria-label={`Tautkan kategori ke ${rubrik.nama}`}
                                 onClick={() => handleLinkKategori(rubrik)}
                               >
                                 <Layers className="h-3.5 w-3.5" aria-hidden="true" />
                                 Kategori
                               </Button>
                             )}
-
-                            <DropdownMenu>
-                              <DropdownMenuTrigger asChild>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8"
-                                  aria-label={`Opsi lainnya untuk ${rubrik.nama}`}
-                                >
-                                  <MoreVertical className="h-4 w-4" aria-hidden="true" />
-                                </Button>
-                              </DropdownMenuTrigger>
-                              <DropdownMenuContent align="end">
-                                {rubrik.tipe === "SETORAN" && (
-                                  <DropdownMenuItem
-                                    onClick={() => handleLinkKategori(rubrik)}
-                                    className="gap-2 cursor-pointer md:hidden"
-                                  >
-                                    <Layers className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                                    <span>Tautkan Kategori</span>
-                                  </DropdownMenuItem>
-                                )}
-                                <DropdownMenuItem
-                                  onClick={() => handleEdit(rubrik)}
-                                  className="gap-2 cursor-pointer"
-                                >
-                                  <Edit className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                                  <span>Edit Rubrik</span>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                  onClick={() => setDeletingId(rubrik.id_rubrik)}
-                                  className="gap-2 cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
-                                >
-                                  <Trash2 className="h-4 w-4 text-destructive" aria-hidden="true" />
-                                  <span>Hapus</span>
-                                </DropdownMenuItem>
-                              </DropdownMenuContent>
-                            </DropdownMenu>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-8 gap-1 text-xs"
+                              aria-label={`Ubah rubrik ${rubrik.nama}`}
+                              onClick={() => handleEdit(rubrik)}
+                            >
+                              <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              Ubah
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              aria-label={`Hapus rubrik ${rubrik.nama}`}
+                              onClick={() => setDeletingId(rubrik.id_rubrik)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
                           </div>
                         </TableCell>
                       </TableRow>
@@ -375,24 +441,60 @@ export function KelolaRubrikPage() {
         </CardContent>
       </Card>
 
+      {/* Inline Editor / Link Kategori Panels below table (Artboard 15) */}
+      <div ref={editorRef} className="space-y-6">
+        <RubrikFormDialog
+          inline
+          open={formOpen}
+          onOpenChange={setFormOpen}
+          initialData={editingRubrik}
+          presetTemplate={presetTemplate}
+          onLinkKategori={
+            editingRubrik && editingRubrik.tipe === "SETORAN"
+              ? () => handleLinkKategori(editingRubrik)
+              : undefined
+          }
+        />
+
+        <LinkKategoriDialog
+          inline
+          open={linkOpen}
+          onOpenChange={setLinkOpen}
+          rubrik={linkingRubrik}
+        />
+      </div>
+
       {/* Delete Confirmation Alert */}
       <AlertDialog
         open={!!deletingId}
-        onOpenChange={(open) => !open && setDeletingId(null)}
+        onOpenChange={(open) => {
+          if (!open && !removeMutation.isPending) setDeletingId(null);
+        }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Hapus Rubrik Penilaian?</AlertDialogTitle>
             <AlertDialogDescription>
-              Tindakan ini akan menghapus template rubrik penilaian. Jika rubrik sudah pernah digunakan dalam setoran, riwayat nilai setoran yang sudah tersimpan tidak akan hilang.
+              Tindakan ini akan menghapus template rubrik penilaian. Jika rubrik
+              sudah pernah digunakan dalam setoran, riwayat nilai setoran yang
+              sudah tersimpan tidak akan hilang.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogCancel disabled={removeMutation.isPending}>
+              Batal
+            </AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleDeleteConfirm}
+              disabled={removeMutation.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                void handleDeleteConfirm();
+              }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
+              {removeMutation.isPending && (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              )}
               Hapus
             </AlertDialogAction>
           </AlertDialogFooter>

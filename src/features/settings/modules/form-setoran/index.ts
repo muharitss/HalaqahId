@@ -6,3 +6,15 @@ export type { CustomField } from "./hooks/useFormSetoranSettings";
 export { AddFieldDialog } from "./components/AddFieldDialog";
 export { CustomFieldsList } from "./components/CustomFieldsList";
 export { FormPreviewCard } from "./components/FormPreviewCard";
+
+// Utils
+export {
+  FIELD_ID_REGEX,
+  RESERVED_FIELD_KEYS,
+  normalizeFieldId,
+  validateCustomFieldInput,
+  reorderCustomFields,
+  areCustomFieldsEqual,
+  getFieldTypeLabel,
+} from "./utils/formSetoranUtils";
+export type { CustomFieldValidationErrors } from "./utils/formSetoranUtils";

@@ -6,6 +6,12 @@ import {
   validateFormulaSyntax,
   validateFormulaVariables,
 } from "../evaluateFormula";
+import {
+  buildTemplatePreviewResult,
+  formatPredikatSummary,
+  parseUjianTabParam,
+} from "../ujianPreviewUtils";
+import type { ExamTemplate } from "@/features/setoran/api/ujian-api";
 
 describe("evaluateFormula", () => {
   it("evaluates arithmetic expressions with operator precedence", () => {
@@ -76,5 +82,67 @@ describe("evaluateFormula", () => {
         ],
       }),
     ).toBe("Lulus");
+  });
+});
+
+describe("ujianPreviewUtils", () => {
+  it("parses tab query parameter safely with fallback to templates", () => {
+    expect(parseUjianTabParam("calendar")).toBe("calendar");
+    expect(parseUjianTabParam("jadwal")).toBe("calendar");
+    expect(parseUjianTabParam("laporan")).toBe("laporan");
+    expect(parseUjianTabParam("unknown")).toBe("templates");
+    expect(parseUjianTabParam(null)).toBe("templates");
+  });
+
+  it("formats sorted predikat summary with fallback defaults", () => {
+    expect(
+      formatPredikatSummary({
+        kkm: 75,
+        predikat_rules: [
+          { min: 75, label: "Jayyid" },
+          { min: 90, label: "Mumtaz" },
+          { min: 80, label: "Jayyid Jiddan" },
+        ],
+      })
+    ).toBe("Mumtaz ≥ 90, Jayyid Jiddan ≥ 80, Jayyid ≥ 75");
+    expect(formatPredikatSummary(null, 2)).toContain("Mumtaz ≥ 90");
+  });
+
+  it("builds template formula preview score and lulus status", () => {
+    const tpl: ExamTemplate = {
+      id_template: 1,
+      id_sekolah: 1,
+      nama_template: "Ujian Pekanan",
+      jenis_ujian: "SINGLE_PASS",
+      metode_penilaian: "FORMULA",
+      input_schema: [
+        { key: "salah_tajwid", label: "Salah Tajwid", type: "COUNTER", min: 0, default: 0 },
+        { key: "salah_lancar", label: "Salah Lancar", type: "COUNTER", min: 0, default: 0 },
+      ],
+      formula_expression: "100 - (salah_tajwid * 2) - (salah_lancar * 3)",
+      aturan_kelulusan: {
+        kkm: 75,
+        predikat_rules: [
+          { min: 90, label: "Mumtaz" },
+          { min: 80, label: "Jayyid Jiddan" },
+          { min: 75, label: "Jayyid" },
+        ],
+      },
+      is_aktif: true,
+    };
+
+    expect(
+      buildTemplatePreviewResult(tpl, { salah_tajwid: 3, salah_lancar: 2 })
+    ).toEqual({
+      score: 88,
+      predikat: "Jayyid Jiddan",
+      isLulus: true,
+      kkm: 75,
+      valid: true,
+    });
+
+    expect(
+      buildTemplatePreviewResult(tpl, { salah_tajwid: 10, salah_lancar: 5 }).isLulus
+    ).toBe(false);
   });
 });

@@ -197,7 +197,7 @@ export function ExamReportView({ schedules }: ExamReportViewProps) {
             {isLoading ? (
               <Skeleton className="h-7 w-16" />
             ) : (
-              <div className="text-2xl font-bold text-emerald-600">
+              <div className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">
                 {summary?.persentase_kelulusan ?? 0}%
               </div>
             )}
@@ -216,7 +216,7 @@ export function ExamReportView({ schedules }: ExamReportViewProps) {
             {isLoading ? (
               <Skeleton className="h-7 w-16" />
             ) : (
-              <div className="text-2xl font-bold text-rose-600">
+              <div className="text-2xl font-bold text-rose-700 dark:text-rose-400">
                 {summary?.tidak_lulus ?? 0}
               </div>
             )}
@@ -370,7 +370,7 @@ export function ExamReportView({ schedules }: ExamReportViewProps) {
                         <TableCell className="text-xs text-muted-foreground">
                           {r.jadwal?.judul_jadwal || r.jadwal?.template?.nama_template || "Ujian"}
                         </TableCell>
-                        <TableCell className="text-xs text-center font-extrabold text-primary">
+                        <TableCell className="text-xs text-center font-bold tabular-nums text-primary">
                           {r.nilai_akhir ?? "—"}
                         </TableCell>
                         <TableCell className="text-xs">

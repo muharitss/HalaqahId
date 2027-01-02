@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect, useMemo, useCallback } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   type ExamTemplate,
@@ -23,14 +23,36 @@ import {
   type PredikatRule,
   type SchemaField,
 } from "../utils/evaluateFormula";
+import {
+  parseUjianTabParam,
+  type UjianSettingsTab,
+} from "../utils/ujianPreviewUtils";
 
 export type { SchemaField, PredikatRule };
 
 export function useUjianSettings() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState<"templates" | "calendar" | "laporan">("templates");
+  const activeTab: UjianSettingsTab = parseUjianTabParam(searchParams.get("tab"));
+  const setActiveTab = useCallback(
+    (tab: UjianSettingsTab) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (tab === "templates") {
+            next.delete("tab");
+          } else {
+            next.set("tab", tab);
+          }
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
   const [isCreating, setIsCreating] = useState(false);
   const [editingTemplateId, setEditingTemplateId] = useState<number | null>(null);
   const [isEditingLockedTemplate, setIsEditingLockedTemplate] = useState(false);

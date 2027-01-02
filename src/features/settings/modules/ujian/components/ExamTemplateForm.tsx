@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import {
-  ChevronLeft,
+  ArrowLeft,
   GraduationCap,
   Calendar as CalendarIcon,
   BookOpen,
@@ -159,15 +159,18 @@ export function ExamTemplateForm({
     <div className="space-y-6 max-w-6xl mx-auto animate-in fade-in duration-200">
       <div className="flex items-center gap-4 border-b pb-5">
         <Button
+          type="button"
           variant="outline"
           size="icon"
           onClick={() => {
             resetForm();
             setIsCreating(false);
           }}
-          className="rounded-full h-9 w-9 shrink-0"
+          className="rounded-xl h-9 w-9 shrink-0 bg-card hover:bg-muted shadow-xs"
+          aria-label="Kembali ke daftar templat"
+          title="Kembali ke daftar templat"
         >
-          <ChevronLeft className="h-5 w-5" />
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         </Button>
         <div className="space-y-0.5">
           <h1 className="text-xl font-bold tracking-tight">
@@ -180,8 +183,8 @@ export function ExamTemplateForm({
       </div>
 
       {locked && (
-        <Alert className="bg-amber-50 border-amber-200 text-amber-800">
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
+        <Alert className="bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/30 dark:border-amber-900/50 dark:text-amber-300">
+          <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
           <AlertDescription className="text-xs">
             Templat ini sedang digunakan oleh jadwal <strong>AKTIF/SELESAI</strong>. Hanya nama dan
             deskripsi yang dapat diubah. Untuk mengubah struktur penilaian, gunakan aksi{" "}

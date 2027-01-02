@@ -1,5 +1,7 @@
-import { useState, useMemo, useEffect, useRef } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
+  ArrowLeft,
   Edit2,
   Loader2,
   Lock,
@@ -9,6 +11,7 @@ import {
   ShieldAlert,
   Trash2,
   Users,
+  WifiOff,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,8 +34,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { UserAccessHubHeader } from "@/features/auth/components/UserAccessHubHeader";
-import { useAllUsers } from "@/features/auth/api/queries/useAllUsers";
+import { useOnlineStatus } from "@/features/settings/hooks/useOnlineStatus";
+import { useUnsavedChangesGuard } from "@/features/settings/hooks/useUnsavedChangesGuard";
 import { cn } from "@/lib/utils";
 import {
   useRoles,
@@ -45,24 +48,24 @@ import {
 import type { RoleItem } from "../types";
 import { RoleForm } from "../components/RoleForm";
 import { PermissionMatrix } from "../components/PermissionMatrix";
-
-function computeDirtyCount(saved: string[], current: string[]): number {
-  const savedSet = new Set(saved);
-  const currentSet = new Set(current);
-  let diff = 0;
-  for (const code of currentSet) {
-    if (!savedSet.has(code)) diff += 1;
-  }
-  for (const code of savedSet) {
-    if (!currentSet.has(code)) diff += 1;
-  }
-  return diff;
-}
+import {
+  computeDirtyCount,
+  filterRoles,
+  type RoleFilterType,
+} from "../utils/roleUtils";
 
 export function KelolaRolePage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const isOnline = useOnlineStatus();
+
+  const isSuperadminRoute = location.pathname.startsWith("/superadmin");
+  const backPath = isSuperadminRoute
+    ? "/superadmin/settings"
+    : "/kepala-muhafidz/settings";
+
   // Data fetching
   const { data: roles = [], isLoading, error } = useRoles();
-  const { data: usersCountData } = useAllUsers({ page: 1, limit: 1 });
 
   // Mutations
   const createRoleMutation = useCreateRole();
@@ -72,7 +75,7 @@ export function KelolaRolePage() {
 
   // Filter & Selection states
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeFilter, setActiveFilter] = useState<"all" | "system" | "custom">("all");
+  const [activeFilter, setActiveFilter] = useState<RoleFilterType>("all");
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
 
   // Dialog states
@@ -86,18 +89,10 @@ export function KelolaRolePage() {
   const syncedRoleIdRef = useRef<number | null>(null);
 
   // Filtered roles
-  const filteredRoles = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    return roles.filter((r) => {
-      if (activeFilter === "system" && !r.is_system) return false;
-      if (activeFilter === "custom" && r.is_system) return false;
-      if (!q) return true;
-      return (
-        r.nama_role.toLowerCase().includes(q) ||
-        r.kode_role.toLowerCase().includes(q)
-      );
-    });
-  }, [roles, activeFilter, searchQuery]);
+  const filteredRoles = useMemo(
+    () => filterRoles(roles, activeFilter, searchQuery),
+    [roles, activeFilter, searchQuery]
+  );
 
   // Auto-select first custom role (or first role) once loaded
   useEffect(() => {
@@ -139,14 +134,19 @@ export function KelolaRolePage() {
     }
   }, [selectedRole, rolePermissions, isLoadingPermissions]);
 
-  const handleSelectRole = (role: RoleItem) => {
-    if (role.id_role === selectedRoleId) return;
-    syncedRoleIdRef.current = null;
-    setSelectedRoleId(role.id_role);
-    const initial = role.permissions?.map((rp) => rp.permission.code) ?? [];
-    setSelectedPermissionCodes(initial);
-    setSavedPermissionCodes(initial);
-  };
+  const applySelectRoleById = useCallback(
+    (roleIdStr: string) => {
+      const targetId = Number(roleIdStr);
+      const role = roles.find((r) => r.id_role === targetId);
+      if (!role || role.id_role === selectedRoleId) return;
+      syncedRoleIdRef.current = null;
+      setSelectedRoleId(role.id_role);
+      const initial = role.permissions?.map((rp) => rp.permission.code) ?? [];
+      setSelectedPermissionCodes(initial);
+      setSavedPermissionCodes(initial);
+    },
+    [roles, selectedRoleId]
+  );
 
   const dirtyCount = useMemo(
     () => computeDirtyCount(savedPermissionCodes, selectedPermissionCodes),
@@ -156,6 +156,43 @@ export function KelolaRolePage() {
   const isReadOnlyRole = Boolean(
     selectedRole?.is_system || selectedRole?.kode_role === "SUPERADMIN"
   );
+  const isDirty = !isReadOnlyRole && dirtyCount > 0;
+
+  const handleSavePermissions = useCallback(async (): Promise<boolean> => {
+    if (!selectedRole || isReadOnlyRole || !isOnline) return false;
+    try {
+      await updateRolePermissionsMutation.mutateAsync({
+        id_role: selectedRole.id_role,
+        permissions: selectedPermissionCodes,
+      });
+      setSavedPermissionCodes(selectedPermissionCodes);
+      return true;
+    } catch {
+      // Handled in hook toast
+      return false;
+    }
+  }, [
+    selectedRole,
+    isReadOnlyRole,
+    isOnline,
+    selectedPermissionCodes,
+    updateRolePermissionsMutation,
+  ]);
+
+  const handleResetPermissions = useCallback(() => {
+    setSelectedPermissionCodes(savedPermissionCodes);
+  }, [savedPermissionCodes]);
+
+  const guard = useUnsavedChangesGuard({
+    isDirty,
+    onDiscard: handleResetPermissions,
+    onSave: handleSavePermissions,
+  });
+
+  const handleSelectRole = (role: RoleItem) => {
+    if (role.id_role === selectedRoleId) return;
+    guard.requestTabChange(String(role.id_role), applySelectRoleById);
+  };
 
   // Counts
   const totalRoles = roles.length;
@@ -208,55 +245,95 @@ export function KelolaRolePage() {
     }
   };
 
-  const handleSavePermissions = async () => {
-    if (!selectedRole || isReadOnlyRole) return;
-    try {
-      await updateRolePermissionsMutation.mutateAsync({
-        id_role: selectedRole.id_role,
-        permissions: selectedPermissionCodes,
-      });
-      setSavedPermissionCodes(selectedPermissionCodes);
-    } catch {
-      // Handled in hook toast
-    }
-  };
-
-  const handleResetPermissions = () => {
-    setSelectedPermissionCodes(savedPermissionCodes);
-  };
-
   return (
-    <div className="w-full space-y-5 pb-12 text-left">
-      {/* Shared Hub Header & Sub-View Tabs */}
-      <UserAccessHubHeader
-        activeTab="roles"
-        subtitle="Kelola peran pengguna (RBAC) dan konfigurasi matriks hak akses per modul secara langsung."
-        usersCount={usersCountData?.pagination?.total}
-        rolesCount={totalRoles}
-        actions={
+    <div className="w-full space-y-6 text-left pb-20 md:pb-12">
+      {/* Unified Settings Shell Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-1">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => navigate(backPath)}
+            className="rounded-xl h-9 w-9 shrink-0 bg-card hover:bg-muted shadow-xs"
+            title="Kembali ke Pengaturan"
+            aria-label="Kembali ke Pengaturan"
+          >
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          </Button>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0">
+                Kelola Role &amp; Perizinan (RBAC)
+              </h1>
+              <Badge
+                variant="outline"
+                className="rounded-full text-[11px] font-medium bg-muted/60 text-muted-foreground border-border"
+              >
+                Khusus Admin
+              </Badge>
+            </div>
+            <p className="text-sm text-muted-foreground mt-1 mb-0 max-w-[65ch]">
+              Kelola peran pengguna dan konfigurasi matriks hak akses per modul secara langsung.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {isSuperadminRoute && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => navigate("/superadmin/users")}
+              className="h-9 gap-1.5"
+            >
+              <Users className="h-4 w-4" aria-hidden="true" />
+              Daftar Pengguna
+            </Button>
+          )}
+          <Button
+            type="button"
             onClick={() => setIsCreateOpen(true)}
             size="sm"
-            className="h-9 gap-2"
+            className="h-9 gap-1.5"
+            disabled={!isOnline}
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4" aria-hidden="true" />
             Buat Role Kustom
           </Button>
-        }
-      />
+        </div>
+      </div>
+
+      {/* Offline Notice */}
+      {!isOnline && (
+        <div
+          role="status"
+          className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 flex items-center gap-2.5 text-xs text-amber-800 dark:text-amber-300"
+        >
+          <WifiOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            Koneksi internet terputus. Mode baca aktif — perubahan hak akses dapat disimpan saat kembali online.
+          </span>
+        </div>
+      )}
 
       {/* Error State */}
       {error ? (
-        <div className="rounded-xl border border-destructive/30 bg-red-50/50 dark:bg-red-950/30 p-8 text-center text-sm text-destructive">
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-8 text-center text-sm text-destructive">
           Gagal memuat data role. Pastikan Anda memiliki hak akses yang sesuai.
         </div>
       ) : (
         /* Master-Detail 2-Column Layout */
         <div className="grid grid-cols-1 lg:grid-cols-[336px_minmax(0,1fr)] gap-5 items-start">
           {/* Left Panel: Role List */}
-          <aside className="rounded-xl border border-border bg-card p-4 space-y-3">
+          <aside className="rounded-xl border border-border bg-card shadow-sm p-4 space-y-3">
             {/* Segmented Filter */}
-            <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-muted/50 border border-border">
+            <div
+              role="group"
+              aria-label="Filter tipe role"
+              className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-muted/50 border border-border"
+            >
               {(
                 [
                   { value: "all", label: `Semua (${totalRoles})` },
@@ -269,9 +346,10 @@ export function KelolaRolePage() {
                   <button
                     key={tab.value}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => setActiveFilter(tab.value)}
                     className={cn(
-                      "h-7 rounded-md text-[11px] transition-colors cursor-pointer whitespace-nowrap px-1.5",
+                      "h-7 rounded-md text-[11px] transition-colors cursor-pointer whitespace-nowrap px-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       active
                         ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
                         : "text-muted-foreground hover:text-foreground font-medium"
@@ -285,9 +363,14 @@ export function KelolaRolePage() {
 
             {/* Search Role */}
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground"
+                aria-hidden="true"
+              />
               <Input
+                type="search"
                 placeholder="Cari nama atau kode role..."
+                aria-label="Cari nama atau kode role"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-8 h-9 text-xs bg-background"
@@ -304,7 +387,7 @@ export function KelolaRolePage() {
               </div>
             ) : filteredRoles.length === 0 ? (
               <div className="py-8 text-center text-muted-foreground space-y-1.5">
-                <ShieldAlert className="h-7 w-7 mx-auto opacity-40" />
+                <ShieldAlert className="h-7 w-7 mx-auto opacity-40" aria-hidden="true" />
                 <p className="text-xs font-medium">Tidak ada role ditemukan</p>
               </div>
             ) : (
@@ -318,36 +401,40 @@ export function KelolaRolePage() {
                     <button
                       key={role.id_role}
                       type="button"
+                      aria-current={isSelected ? "true" : undefined}
                       onClick={() => handleSelectRole(role)}
                       className={cn(
-                        "w-full text-left rounded-lg border p-3 transition-colors cursor-pointer space-y-1",
+                        "w-full text-left rounded-lg border p-3 transition-colors cursor-pointer space-y-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         isSelected
-                          ? "bg-[#e2f6d4]/75 border-[#5ea500] dark:bg-emerald-950/50 dark:border-emerald-700"
+                          ? "bg-sidebar-accent/75 border-primary text-sidebar-accent-foreground"
                           : role.is_system
-                          ? "bg-muted/25 border-border hover:bg-muted/50"
-                          : "bg-card border-border hover:bg-muted/40"
+                            ? "bg-muted/25 border-border hover:bg-muted/50"
+                            : "bg-card border-border hover:bg-muted/40"
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span
                           className={cn(
-                            "text-[13px] font-semibold truncate",
+                            "text-[13px] truncate",
                             isSelected
-                              ? "text-[#336400] dark:text-emerald-300 font-bold"
-                              : "text-foreground"
+                              ? "text-sidebar-accent-foreground font-bold"
+                              : "text-foreground font-semibold"
                           )}
                         >
                           {role.nama_role}
                         </span>
                         {role.is_system ? (
-                          <Lock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground shrink-0">
+                            <Lock className="h-3 w-3" aria-hidden="true" />
+                            Sistem
+                          </span>
                         ) : (
                           <span
                             className={cn(
-                              "text-[11px] font-medium shrink-0",
+                              "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium shrink-0",
                               isSelected
-                                ? "text-[#336400] dark:text-emerald-300"
-                                : "text-muted-foreground"
+                                ? "bg-background/70 text-sidebar-accent-foreground"
+                                : "bg-sidebar-accent/60 text-sidebar-accent-foreground"
                             )}
                           >
                             Kustom
@@ -356,17 +443,17 @@ export function KelolaRolePage() {
                       </div>
                       <p
                         className={cn(
-                          "text-[11px] truncate",
+                          "text-[11px] truncate tabular-nums",
                           isSelected
-                            ? "text-[#336400]/90 dark:text-emerald-300/90"
+                            ? "text-sidebar-accent-foreground/90"
                             : "text-muted-foreground"
                         )}
                       >
                         <span className="font-mono">{role.kode_role}</span> ·{" "}
                         {assignedUsers} user ·{" "}
                         {role.kode_role === "SUPERADMIN"
-                          ? "Penuh"
-                          : `${permCount} izin`}
+                          ? "Akses penuh"
+                          : `${permCount} izin aktif`}
                       </p>
                     </button>
                   );
@@ -376,19 +463,19 @@ export function KelolaRolePage() {
           </aside>
 
           {/* Right Panel: Inline Permission Matrix */}
-          <section className="rounded-xl border border-border bg-card overflow-hidden min-w-0">
+          <section className="rounded-xl border border-border bg-card shadow-sm overflow-clip min-w-0">
             {isLoading ? (
               <div className="p-6 space-y-4">
-                <Skeleton className="h-10 w-64" />
-                <Skeleton className="h-64 w-full" />
+                <Skeleton className="h-10 w-64 rounded-md" />
+                <Skeleton className="h-64 w-full rounded-lg" />
               </div>
             ) : !selectedRole ? (
               <div className="p-12 text-center text-muted-foreground space-y-2">
-                <Shield className="h-10 w-10 mx-auto opacity-30" />
+                <Shield className="h-10 w-10 mx-auto opacity-30" aria-hidden="true" />
                 <p className="text-sm font-medium text-foreground">
                   Pilih role untuk mengatur hak akses
                 </p>
-                <p className="text-xs">
+                <p className="text-xs max-w-sm mx-auto">
                   Klik salah satu role di panel kiri untuk melihat atau mengubah matriks perizinan.
                 </p>
               </div>
@@ -404,10 +491,10 @@ export function KelolaRolePage() {
                       <Badge
                         variant="outline"
                         className={cn(
-                          "text-[11px] font-medium",
+                          "rounded-full text-[11px] font-medium",
                           selectedRole.is_system
-                            ? "bg-muted text-muted-foreground"
-                            : "border-[#5ea500]/60 text-[#336400] dark:text-emerald-300"
+                            ? "bg-muted text-muted-foreground border-border"
+                            : "border-primary/40 bg-sidebar-accent/70 text-sidebar-accent-foreground"
                         )}
                       >
                         {selectedRole.is_system ? "Sistem · Terkunci" : "Kustom"}
@@ -421,8 +508,8 @@ export function KelolaRolePage() {
                         </code>
                       </span>
                       <span>·</span>
-                      <span className="inline-flex items-center gap-1">
-                        <Users className="h-3.5 w-3.5" />
+                      <span className="inline-flex items-center gap-1 tabular-nums">
+                        <Users className="h-3.5 w-3.5" aria-hidden="true" />
                         {selectedRole._count?.user_roles ?? 0} pengguna terkait
                       </span>
                     </p>
@@ -435,9 +522,10 @@ export function KelolaRolePage() {
                         variant="outline"
                         size="sm"
                         onClick={() => setEditingRole(selectedRole)}
+                        disabled={!isOnline}
                         className="h-8 gap-1.5 text-xs"
                       >
-                        <Edit2 className="h-3.5 w-3.5" />
+                        <Edit2 className="h-3.5 w-3.5" aria-hidden="true" />
                         Edit Info
                       </Button>
                       <Button
@@ -445,9 +533,10 @@ export function KelolaRolePage() {
                         variant="outline"
                         size="sm"
                         onClick={() => setDeletingRole(selectedRole)}
+                        disabled={!isOnline}
                         className="h-8 gap-1.5 text-xs border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                         Hapus
                       </Button>
                     </div>
@@ -456,11 +545,34 @@ export function KelolaRolePage() {
 
                 {/* Inline Matrix Content */}
                 {isLoadingPermissions ? (
-                  <div className="flex flex-col items-center justify-center p-12 gap-3">
-                    <Loader2 className="h-7 w-7 animate-spin text-primary" />
-                    <p className="text-xs text-muted-foreground">
-                      Memuat daftar hak akses...
-                    </p>
+                  <div className="space-y-0" aria-busy="true" aria-label="Memuat daftar hak akses">
+                    <div className="px-4 py-3 border-b border-border bg-muted/35 flex items-center justify-between gap-3">
+                      <Skeleton className="h-8 w-56 rounded-md" />
+                      <div className="flex items-center gap-2">
+                        <Skeleton className="h-6 w-28 rounded-full" />
+                        <Skeleton className="h-8 w-24 rounded-md" />
+                      </div>
+                    </div>
+                    <div className="divide-y divide-border">
+                      {Array.from({ length: 5 }).map((_, idx) => (
+                        <div
+                          key={idx}
+                          className="px-4 py-3.5 grid grid-cols-1 lg:grid-cols-12 gap-3 items-center"
+                        >
+                          <div className="lg:col-span-3 space-y-1.5">
+                            <Skeleton className="h-4 w-32 rounded" />
+                            <Skeleton className="h-3 w-20 rounded" />
+                          </div>
+                          <div className="lg:col-span-9 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                            <Skeleton className="h-8 w-full rounded-lg" />
+                            <Skeleton className="h-8 w-full rounded-lg" />
+                            <Skeleton className="h-8 w-full rounded-lg" />
+                            <Skeleton className="h-8 w-full rounded-lg" />
+                            <Skeleton className="h-8 w-full rounded-lg" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 ) : (
                   <PermissionMatrix
@@ -471,27 +583,36 @@ export function KelolaRolePage() {
                 )}
 
                 {/* Sticky Save Footer */}
-                <div className="px-5 py-3.5 border-t border-border bg-muted/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="text-xs">
+                <div className="sticky bottom-18 md:bottom-0 z-20 px-5 py-3.5 border-t border-border bg-card/95 backdrop-blur-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="text-xs flex items-center gap-2 flex-wrap">
                     {isReadOnlyRole ? (
                       <span className="text-muted-foreground inline-flex items-center gap-1.5">
-                        <Lock className="h-3.5 w-3.5" />
+                        <Lock className="h-3.5 w-3.5" aria-hidden="true" />
                         Role sistem bersifat hanya-baca dan tidak dapat diubah.
                       </span>
                     ) : dirtyCount > 0 ? (
-                      <span className="text-amber-700 dark:text-amber-400 font-medium inline-flex items-center gap-1.5">
-                        <span className="h-1.5 w-1.5 rounded-full bg-amber-600 dark:bg-amber-400" />
+                      <span className="text-amber-700 dark:text-amber-400 font-medium inline-flex items-center gap-1.5 tabular-nums">
+                        <span
+                          className="h-2 w-2 rounded-full bg-amber-600 dark:bg-amber-400"
+                          aria-hidden="true"
+                        />
                         {dirtyCount} perubahan belum disimpan
                       </span>
                     ) : (
-                      <span className="text-muted-foreground">
+                      <span className="text-muted-foreground tabular-nums">
                         Semua hak akses sudah tersimpan ({selectedPermissionCodes.length} izin aktif).
+                      </span>
+                    )}
+                    {!isReadOnlyRole && !isOnline && (
+                      <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
+                        <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />
+                        Offline
                       </span>
                     )}
                   </div>
 
                   {!isReadOnlyRole && (
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center justify-end gap-2 shrink-0">
                       <Button
                         type="button"
                         variant="outline"
@@ -511,12 +632,13 @@ export function KelolaRolePage() {
                         onClick={() => void handleSavePermissions()}
                         disabled={
                           dirtyCount === 0 ||
+                          !isOnline ||
                           updateRolePermissionsMutation.isPending
                         }
                         className="h-9 text-xs gap-1.5"
                       >
                         {updateRolePermissionsMutation.isPending && (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                         )}
                         Simpan Hak Akses
                       </Button>
@@ -529,16 +651,16 @@ export function KelolaRolePage() {
         </div>
       )}
 
-      {/* Dialog: Create Custom Role */}
+      {/* Dialog: Create Custom Role (Artboard 25 Dialog 6A) */}
       <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg">
-              <Shield className="h-5 w-5 text-primary" />
+              <Shield className="h-5 w-5 text-primary" aria-hidden="true" />
               Buat Role Kustom Baru
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Tambahkan role baru sesuai kebutuhan struktur organisasi lembaga Anda.
+              Tambahkan peran khusus untuk pengurus tahfidz atau koordinator asrama.
             </DialogDescription>
           </DialogHeader>
 
@@ -558,7 +680,7 @@ export function KelolaRolePage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg">
-              <Edit2 className="h-5 w-5 text-primary" />
+              <Edit2 className="h-5 w-5 text-primary" aria-hidden="true" />
               Edit Informasi Role
             </DialogTitle>
             <DialogDescription className="text-xs">
@@ -590,7 +712,7 @@ export function KelolaRolePage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2 text-destructive">
-              <Trash2 className="h-5 w-5" />
+              <Trash2 className="h-5 w-5" aria-hidden="true" />
               Hapus Role Kustom?
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
@@ -605,7 +727,7 @@ export function KelolaRolePage() {
                 </p>
                 {deletingRole?._count?.user_roles &&
                 deletingRole._count.user_roles > 0 ? (
-                  <p className="text-destructive font-medium text-xs bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 p-2.5 rounded-lg">
+                  <p className="text-destructive font-medium text-xs bg-destructive/10 border border-destructive/30 p-2.5 rounded-lg">
                     Peringatan: Ada {deletingRole._count.user_roles} pengguna
                     yang sedang menggunakan role ini. Lepaskan role dari semua
                     pengguna terlebih dahulu sebelum menghapus.
@@ -628,10 +750,63 @@ export function KelolaRolePage() {
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {deleteRoleMutation.isPending && (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
               )}
               Hapus Role
             </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Alert Dialog: Unsaved Changes Guard (Artboard 25 Modal 3) */}
+      <AlertDialog
+        open={guard.isDialogOpen}
+        onOpenChange={(open) => {
+          if (!open) guard.cancelLeave();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <div className="flex items-center gap-2 flex-wrap">
+              <AlertDialogTitle>Perubahan Belum Disimpan</AlertDialogTitle>
+              <Badge
+                variant="outline"
+                className="rounded-full text-[11px] font-medium bg-muted/60 text-muted-foreground"
+              >
+                3-Layer Guard
+              </Badge>
+            </div>
+            <AlertDialogDescription>
+              Anda memiliki {dirtyCount} perubahan hak akses pada{" "}
+              <strong>{selectedRole?.nama_role}</strong> yang belum disimpan. Jika
+              berpindah sekarang, perubahan tersebut akan hilang.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:gap-2">
+            <AlertDialogCancel
+              onClick={guard.cancelLeave}
+              disabled={updateRolePermissionsMutation.isPending}
+            >
+              Tetap di Sini
+            </AlertDialogCancel>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => guard.confirmDiscard(applySelectRoleById)}
+              disabled={updateRolePermissionsMutation.isPending}
+            >
+              Abaikan
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void guard.confirmSaveAndProceed(applySelectRoleById)}
+              disabled={updateRolePermissionsMutation.isPending || !isOnline}
+            >
+              {updateRolePermissionsMutation.isPending && (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+              )}
+              Simpan &amp; Lanjutkan
+            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

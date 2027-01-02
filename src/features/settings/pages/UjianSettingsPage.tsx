@@ -1,28 +1,48 @@
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ChevronLeft,
+  ArrowLeft,
+  ArrowUpRight,
+  Info,
   Plus,
-  GraduationCap,
-  AlertCircle,
-  Calendar as CalendarIcon,
-  FileText,
-  BarChart3,
-  ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { cn } from "@/lib/utils";
 import {
   useUjianSettings,
   ExamTemplateTable,
+  ExamFormulaPreviewCard,
   ExamCalendar,
   ExamTemplateForm,
   ExamReportView,
   JadwalDialogs,
   DeleteTemplateDialog,
+  type UjianSettingsTab,
 } from "../modules";
+
+const UJIAN_TABS: Array<{ id: UjianSettingsTab; label: string }> = [
+  { id: "templates", label: "Templat" },
+  { id: "calendar", label: "Jadwal" },
+  { id: "laporan", label: "Laporan" },
+];
 
 export default function UjianSettingsPage() {
   const s = useUjianSettings();
+  const [previewTemplateId, setPreviewTemplateId] = useState<number | null>(null);
+
+  const previewTemplate = useMemo(() => {
+    const formulaTemplates = s.templates.filter(
+      (t) => t.metode_penilaian !== "RUBRIK" && Boolean(t.formula_expression)
+    );
+    if (formulaTemplates.length === 0) return null;
+    if (previewTemplateId !== null) {
+      const matched = formulaTemplates.find(
+        (t) => t.id_template === previewTemplateId
+      );
+      if (matched) return matched;
+    }
+    return formulaTemplates.find((t) => t.is_aktif) ?? formulaTemplates[0];
+  }, [s.templates, previewTemplateId]);
 
   if (s.isCreating) {
     return (
@@ -84,93 +104,100 @@ export default function UjianSettingsPage() {
   }
 
   return (
-    <div className="w-full space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+    <div className="w-full space-y-6 text-left pb-20 md:pb-12">
+      {/* Unified Settings Shell Header (Artboard 17) */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 pt-1">
+        <div className="flex items-start sm:items-center gap-3 min-w-0">
           <Button
+            type="button"
             variant="outline"
             size="icon"
             onClick={() => s.navigate("/kepala-muhafidz/settings")}
-            className="rounded-full h-9 w-9 shrink-0"
+            className="rounded-xl h-9 w-9 shrink-0 bg-card hover:bg-muted shadow-xs"
+            title="Kembali ke Pengaturan"
+            aria-label="Kembali ke Pengaturan"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </Button>
-          <div>
-            <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0 flex items-center gap-2">
-              <GraduationCap className="h-5 w-5 text-primary" />
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground mb-0">
               Pengaturan Templat Ujian
-            </h3>
-            <p className="text-sm text-muted-foreground mt-1 mb-0">
-              Desain kriteria Formula maupun Rubrik Ujian serta aturan KKM &amp; predikat.
+            </h1>
+            <p className="text-sm text-muted-foreground mt-1 mb-0 max-w-[65ch]">
+              Kelola templat penilaian, jadwal ujian, dan konfigurasi laporan capaian santri.
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline" size="sm" className="text-xs h-8.5 gap-1.5">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <Button asChild variant="outline" size="sm" className="h-9 text-xs gap-1.5">
             <Link to="/kepala-muhafidz/ujian">
-              Buka Pusat Ujian <ExternalLink className="h-3.5 w-3.5" />
+              <span>Buka Pusat Ujian</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </Button>
-          <div className="flex items-center gap-1 bg-muted/40 p-1 rounded-lg border">
-            <Button
-              variant={s.activeTab === "templates" ? "default" : "ghost"}
-              size="sm"
-              onClick={() => s.setActiveTab("templates")}
-              className="text-xs h-7.5"
-            >
-              <FileText className="h-3.5 w-3.5 mr-1" />
-              Templat
-            </Button>
-            <Button
-              variant={s.activeTab === "calendar" ? "default" : "ghost"}
-              size="sm"
-              onClick={() => s.setActiveTab("calendar")}
-              className="text-xs h-7.5"
-            >
-              <CalendarIcon className="h-3.5 w-3.5 mr-1" />
-              Jadwal
-            </Button>
-            <Button
-              variant={s.activeTab === "laporan" ? "default" : "ghost"}
-              size="sm"
-              onClick={() => s.setActiveTab("laporan")}
-              className="text-xs h-7.5"
-            >
-              <BarChart3 className="h-3.5 w-3.5 mr-1" />
-              Laporan
-            </Button>
-          </div>
-        </div>
-      </div>
 
-      {s.activeTab === "templates" ? (
-        <>
-          <div className="flex justify-between items-center">
-            <h2 className="text-base font-semibold text-foreground">Daftar templat penilaian</h2>
+          <div
+            role="tablist"
+            aria-label="Navigasi pengaturan ujian"
+            className="inline-flex items-center gap-1 bg-muted/60 border border-border p-1 rounded-lg"
+          >
+            {UJIAN_TABS.map((tab) => {
+              const isActive = s.activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => s.setActiveTab(tab.id)}
+                  className={cn(
+                    "h-7 px-3 rounded-md text-xs transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    isActive
+                      ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
+                      : "text-muted-foreground hover:text-foreground font-medium"
+                  )}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {s.activeTab === "templates" && (
             <Button
+              type="button"
               size="sm"
               onClick={() => {
                 s.resetForm();
                 s.setIsCreating(true);
               }}
-              className="font-medium text-xs h-8.5 gap-1.5"
+              className="font-semibold text-xs h-9 gap-1.5"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4" aria-hidden="true" />
               Tambah Templat
             </Button>
-          </div>
+          )}
+        </div>
+      </div>
 
-          <Alert className="bg-muted/30 border">
-            <AlertCircle className="h-4 w-4 text-primary" />
-            <AlertTitle className="text-xs font-semibold text-foreground">
-              Grading Engine (Formula &amp; Rubrik)
-            </AlertTitle>
-            <AlertDescription className="text-xs leading-relaxed mt-1">
-              Templat Formula mengevaluasi rumus matematika otomatis, sementara Templat Rubrik
-              menghitung nilai terbobot dari rubrik bertipe UJIAN (total bobot 100%).
-            </AlertDescription>
-          </Alert>
+      {s.activeTab === "templates" ? (
+        <div className="space-y-6">
+          {/* Info Banner Grading Engine */}
+          <div className="rounded-xl border border-border bg-muted/40 p-4 flex items-start gap-3">
+            <div className="h-7 w-7 rounded-full bg-sidebar-accent text-sidebar-accent-foreground flex items-center justify-center shrink-0 mt-0.5">
+              <Info className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div className="text-xs space-y-0.5 min-w-0">
+              <p className="font-semibold text-foreground">
+                Grading Engine (Formula &amp; Rubrik)
+              </p>
+              <p className="text-muted-foreground leading-relaxed max-w-[65ch]">
+                Templat Formula mengevaluasi rumus otomatis; Templat Rubrik
+                menghitung nilai terbobot 100% dari rubrik bertipe UJIAN.
+              </p>
+            </div>
+          </div>
 
           <ExamTemplateTable
             templates={s.templates}
@@ -180,8 +207,12 @@ export default function UjianSettingsPage() {
             handleEditTemplate={s.handleEditTemplate}
             handleDuplicateTemplate={s.handleDuplicateTemplate}
             handleToggleTemplateActive={s.handleToggleTemplateActive}
+            selectedPreviewId={previewTemplate?.id_template ?? null}
+            onSelectPreview={(temp) => setPreviewTemplateId(temp.id_template)}
           />
-        </>
+
+          <ExamFormulaPreviewCard template={previewTemplate} />
+        </div>
       ) : s.activeTab === "calendar" ? (
         <ExamCalendar
           currentMonth={s.currentMonth}
