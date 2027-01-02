@@ -1,12 +1,26 @@
-import React, { useState, useEffect } from "react";
-import { Plus, Trash2, Quote, User, AlertCircle, Loader2 } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import React, { useEffect, useState } from "react";
+import { MessageSquare, Plus, Quote, Trash2, User } from "lucide-react";
+import { toast } from "sonner";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { toast } from "sonner";
 import { landingService } from "@/features/landing/api";
+import type { LandingSection } from "../types/superadmin.types";
 
 interface Testimonial {
   id: string;
@@ -22,24 +36,32 @@ interface TestimonialSectionMeta {
   order: number;
 }
 
+interface TestimonialsCardProps {
+  isOnline?: boolean;
+}
+
 const DEFAULT_SECTION_META: TestimonialSectionMeta = {
-  title: "TESTIMONI PENGGUNA",
+  title: "Testimoni Lembaga",
   subtitle: "Apa Kata Mereka yang Telah Menggunakan HalaqahId?",
   is_active: false,
   order: 6,
 };
 
-export function TestimonialsCard() {
+const MAX_QUOTE_LENGTH = 500;
+
+export function TestimonialsCard({ isOnline = true }: TestimonialsCardProps) {
   const [testimonials, setTestimonials] = useState<Testimonial[]>([]);
-  const [sectionMeta, setSectionMeta] = useState<TestimonialSectionMeta>(DEFAULT_SECTION_META);
+  const [sectionMeta, setSectionMeta] =
+    useState<TestimonialSectionMeta>(DEFAULT_SECTION_META);
   const [name, setName] = useState("");
   const [role, setRole] = useState("");
   const [quote, setQuote] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<Testimonial | null>(null);
 
   useEffect(() => {
-    fetchTestimonials();
+    void fetchTestimonials();
   }, []);
 
   const fetchTestimonials = async () => {
@@ -47,8 +69,10 @@ export function TestimonialsCard() {
     try {
       const res = await landingService.getAdminSections();
       if (res && res.success) {
-        const sections = res.data;
-        const testimonialsSec = sections.find((s: any) => s.section_key === "testimonials");
+        const sections: LandingSection[] = Array.isArray(res.data) ? res.data : [];
+        const testimonialsSec = sections.find(
+          (s) => s.section_key === "testimonials"
+        );
         if (testimonialsSec) {
           setSectionMeta({
             title: testimonialsSec.title || DEFAULT_SECTION_META.title,
@@ -62,35 +86,36 @@ export function TestimonialsCard() {
                 ? testimonialsSec.order
                 : DEFAULT_SECTION_META.order,
           });
-          setTestimonials(Array.isArray(testimonialsSec.content) ? testimonialsSec.content : []);
+          setTestimonials(
+            Array.isArray(testimonialsSec.content)
+              ? (testimonialsSec.content as Testimonial[])
+              : []
+          );
         } else {
           setSectionMeta(DEFAULT_SECTION_META);
           setTestimonials([]);
         }
       }
-    } catch (e) {
-      console.error("Gagal load testimoni dari DB:", e);
-      toast.error("Gagal memuat testimoni dari database server.");
+    } catch {
+      toast.error("Gagal memuat testimoni dari server.");
     } finally {
       setLoading(false);
     }
   };
 
-  const saveToBackend = async (data: Testimonial[], nextIsActive = sectionMeta.is_active) => {
-    try {
-      await landingService.updateAdminSection("testimonials", {
-        title: sectionMeta.title,
-        subtitle: sectionMeta.subtitle,
-        content: data,
-        is_active: nextIsActive,
-        order: sectionMeta.order,
-      });
-      setTestimonials(data);
-      setSectionMeta((prev) => ({ ...prev, is_active: nextIsActive }));
-    } catch (e) {
-      console.error("Gagal menyimpan testimoni ke backend:", e);
-      throw e;
-    }
+  const saveToBackend = async (
+    data: Testimonial[],
+    nextIsActive = sectionMeta.is_active
+  ) => {
+    await landingService.updateAdminSection("testimonials", {
+      title: sectionMeta.title,
+      subtitle: sectionMeta.subtitle,
+      content: data,
+      is_active: nextIsActive,
+      order: sectionMeta.order,
+    });
+    setTestimonials(data);
+    setSectionMeta((prev) => ({ ...prev, is_active: nextIsActive }));
   };
 
   const handleToggleActive = async (checked: boolean) => {
@@ -112,7 +137,7 @@ export function TestimonialsCard() {
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !role.trim() || !quote.trim()) {
-      toast.error("Semua field harus diisi.");
+      toast.error("Semua kolom testimoni wajib diisi.");
       return;
     }
 
@@ -127,13 +152,12 @@ export function TestimonialsCard() {
 
       const updated = [...testimonials, newTestimonial];
       await saveToBackend(updated);
-      
-      // Reset form
+
       setName("");
       setRole("");
       setQuote("");
-      toast.success("Testimoni baru berhasil disimpan ke database!");
-    } catch (e) {
+      toast.success("Testimoni baru berhasil disimpan.");
+    } catch {
       toast.error("Gagal menyimpan testimoni baru.");
     } finally {
       setSaving(false);
@@ -145,80 +169,124 @@ export function TestimonialsCard() {
     try {
       const updated = testimonials.filter((t) => t.id !== id);
       await saveToBackend(updated);
-      toast.success("Testimoni berhasil dihapus dari database.");
-    } catch (e) {
+      toast.success("Testimoni berhasil dihapus.");
+    } catch {
       toast.error("Gagal menghapus testimoni.");
     } finally {
       setSaving(false);
     }
   };
 
+  const isDisabled = saving || !isOnline;
+
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[250px] space-y-3">
-        <Loader2 className="h-7 w-7 animate-spin text-primary" />
-        <p className="text-xs text-muted-foreground">Memuat data dari database...</p>
+      <div
+        className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+        aria-busy="true"
+        aria-label="Memuat testimoni lembaga"
+      >
+        <div className="lg:col-span-5">
+          <Card className="rounded-xl border border-border bg-card shadow-sm">
+            <CardHeader className="border-b border-border pb-4 space-y-2">
+              <Skeleton className="h-5 w-40 rounded-md" />
+              <Skeleton className="h-4 w-64 rounded-md" />
+            </CardHeader>
+            <CardContent className="pt-5 space-y-4">
+              <Skeleton className="h-9 w-full rounded-md" />
+              <Skeleton className="h-9 w-full rounded-md" />
+              <Skeleton className="h-24 w-full rounded-md" />
+              <Skeleton className="h-9 w-full rounded-md" />
+            </CardContent>
+          </Card>
+        </div>
+        <div className="lg:col-span-7">
+          <Card className="rounded-xl border border-border bg-card shadow-sm">
+            <CardHeader className="border-b border-border pb-4 space-y-2">
+              <Skeleton className="h-5 w-48 rounded-md" />
+              <Skeleton className="h-4 w-72 rounded-md" />
+            </CardHeader>
+            <CardContent className="pt-5 space-y-3">
+              <Skeleton className="h-20 w-full rounded-lg" />
+              <Skeleton className="h-20 w-full rounded-lg" />
+            </CardContent>
+          </Card>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-      
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       {/* Form Tambah Testimoni */}
       <div className="lg:col-span-5">
-        <Card className="shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Plus className="h-4.5 w-4.5 text-primary" />
+        <Card className="rounded-xl border border-border bg-card shadow-sm">
+          <CardHeader className="border-b border-border pb-4">
+            <CardTitle className="text-base font-semibold text-foreground flex items-center gap-2">
+              <Plus className="h-4 w-4 text-primary" aria-hidden="true" />
               <span>Tambah Testimoni Baru</span>
             </CardTitle>
-            <CardDescription className="text-xs">
-              Isi data testimoni untuk disimpan di database server.
+            <CardDescription className="text-sm text-muted-foreground">
+              Tambahkan ulasan dari mudir atau koordinator tahfidz mitra.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-5">
             <form onSubmit={handleAdd} className="space-y-4">
               <div className="space-y-2">
-                <Label htmlFor="name" className="text-xs">Nama Lengkap</Label>
+                <Label htmlFor="testimonial-name" className="text-sm font-medium text-foreground">
+                  Nama Lengkap
+                </Label>
                 <Input
-                  id="name"
+                  id="testimonial-name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Contoh: Ustadz M. Ilyas"
                   required
-                  className="text-xs"
-                  disabled={saving}
+                  disabled={isDisabled}
                 />
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="role" className="text-xs">Peran / Jabatan</Label>
+                <Label htmlFor="testimonial-role" className="text-sm font-medium text-foreground">
+                  Peran / Jabatan
+                </Label>
                 <Input
-                  id="role"
+                  id="testimonial-role"
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
                   placeholder="Contoh: Kepala Madrasah Ponpes Baitul Quran"
                   required
-                  className="text-xs"
-                  disabled={saving}
+                  disabled={isDisabled}
                 />
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="quote" className="text-xs">Isi Testimoni</Label>
+                <div className="flex items-center justify-between gap-2">
+                  <Label
+                    htmlFor="testimonial-quote"
+                    className="text-sm font-medium text-foreground"
+                  >
+                    Isi Testimoni
+                  </Label>
+                  <span className="text-xs text-muted-foreground tabular-nums">
+                    {quote.length}/{MAX_QUOTE_LENGTH}
+                  </span>
+                </div>
                 <Textarea
-                  id="quote"
+                  id="testimonial-quote"
                   value={quote}
                   onChange={(e) => setQuote(e.target.value)}
-                  placeholder="Tuliskan pengalaman atau kepuasan menggunakan HalaqahId..."
+                  placeholder="Tuliskan pengalaman menggunakan HalaqahId..."
                   required
+                  maxLength={MAX_QUOTE_LENGTH}
                   rows={4}
-                  className="text-xs"
-                  disabled={saving}
+                  disabled={isDisabled}
+                  className="text-sm"
                 />
               </div>
-              <Button type="submit" className="w-full font-bold text-xs" disabled={saving}>
-                {saving && <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />}
-                Tambah Testimoni
+
+              <Button type="submit" size="sm" className="w-full" disabled={isDisabled}>
+                {saving ? "Menyimpan..." : "Tambah Testimoni"}
               </Button>
             </form>
           </CardContent>
@@ -226,73 +294,87 @@ export function TestimonialsCard() {
       </div>
 
       {/* Daftar Testimoni Aktif */}
-      <div className="lg:col-span-7 space-y-4">
-        <Card className="shadow-sm">
-          <CardHeader>
-            <CardTitle className="text-base flex items-center justify-between gap-2">
-              <span>Daftar Testimoni Aktif</span>
-              <div className="flex items-center gap-3">
-                <label className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground cursor-pointer">
-                  <span>{sectionMeta.is_active ? "Tampil" : "Tersembunyi"}</span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={sectionMeta.is_active}
-                    disabled={saving}
-                    onClick={() => handleToggleActive(!sectionMeta.is_active)}
-                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors disabled:opacity-50 ${
-                      sectionMeta.is_active ? "bg-primary" : "bg-muted-foreground/30"
-                    }`}
-                  >
-                    <span
-                      className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-background shadow transition-transform ${
-                        sectionMeta.is_active ? "translate-x-4" : "translate-x-0"
-                      }`}
-                    />
-                  </button>
-                </label>
-                <span className="text-[11px] font-bold text-muted-foreground bg-muted px-2 py-0.5 rounded-full">
+      <div className="lg:col-span-7">
+        <Card className="rounded-xl border border-border bg-card shadow-sm overflow-hidden">
+          <CardHeader className="border-b border-border pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <CardTitle className="text-base font-semibold text-foreground">
+                  Daftar Testimoni Lembaga
+                </CardTitle>
+                <Badge variant="secondary" className="text-xs font-medium tabular-nums">
                   {testimonials.length} Item
-                </span>
+                </Badge>
               </div>
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Testimoni di bawah ini disimpan aman di database server.
+              <div className="flex items-center gap-2">
+                <Label
+                  htmlFor="testimonials-visibility-switch"
+                  className="text-xs font-medium text-muted-foreground cursor-pointer"
+                >
+                  {sectionMeta.is_active ? "Tampil" : "Tersembunyi"}
+                </Label>
+                <Switch
+                  id="testimonials-visibility-switch"
+                  checked={sectionMeta.is_active}
+                  disabled={isDisabled}
+                  onCheckedChange={handleToggleActive}
+                  aria-label="Tampilkan seksi testimoni di halaman utama"
+                />
+              </div>
+            </div>
+            <CardDescription className="text-sm text-muted-foreground max-w-[65ch]">
+              Kelola ulasan terverifikasi yang ditampilkan pada halaman pemasaran publik.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+
+          <CardContent className="p-0">
             {testimonials.length === 0 ? (
-              <div className="text-center py-8 text-xs text-muted-foreground flex flex-col items-center justify-center gap-2">
-                <AlertCircle className="h-8 w-8 text-muted-foreground/45" />
-                <p>Belum ada testimoni. Tambahkan di form sebelah kiri atau landing page akan kosong.</p>
+              <div className="flex flex-col items-center justify-center gap-2 py-12 px-6 text-center">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <MessageSquare className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <p className="text-sm font-medium text-foreground">
+                  Belum ada testimoni
+                </p>
+                <p className="text-xs text-muted-foreground max-w-xs">
+                  Tambahkan testimoni melalui formulir di sebelah kiri agar seksi ini siap ditampilkan.
+                </p>
               </div>
             ) : (
-              <div className="divide-y divide-border border rounded-lg overflow-hidden bg-card">
+              <div className="divide-y divide-border">
                 {testimonials.map((t) => (
-                  <div key={t.id} className="p-4 hover:bg-muted/10 transition-colors flex items-start justify-between gap-4">
-                    <div className="space-y-2 flex-1">
-                      <div className="flex items-center gap-2">
-                        <User className="h-4 w-4 text-primary" />
-                        <span className="font-bold text-xs text-foreground">{t.name}</span>
-                        <span className="text-[10px] text-muted-foreground">• {t.role}</span>
+                  <div
+                    key={t.id}
+                    className="p-4 sm:p-5 hover:bg-muted/30 transition-colors flex items-start justify-between gap-4"
+                  >
+                    <div className="space-y-2 flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <User className="h-4 w-4 text-muted-foreground shrink-0" aria-hidden="true" />
+                        <span className="font-semibold text-sm text-foreground">
+                          {t.name}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          · {t.role}
+                        </span>
                       </div>
-                      <p className="text-xs text-muted-foreground italic pl-6 leading-relaxed flex items-start gap-1">
-                        <Quote className="h-3 w-3 shrink-0 text-primary/40 rotate-180" />
-                        "{t.quote}"
+                      <p className="text-sm text-muted-foreground leading-relaxed max-w-[65ch] pl-6 flex items-start gap-1.5">
+                        <Quote
+                          className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60 mt-1"
+                          aria-hidden="true"
+                        />
+                        <span>&ldquo;{t.quote}&rdquo;</span>
                       </p>
                     </div>
                     <Button
+                      type="button"
                       variant="ghost"
                       size="icon"
-                      onClick={() => handleDelete(t.id)}
-                      className="text-red-500 hover:text-red-700 hover:bg-red-50 h-8 w-8 rounded-full shrink-0"
-                      disabled={saving}
+                      onClick={() => setConfirmDelete(t)}
+                      aria-label={`Hapus testimoni ${t.name}`}
+                      className="text-destructive hover:text-destructive hover:bg-destructive/10 h-8 w-8 rounded-md shrink-0"
+                      disabled={isDisabled}
                     >
-                      {saving ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Trash2 className="h-4 w-4" />
-                      )}
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </div>
                 ))}
@@ -302,6 +384,34 @@ export function TestimonialsCard() {
         </Card>
       </div>
 
+      <AlertDialog
+        open={Boolean(confirmDelete)}
+        onOpenChange={(open) => !open && setConfirmDelete(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Testimoni?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Testimoni dari <strong className="text-foreground">{confirmDelete?.name}</strong>{" "}
+              akan dihapus permanen dari halaman utama.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Batal</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (confirmDelete) {
+                  void handleDelete(confirmDelete.id);
+                  setConfirmDelete(null);
+                }
+              }}
+            >
+              Ya, Hapus
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
