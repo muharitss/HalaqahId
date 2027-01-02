@@ -57,6 +57,22 @@ describe("Profil Audit Regression Tests", () => {
     ).toBe(true);
   });
 
+  it("profileFormSchema validates no_ijazah allowed characters", () => {
+    expect(
+      profileFormSchema.safeParse({
+        name: "Ustadz Ahmad",
+        no_ijazah: "SANAD-2024/01.A",
+      }).success
+    ).toBe(true);
+
+    expect(
+      profileFormSchema.safeParse({
+        name: "Ustadz Ahmad",
+        no_ijazah: "<script>",
+      }).success
+    ).toBe(false);
+  });
+
   it("gantiPasswordSchema rejects password >72 bytes and identical new password", () => {
     expect(
       gantiPasswordSchema.safeParse({

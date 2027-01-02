@@ -1,4 +1,15 @@
+import { useState } from "react";
 import { cn } from "@/lib/utils";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { AvatarPreview } from "./components/AvatarPreview";
 import { AvatarActions } from "./components/AvatarActions";
 import { AvatarCropDialog } from "./components/AvatarCropDialog";
@@ -13,6 +24,8 @@ export function AvatarUpload({
   disabled = false,
   className,
 }: AvatarUploadProps) {
+  const [confirmRemoveOpen, setConfirmRemoveOpen] = useState(false);
+
   const {
     fileInputRef,
     isCropOpen,
@@ -55,7 +68,7 @@ export function AvatarUpload({
         isUploading={isUploading}
         isRemoving={isRemoving}
         onUploadClick={openFilePicker}
-        onRemoveClick={onRemove ? handleRemovePhoto : undefined}
+        onRemoveClick={onRemove ? () => setConfirmRemoveOpen(true) : undefined}
       />
 
       {/* 3. Crop & Resize Dialog */}
@@ -66,6 +79,32 @@ export function AvatarUpload({
         isUploading={isUploading}
         onApplyCrop={handleApplyCrop}
       />
+
+      {/* 4. Confirm Remove Avatar Dialog */}
+      <AlertDialog open={confirmRemoveOpen} onOpenChange={setConfirmRemoveOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hapus Foto Profil?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Foto profil Anda akan dihapus dan diganti dengan inisial nama pada header aplikasi.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isRemoving}>Batal</AlertDialogCancel>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={isRemoving}
+              onClick={async () => {
+                await handleRemovePhoto();
+                setConfirmRemoveOpen(false);
+              }}
+            >
+              {isRemoving ? "Menghapus..." : "Ya, Hapus Foto"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

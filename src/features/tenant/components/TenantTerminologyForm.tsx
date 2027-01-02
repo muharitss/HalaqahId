@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Languages, Save, RotateCcw, Loader2 } from "lucide-react";
 import {
   ENTITY_CONFIGS,
@@ -106,8 +107,14 @@ export function TenantTerminologyForm({ tenantId }: TenantTerminologyFormProps) 
   if (isLoading) {
     return (
       <Card>
-        <CardContent className="py-12 flex justify-center items-center">
-          <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+        <CardHeader className="space-y-2">
+          <Skeleton className="h-5 w-52" />
+          <Skeleton className="h-4 w-72 max-w-full" />
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {[1, 2, 3, 4].map((idx) => (
+            <Skeleton key={idx} className="h-12 w-full rounded-lg" />
+          ))}
         </CardContent>
       </Card>
     );

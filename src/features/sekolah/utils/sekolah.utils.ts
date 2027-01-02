@@ -330,20 +330,51 @@ export type ProfilSekolahRedesignValues = z.infer<
   typeof profilSekolahRedesignSchema
 >;
 
+export type SekolahRedesignTab =
+  | "identitas"
+  | "alamat-kontak"
+  | "pimpinan-profil"
+  | "operasional";
+
+export interface SekolahProfilePermissions {
+  canEditGeneralProfile: boolean;
+  canEditSensitiveFields: boolean;
+  isKoordinatorScoped: boolean;
+}
+
+export function getSekolahProfilePermissions(
+  role?: string | null
+): SekolahProfilePermissions {
+  const canEditSensitiveFields = role === "ADMIN" || role === "SUPERADMIN";
+  const isKoordinatorScoped = role === "KOORDINATOR_TAHFIZ";
+  const canEditGeneralProfile = canEditSensitiveFields || isKoordinatorScoped;
+  return {
+    canEditGeneralProfile,
+    canEditSensitiveFields,
+    isKoordinatorScoped,
+  };
+}
+
 export interface SekolahCompletenessResult {
   percentage: number;
   filledCount: number;
   totalCount: number;
   missingLabels: string[];
+  firstMissingTab: SekolahRedesignTab;
 }
 
 export function calculateSekolahCompleteness(
   sekolah: Partial<Sekolah>
 ): SekolahCompletenessResult {
-  const checks: { label: string; ok: boolean }[] = [
-    { label: "Logo lembaga", ok: Boolean(sekolah.logo_url?.trim()) },
+  const checks: { label: string; tab: SekolahRedesignTab; ok: boolean }[] = [
+    {
+      label: "Logo lembaga",
+      tab: "identitas",
+      ok: Boolean(sekolah.logo_url?.trim()),
+    },
     {
       label: "Kontak resmi",
+      tab: "alamat-kontak",
       ok: Boolean(
         sekolah.email?.trim() &&
           (sekolah.no_telepon?.trim() || sekolah.whatsapp?.trim())
@@ -351,6 +382,7 @@ export function calculateSekolahCompleteness(
     },
     {
       label: "Alamat lengkap",
+      tab: "alamat-kontak",
       ok: Boolean(
         sekolah.alamat?.trim() &&
           sekolah.kota?.trim() &&
@@ -359,12 +391,14 @@ export function calculateSekolahCompleteness(
     },
     {
       label: "Data pimpinan",
+      tab: "pimpinan-profil",
       ok: Boolean(
         sekolah.kepala_sekolah?.trim() && sekolah.jabatan_kepala?.trim()
       ),
     },
     {
       label: "Visi, misi, atau deskripsi",
+      tab: "pimpinan-profil",
       ok: Boolean(
         sekolah.deskripsi?.trim() ||
           sekolah.visi?.trim() ||
@@ -373,6 +407,7 @@ export function calculateSekolahCompleteness(
     },
     {
       label: "Default Mushaf & Zona Waktu",
+      tab: "operasional",
       ok: Boolean(
         sekolah.slug?.trim() &&
           sekolah.timezone?.trim() &&
@@ -381,13 +416,15 @@ export function calculateSekolahCompleteness(
     },
   ];
 
-  const filledCount = checks.filter((c) => c.ok).length;
+  const missing = checks.filter((c) => !c.ok);
+  const filledCount = checks.length - missing.length;
   const totalCount = checks.length;
   return {
     percentage: Math.round((filledCount / totalCount) * 100),
     filledCount,
     totalCount,
-    missingLabels: checks.filter((c) => !c.ok).map((c) => c.label),
+    missingLabels: missing.map((c) => c.label),
+    firstMissingTab: missing[0]?.tab ?? "identitas",
   };
 }
 

@@ -30,6 +30,7 @@ import {
   buildPublicDisplayUrl,
   calculateSekolahCompleteness,
   formatSekolahAddress,
+  getSekolahProfilePermissions,
   JENJANG_SUGGESTIONS,
   JENIS_LEMBAGA_NONE_VALUE,
   maskDisplayToken,
@@ -41,7 +42,6 @@ import { JENIS_LEMBAGA_OPTIONS, type JenisLembaga, type Sekolah } from "@/types/
 import { useTerminology } from "@/hooks/useTerminology";
 import { Term } from "@/components/ui/Term";
 import { useAuthStore } from "@/store/useAuthStore";
-import { Role } from "@/types/domain/enums";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -170,7 +170,11 @@ export default function ProfilSekolahPage() {
   const isOnline = useOnlineStatus();
   const labelSekolah = useTerminology("SEKOLAH");
   const userRole = useAuthStore((s) => s.user?.role);
-  const canEditSchool = userRole === Role.ADMIN || userRole === Role.SUPERADMIN;
+  const {
+    canEditGeneralProfile,
+    canEditSensitiveFields,
+    isKoordinatorScoped,
+  } = getSekolahProfilePermissions(userRole);
 
   const {
     sekolah,
@@ -260,7 +264,7 @@ export default function ProfilSekolahPage() {
   };
 
   const commitSave = async (): Promise<boolean> => {
-    if (!sekolah || !canEditSchool || !isOnline) return false;
+    if (!sekolah || !canEditGeneralProfile || !isOnline) return false;
     const values = form.getValues();
     const trim = (v?: string) => (v !== undefined ? v.trim() : undefined);
 
@@ -271,7 +275,9 @@ export default function ProfilSekolahPage() {
     const result = await updateProfileWithError({
       nama_sekolah: values.nama_sekolah.trim(),
       nama_singkat: trim(values.nama_singkat),
-      email: values.email.trim().toLowerCase(),
+      ...(canEditSensitiveFields
+        ? { email: values.email.trim().toLowerCase() }
+        : {}),
       no_telepon: trim(values.no_telepon),
       whatsapp: trim(values.whatsapp),
       logo_url: trim(values.logo_url),
@@ -297,7 +303,9 @@ export default function ProfilSekolahPage() {
         parsedMushaf !== null && Number.isInteger(parsedMushaf) && parsedMushaf > 0
           ? parsedMushaf
           : null,
-      ...(values.slug?.trim() ? { slug: values.slug.trim().toLowerCase() } : {}),
+      ...(canEditSensitiveFields && values.slug?.trim()
+        ? { slug: values.slug.trim().toLowerCase() }
+        : {}),
       expected_updated_at: sekolah.updated_at,
     });
 
@@ -310,10 +318,10 @@ export default function ProfilSekolahPage() {
     const msg = result.error.toLowerCase();
     if (msg.includes("admin lain") || msg.includes("muat data terbaru")) {
       setConflictBanner(result.error);
-    } else if (msg.includes("email")) {
+    } else if (canEditSensitiveFields && msg.includes("email")) {
       form.setError("email", { message: result.error });
       setActiveTab("alamat-kontak");
-    } else if (msg.includes("slug")) {
+    } else if (canEditSensitiveFields && msg.includes("slug")) {
       form.setError("slug", { message: result.error });
       setActiveTab("operasional");
     }
@@ -321,7 +329,7 @@ export default function ProfilSekolahPage() {
   };
 
   const handleRequestSave = async (): Promise<boolean> => {
-    if (!sekolah || !canEditSchool) return false;
+    if (!sekolah || !canEditGeneralProfile) return false;
     if (!isOnline) {
       toast.error("Koneksi internet diperlukan untuk menyimpan perubahan.");
       return false;
@@ -340,26 +348,28 @@ export default function ProfilSekolahPage() {
       return false;
     }
 
-    const values = form.getValues();
-    const oldEmail = (sekolah.email || "").trim().toLowerCase();
-    const newEmail = values.email.trim().toLowerCase();
-    const oldSlug = (sekolah.slug || "").trim().toLowerCase();
-    const newSlug = (values.slug || "").trim().toLowerCase();
+    if (canEditSensitiveFields) {
+      const values = form.getValues();
+      const oldEmail = (sekolah.email || "").trim().toLowerCase();
+      const newEmail = values.email.trim().toLowerCase();
+      const oldSlug = (sekolah.slug || "").trim().toLowerCase();
+      const newSlug = (values.slug || "").trim().toLowerCase();
 
-    const emailChanged = Boolean(oldEmail && newEmail !== oldEmail);
-    const slugChanged = Boolean(oldSlug && newSlug && newSlug !== oldSlug);
+      const emailChanged = Boolean(oldEmail && newEmail !== oldEmail);
+      const slugChanged = Boolean(oldSlug && newSlug && newSlug !== oldSlug);
 
-    if (emailChanged || slugChanged) {
-      setConfirmSensitive({
-        open: true,
-        emailChanged,
-        slugChanged,
-        oldEmail,
-        newEmail,
-        oldSlug,
-        newSlug,
-      });
-      return false;
+      if (emailChanged || slugChanged) {
+        setConfirmSensitive({
+          open: true,
+          emailChanged,
+          slugChanged,
+          oldEmail,
+          newEmail,
+          oldSlug,
+          newSlug,
+        });
+        return false;
+      }
     }
 
     return commitSave();
@@ -372,7 +382,7 @@ export default function ProfilSekolahPage() {
     confirmDiscard,
     confirmSaveAndProceed,
   } = useUnsavedChangesGuard({
-    isDirty: canEditSchool && form.formState.isDirty,
+    isDirty: canEditGeneralProfile && form.formState.isDirty,
     onDiscard: () => {
       if (sekolah) form.reset(buildDefaults(sekolah));
     },
@@ -412,7 +422,7 @@ export default function ProfilSekolahPage() {
   };
 
   const toggleJenjangChip = (chip: string) => {
-    if (!canEditSchool) return;
+    if (!canEditGeneralProfile) return;
     const current = (form.getValues("jenjang") || "")
       .split(",")
       .map((s) => s.trim())
@@ -542,7 +552,7 @@ export default function ProfilSekolahPage() {
   ];
 
   const relatedLinks: SettingsRelatedLink[] = [
-    ...(canEditSchool
+    ...(canEditSensitiveFields
       ? [
           {
             label: "Branding & Tema",
@@ -581,23 +591,45 @@ export default function ProfilSekolahPage() {
         relatedLinks={relatedLinks}
         banners={
           <div className="space-y-3">
-            {!canEditSchool && (
+            {isKoordinatorScoped ? (
+              <Alert className="border-border bg-muted/40">
+                <Info className="h-4 w-4 text-muted-foreground" />
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <AlertTitle className="mb-0">Catatan Hak Akses Role</AlertTitle>
+                    <Badge variant="secondary" className="text-xs font-medium">
+                      Koordinator Tahfidz
+                    </Badge>
+                  </div>
+                  <AlertDescription className="max-w-[65ch]">
+                    Admin mengedit penuh; sebagai Koordinator Tahfidz Anda dapat mengubah profil umum &amp; operasional, sedangkan Email Resmi, Slug alamat web, dan Rotasi Display Token terkunci khusus Admin.
+                  </AlertDescription>
+                </div>
+              </Alert>
+            ) : !canEditGeneralProfile ? (
               <Alert>
                 <Info className="h-4 w-4" />
                 <AlertTitle>Mode Hanya Baca</AlertTitle>
-                <AlertDescription>
+                <AlertDescription className="max-w-[65ch]">
                   Perubahan profil resmi, slug, dan rotasi token Display TV hanya dapat dilakukan oleh Admin atau Superadmin.
                 </AlertDescription>
               </Alert>
-            )}
+            ) : null}
 
             {conflictBanner && (
               <Alert variant="destructive">
                 <AlertCircle className="h-4 w-4" />
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 w-full">
-                  <div>
-                    <AlertTitle>Konflik Pembaruan Data (409)</AlertTitle>
-                    <AlertDescription>{conflictBanner}</AlertDescription>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <AlertTitle className="mb-0">Data telah diubah admin lain</AlertTitle>
+                      <Badge variant="destructive" className="text-xs font-medium">
+                        Optimistic Lock · 409
+                      </Badge>
+                    </div>
+                    <AlertDescription>
+                      Versi di server lebih baru. Muat ulang data agar pengaturan terbaru tidak tertimpa.
+                    </AlertDescription>
                   </div>
                   <Button
                     type="button"
@@ -642,7 +674,7 @@ export default function ProfilSekolahPage() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setActiveTab("operasional")}
+                    onClick={() => setActiveTab(completeness.firstMissingTab)}
                     className="inline-flex items-center gap-1 text-xs font-semibold text-sidebar-accent-foreground hover:underline cursor-pointer"
                   >
                     Lihat
@@ -655,7 +687,7 @@ export default function ProfilSekolahPage() {
           ) : undefined
         }
         stickyBar={
-          canEditSchool ? (
+          canEditGeneralProfile ? (
             <UnsavedChangesBar
               visible={isDirty || isUploadingMedia}
               isSaving={saving || isUploadingMedia}
@@ -683,7 +715,7 @@ export default function ProfilSekolahPage() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                {canEditSchool ? (
+                {canEditGeneralProfile ? (
                   <ImageUploadField
                     value={watched.logo_url || ""}
                     onChange={(url) =>
@@ -726,12 +758,15 @@ export default function ProfilSekolahPage() {
                   <Input
                     id="sek-nama"
                     {...form.register("nama_sekolah")}
-                    disabled={!canEditSchool}
+                    disabled={!canEditGeneralProfile}
                     aria-invalid={Boolean(errors.nama_sekolah)}
+                    aria-describedby={errors.nama_sekolah ? "sek-nama-error" : undefined}
                     className="h-10"
                   />
                   {errors.nama_sekolah && (
-                    <p className="text-xs text-destructive">{errors.nama_sekolah.message}</p>
+                    <p id="sek-nama-error" className="text-xs text-destructive">
+                      {errors.nama_sekolah.message}
+                    </p>
                   )}
                 </div>
 
@@ -741,7 +776,7 @@ export default function ProfilSekolahPage() {
                     <Input
                       id="sek-singkat"
                       {...form.register("nama_singkat")}
-                      disabled={!canEditSchool}
+                      disabled={!canEditGeneralProfile}
                       placeholder="Contoh: Darqu"
                       className="h-10"
                     />
@@ -750,7 +785,7 @@ export default function ProfilSekolahPage() {
                   <div className="space-y-2">
                     <Label htmlFor="sek-jenis">Jenis Lembaga</Label>
                     <Select
-                      disabled={!canEditSchool}
+                      disabled={!canEditGeneralProfile}
                       value={watched.jenis_lembaga || JENIS_LEMBAGA_NONE_VALUE}
                       onValueChange={(val) =>
                         form.setValue(
@@ -782,11 +817,11 @@ export default function ProfilSekolahPage() {
                   <Input
                     id="sek-jenjang"
                     {...form.register("jenjang")}
-                    disabled={!canEditSchool}
+                    disabled={!canEditGeneralProfile}
                     placeholder="Contoh: SMP/MTs, SMA/MA"
                     className="h-10"
                   />
-                  {canEditSchool && (
+                  {canEditGeneralProfile && (
                     <div className="flex flex-wrap gap-2">
                       {JENJANG_SUGGESTIONS.map((chip) => {
                         const selected = (watched.jenjang || "")
@@ -820,13 +855,13 @@ export default function ProfilSekolahPage() {
               <CardHeader>
                 <div className="flex items-center justify-between gap-2">
                   <CardTitle className="text-base">
-                    Pratinjau Kop Dokumen (Rapor & Ijazah)
+                    Pratinjau Langsung Kop Dokumen (Rapor &amp; Ijazah PDF)
                   </CardTitle>
                   <Badge
                     variant="outline"
                     className="text-xs border-transparent bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
                   >
-                    Real-Time
+                    Pratinjau Langsung
                   </Badge>
                 </div>
               </CardHeader>
@@ -866,6 +901,9 @@ export default function ProfilSekolahPage() {
                     <div className="h-[2px] w-full bg-zinc-900" />
                     <div className="h-px w-full bg-zinc-500" />
                   </div>
+                  <p className="text-[11px] text-zinc-500 text-center pt-1">
+                    Rapor Capaian Tahfidz &amp; Ijazah Resmi
+                  </p>
                 </div>
               </CardContent>
             </Card>
@@ -881,19 +919,42 @@ export default function ProfilSekolahPage() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="sek-email">Email Resmi *</Label>
-                  <Input
-                    id="sek-email"
-                    type="email"
-                    {...form.register("email")}
-                    disabled={!canEditSchool}
-                    aria-invalid={Boolean(errors.email)}
-                    className="h-10"
-                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Label htmlFor="sek-email">Email Resmi *</Label>
+                    {!canEditSensitiveFields && (
+                      <Badge variant="secondary" className="text-[11px] font-medium gap-1">
+                        <Lock className="h-3 w-3" />
+                        Terkunci · Khusus Admin
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <Input
+                      id="sek-email"
+                      type="email"
+                      {...form.register("email")}
+                      disabled={!canEditSensitiveFields}
+                      aria-invalid={Boolean(errors.email)}
+                      aria-describedby={errors.email ? "sek-email-error" : "sek-email-helper"}
+                      className={cn("h-10", !canEditSensitiveFields && "bg-muted pr-9 text-muted-foreground")}
+                    />
+                    {!canEditSensitiveFields && (
+                      <Lock className="h-4 w-4 text-muted-foreground absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    )}
+                  </div>
                   {errors.email ? (
-                    <p className="text-xs text-destructive">{errors.email.message}</p>
+                    <p id="sek-email-error" className="text-xs text-destructive">
+                      {errors.email.message}
+                    </p>
+                  ) : !canEditSensitiveFields ? (
+                    <p id="sek-email-helper" className="text-xs text-muted-foreground max-w-[65ch]">
+                      Email resmi hanya dapat diubah oleh Admin atau Superadmin.
+                    </p>
                   ) : (
-                    <div className="rounded-lg border border-amber-300/70 bg-amber-50 text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-200 px-3 py-2 text-xs">
+                    <div
+                      id="sek-email-helper"
+                      className="rounded-lg border border-amber-300/70 bg-amber-50 text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-200 px-3 py-2 text-xs"
+                    >
                       Email resmi harus unik antar lembaga aktif. Mengubah email akan meminta konfirmasi sebelum disimpan.
                     </div>
                   )}
@@ -905,13 +966,16 @@ export default function ProfilSekolahPage() {
                     <Input
                       id="sek-telp"
                       {...form.register("no_telepon")}
-                      disabled={!canEditSchool}
+                      disabled={!canEditGeneralProfile}
                       placeholder="(022) 4231900"
                       aria-invalid={Boolean(errors.no_telepon)}
+                      aria-describedby={errors.no_telepon ? "sek-telp-error" : undefined}
                       className="h-10"
                     />
                     {errors.no_telepon && (
-                      <p className="text-xs text-destructive">{errors.no_telepon.message}</p>
+                      <p id="sek-telp-error" className="text-xs text-destructive">
+                        {errors.no_telepon.message}
+                      </p>
                     )}
                   </div>
 
@@ -920,13 +984,16 @@ export default function ProfilSekolahPage() {
                     <Input
                       id="sek-wa"
                       {...form.register("whatsapp")}
-                      disabled={!canEditSchool}
+                      disabled={!canEditGeneralProfile}
                       placeholder="+6281234567890"
                       aria-invalid={Boolean(errors.whatsapp)}
+                      aria-describedby={errors.whatsapp ? "sek-wa-error" : undefined}
                       className="h-10"
                     />
                     {errors.whatsapp ? (
-                      <p className="text-xs text-destructive">{errors.whatsapp.message}</p>
+                      <p id="sek-wa-error" className="text-xs text-destructive">
+                        {errors.whatsapp.message}
+                      </p>
                     ) : waDigits.length >= 8 ? (
                       <p className="text-xs text-sidebar-accent-foreground font-medium">
                         Pratinjau tautan: wa.me/{waDigits}
@@ -948,7 +1015,7 @@ export default function ProfilSekolahPage() {
                     id="sek-alamat"
                     rows={3}
                     {...form.register("alamat")}
-                    disabled={!canEditSchool}
+                    disabled={!canEditGeneralProfile}
                     placeholder="Jalan, nomor, komplek/gedung..."
                   />
                 </div>
@@ -959,7 +1026,7 @@ export default function ProfilSekolahPage() {
                     <Input
                       id="sek-kelurahan"
                       {...form.register("kelurahan")}
-                      disabled={!canEditSchool}
+                      disabled={!canEditGeneralProfile}
                       className="h-10"
                     />
                   </div>
@@ -968,7 +1035,7 @@ export default function ProfilSekolahPage() {
                     <Input
                       id="sek-kecamatan"
                       {...form.register("kecamatan")}
-                      disabled={!canEditSchool}
+                      disabled={!canEditGeneralProfile}
                       className="h-10"
                     />
                   </div>
@@ -977,7 +1044,7 @@ export default function ProfilSekolahPage() {
                     <Input
                       id="sek-kota"
                       {...form.register("kota")}
-                      disabled={!canEditSchool}
+                      disabled={!canEditGeneralProfile}
                       className="h-10"
                     />
                   </div>
@@ -986,7 +1053,7 @@ export default function ProfilSekolahPage() {
                     <Input
                       id="sek-provinsi"
                       {...form.register("provinsi")}
-                      disabled={!canEditSchool}
+                      disabled={!canEditGeneralProfile}
                       className="h-10"
                     />
                   </div>
@@ -995,7 +1062,7 @@ export default function ProfilSekolahPage() {
                     <Input
                       id="sek-kodepos"
                       {...form.register("kode_pos")}
-                      disabled={!canEditSchool}
+                      disabled={!canEditGeneralProfile}
                       className="h-10"
                     />
                   </div>
@@ -1004,7 +1071,7 @@ export default function ProfilSekolahPage() {
                     <Input
                       id="sek-negara"
                       {...form.register("negara")}
-                      disabled={!canEditSchool}
+                      disabled={!canEditGeneralProfile}
                       className="h-10"
                     />
                   </div>
@@ -1031,7 +1098,7 @@ export default function ProfilSekolahPage() {
                 <CardTitle className="text-base">Pimpinan / Penandatangan Lembaga</CardTitle>
               </CardHeader>
               <CardContent className="space-y-5">
-                {canEditSchool ? (
+                {canEditGeneralProfile ? (
                   <ImageUploadField
                     value={watched.foto_kepala_url || ""}
                     onChange={(url) =>
@@ -1068,7 +1135,7 @@ export default function ProfilSekolahPage() {
                     <Input
                       id="sek-pimpinan"
                       {...form.register("kepala_sekolah")}
-                      disabled={!canEditSchool}
+                      disabled={!canEditGeneralProfile}
                       placeholder="Contoh: KH. Abdurrahman Al-Hafidz"
                       className="h-10"
                     />
@@ -1078,7 +1145,7 @@ export default function ProfilSekolahPage() {
                     <Input
                       id="sek-jabatan"
                       {...form.register("jabatan_kepala")}
-                      disabled={!canEditSchool}
+                      disabled={!canEditGeneralProfile}
                       placeholder="Contoh: Mudir Ma'had"
                       className="h-10"
                     />
@@ -1092,7 +1159,7 @@ export default function ProfilSekolahPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">Deskripsi, Visi & Misi</CardTitle>
+                <CardTitle className="text-base">Deskripsi, Visi &amp; Misi</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
@@ -1106,7 +1173,7 @@ export default function ProfilSekolahPage() {
                     id="sek-deskripsi"
                     rows={3}
                     {...form.register("deskripsi")}
-                    disabled={!canEditSchool}
+                    disabled={!canEditGeneralProfile}
                   />
                 </div>
 
@@ -1121,7 +1188,7 @@ export default function ProfilSekolahPage() {
                     id="sek-visi"
                     rows={3}
                     {...form.register("visi")}
-                    disabled={!canEditSchool}
+                    disabled={!canEditGeneralProfile}
                   />
                 </div>
 
@@ -1136,7 +1203,7 @@ export default function ProfilSekolahPage() {
                     id="sek-misi"
                     rows={4}
                     {...form.register("misi")}
-                    disabled={!canEditSchool}
+                    disabled={!canEditGeneralProfile}
                     placeholder="Gunakan baris baru untuk memisahkan poin misi..."
                   />
                 </div>
@@ -1153,60 +1220,59 @@ export default function ProfilSekolahPage() {
                 <CardTitle className="text-base">Konfigurasi Operasional Tahfidz</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="sek-tz">Zona Waktu (Timezone) *</Label>
-                  <Select
-                    disabled={!canEditSchool}
-                    value={watched.timezone || "Asia/Jakarta"}
-                    onValueChange={(val) =>
-                      form.setValue("timezone", val, { shouldDirty: true, shouldValidate: true })
-                    }
-                  >
-                    <SelectTrigger id="sek-tz" className="h-10">
-                      <SelectValue placeholder="Pilih zona waktu" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {SCHOOL_TIMEZONE_OPTIONS.map((opt) => (
-                        <SelectItem key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">
-                    Menentukan batas pergantian hari untuk absensi, setoran harian, dan rekap dashboard.
-                  </p>
-                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="sek-tz">Zona Waktu Lembaga *</Label>
+                    <Select
+                      disabled={!canEditGeneralProfile}
+                      value={watched.timezone || "Asia/Jakarta"}
+                      onValueChange={(val) =>
+                        form.setValue("timezone", val, { shouldDirty: true, shouldValidate: true })
+                      }
+                    >
+                      <SelectTrigger id="sek-tz" className="h-10">
+                        <SelectValue placeholder="Pilih zona waktu" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {SCHOOL_TIMEZONE_OPTIONS.map((opt) => (
+                          <SelectItem key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="sek-mushaf">Mushaf Standar Lembaga</Label>
-                  <Select
-                    disabled={!canEditSchool}
-                    value={watched.default_mushaf_id || MUSHAF_NONE_VALUE}
-                    onValueChange={(val) =>
-                      form.setValue(
-                        "default_mushaf_id",
-                        val === MUSHAF_NONE_VALUE ? "" : val,
-                        { shouldDirty: true, shouldValidate: true }
-                      )
-                    }
-                  >
-                    <SelectTrigger id="sek-mushaf" className="h-10">
-                      <SelectValue placeholder="Pilih mushaf standar" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={MUSHAF_NONE_VALUE}>Bawaan Sistem</SelectItem>
-                      {mushafOptions.map((m) => (
-                        <SelectItem key={m.id_mushaf} value={String(m.id_mushaf)}>
-                          {m.nama_mushaf} ({m.total_halaman} hal · {m.baris_per_halaman} baris/hal)
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-muted-foreground">
-                    Menjadi acuan mushaf bawaan pada form input setoran dan peta hafalan santri.
-                  </p>
+                  <div className="space-y-2">
+                    <Label htmlFor="sek-mushaf">Default Mushaf Standar</Label>
+                    <Select
+                      disabled={!canEditGeneralProfile}
+                      value={watched.default_mushaf_id || MUSHAF_NONE_VALUE}
+                      onValueChange={(val) =>
+                        form.setValue(
+                          "default_mushaf_id",
+                          val === MUSHAF_NONE_VALUE ? "" : val,
+                          { shouldDirty: true, shouldValidate: true }
+                        )
+                      }
+                    >
+                      <SelectTrigger id="sek-mushaf" className="h-10">
+                        <SelectValue placeholder="Pilih mushaf standar" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={MUSHAF_NONE_VALUE}>Bawaan Sistem</SelectItem>
+                        {mushafOptions.map((m) => (
+                          <SelectItem key={m.id_mushaf} value={String(m.id_mushaf)}>
+                            {m.nama_mushaf} ({m.total_halaman} hal · {m.baris_per_halaman} baris/hal)
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
+                <p className="text-xs text-muted-foreground max-w-[65ch]">
+                  Zona waktu menentukan batas pergantian hari (cutoff 00:00) untuk absensi halaqah, tenggat setoran harian, dan rekap dashboard. Default mushaf menjadi acuan awal input setoran.
+                </p>
               </CardContent>
             </Card>
 
@@ -1214,17 +1280,17 @@ export default function ProfilSekolahPage() {
               <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <CardTitle className="text-base">
-                    Alamat Web (Slug) & Layar Display TV Publik
+                    Alamat Web (Slug) &amp; Layar Display TV Publik
                   </CardTitle>
                   <Badge variant="secondary" className="text-xs font-medium gap-1">
                     <Lock className="h-3 w-3" />
-                    Khusus Admin
+                    Terkunci · Khusus Admin
                   </Badge>
                 </div>
               </CardHeader>
               <CardContent className="space-y-5">
                 <div className="space-y-2">
-                  <Label htmlFor="sek-slug">Alamat Web (Slug)</Label>
+                  <Label htmlFor="sek-slug">Slug Alamat Display TV</Label>
                   <div className="flex flex-col sm:flex-row rounded-lg border overflow-hidden focus-within:ring-2 focus-within:ring-ring">
                     <span className="inline-flex items-center bg-muted px-3 py-2 text-xs sm:text-sm text-muted-foreground border-b sm:border-b-0 sm:border-r shrink-0">
                       {originHost}
@@ -1236,26 +1302,33 @@ export default function ProfilSekolahPage() {
                           e.target.value = String(e.target.value).toLowerCase();
                         },
                       })}
-                      disabled={!canEditSchool}
+                      disabled={!canEditSensitiveFields}
                       placeholder="contoh-pesantren"
-                      className="border-0 rounded-none h-10 focus-visible:ring-0"
+                      aria-invalid={Boolean(errors.slug)}
+                      aria-describedby={errors.slug ? "sek-slug-error" : "sek-slug-helper"}
+                      className={cn(
+                        "border-0 rounded-none h-10 focus-visible:ring-0",
+                        !canEditSensitiveFields && "bg-muted/50 text-muted-foreground"
+                      )}
                     />
                   </div>
                   {errors.slug ? (
-                    <p className="text-xs text-destructive">{errors.slug.message}</p>
+                    <p id="sek-slug-error" className="text-xs text-destructive">
+                      {errors.slug.message}
+                    </p>
                   ) : (
-                    <p className="text-xs text-muted-foreground">
+                    <p id="sek-slug-helper" className="text-xs text-muted-foreground max-w-[65ch]">
                       Huruf kecil, angka, dan tanda hubung (3–63 karakter). Perubahan slug memutus tautan Display TV lama.
                     </p>
                   )}
                 </div>
 
-                {canEditSchool && (
+                {canEditSensitiveFields ? (
                   <>
                     <Separator />
                     <div className="space-y-3">
                       <p className="text-sm font-semibold text-foreground">
-                        Display Token Layar TV Publik
+                        Token Display TV
                       </p>
 
                       {!sekolah.slug ? (
@@ -1341,32 +1414,108 @@ export default function ProfilSekolahPage() {
                             </Button>
                           </div>
 
-                          <p className="text-xs text-muted-foreground">
-                            Token disembunyikan secara default demi keamanan layar publik. Rotasi token akan memutus tampilan Display TV yang sedang aktif.
+                          <p className="text-xs text-muted-foreground max-w-[65ch]">
+                            Digunakan untuk menayangkan papan capaian tahfidz di layar TV masjid atau ruang santri tanpa login. Rotasi token akan memutus tampilan Display TV yang sedang aktif.
                           </p>
                         </>
                       )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <Separator />
+                    <div className="rounded-lg border bg-muted/30 px-4 py-3 text-xs text-muted-foreground max-w-[65ch]">
+                      Token Display TV dan rotasi tautan layar publik hanya dapat dilihat serta dikelola oleh Admin atau Superadmin.
                     </div>
                   </>
                 )}
               </CardContent>
             </Card>
 
-            {/* Metadata Footer */}
-            <p className="text-xs text-muted-foreground px-1">
-              ID Sekolah: #{sekolah.id_sekolah} · Dibuat:{" "}
-              {new Date(sekolah.created_at).toLocaleDateString("id-ID", {
-                day: "2-digit",
-                month: "short",
-                year: "numeric",
-              })}{" "}
-              · Diperbarui:{" "}
-              {new Date(sekolah.updated_at).toLocaleDateString("id-ID", {
-                day: "2-digit",
-                month: "short",
-                year: "numeric",
-              })}
-            </p>
+            {/* Ringkasan Tab Alamat & Pimpinan (Artboard 09) */}
+            <Card>
+              <CardHeader>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle className="text-base">
+                    Ringkasan Tab Alamat &amp; Pimpinan
+                  </CardTitle>
+                  <span className="text-xs text-muted-foreground">
+                    Data baca cepat dari tab lain
+                  </span>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-lg border bg-muted/30 p-3.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-foreground">
+                        Alamat &amp; Kontak
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("alamat-kontak")}
+                        className="text-xs font-medium text-sidebar-accent-foreground hover:underline cursor-pointer"
+                      >
+                        Ubah
+                      </button>
+                    </div>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      {formattedAddress || "Alamat belum dilengkapi"}
+                      {waDigits.length >= 8 ? ` · wa.me/${waDigits}` : ""}
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border bg-muted/30 p-3.5 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-foreground">
+                        Pimpinan &amp; Visi-Misi
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("pimpinan-profil")}
+                        className="text-xs font-medium text-sidebar-accent-foreground hover:underline cursor-pointer"
+                      >
+                        Ubah
+                      </button>
+                    </div>
+                    <p className="text-xs text-muted-foreground leading-relaxed">
+                      {[
+                        watched.kepala_sekolah?.trim() || "Pimpinan belum diisi",
+                        watched.jabatan_kepala?.trim() || "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}{" "}
+                      ·{" "}
+                      {watched.visi?.trim() && watched.misi?.trim()
+                        ? "Visi & Misi terisi"
+                        : "Visi/Misi belum lengkap"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
+                  <span>
+                    ID Sekolah #{sekolah.id_sekolah} · Diperbarui{" "}
+                    {new Date(sekolah.updated_at).toLocaleDateString("id-ID", {
+                      day: "2-digit",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </span>
+                  <Badge
+                    variant="outline"
+                    className={cn(
+                      "text-xs font-medium",
+                      completeness.percentage === 100
+                        ? "border-transparent bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
+                        : ""
+                    )}
+                  >
+                    Profil Lengkap {completeness.percentage}%
+                  </Badge>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         )}
       </SettingsDetailLayout>
@@ -1450,15 +1599,21 @@ export default function ProfilSekolahPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Rotate Display Token Confirmation Dialog */}
+      {/* Rotate Display Token Confirmation Dialog (Artboard 25 Modal 2) */}
       <AlertDialog open={rotateDialogOpen} onOpenChange={setRotateDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-destructive">
-              Rotasi Token Display TV
-            </AlertDialogTitle>
+            <div className="flex flex-wrap items-center gap-2">
+              <AlertDialogTitle>Rotasi Display TV Token</AlertDialogTitle>
+              <Badge variant="destructive" className="text-xs font-medium">
+                Aksi Sensitif
+              </Badge>
+            </div>
+            <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive">
+              Tautan Display TV lama langsung terputus dan layar TV perlu diperbarui.
+            </div>
             <AlertDialogDescription>
-              Token lama akan langsung tidak berlaku. Semua layar TV publik yang sedang terhubung harus diperbarui menggunakan tautan baru setelah rotasi.
+              Token baru akan langsung menggantikan token lama pada seluruh layar Display TV {sekolah.nama_sekolah}.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

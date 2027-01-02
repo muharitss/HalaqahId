@@ -30,7 +30,7 @@ export const ImageUploadField = ({
   label,
   description,
   folder,
-  accept = "image/png,image/jpeg,image/webp,image/svg+xml",
+  accept = "image/png,image/jpeg,image/webp",
   onUploadingChange,
 }: ImageUploadFieldProps) => {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -43,7 +43,21 @@ export const ImageUploadField = ({
     setPreview(value);
   }, [value]);
 
+  const allowsSvg = accept.toLowerCase().includes("svg");
+  const formatHint = allowsSvg
+    ? "PNG, JPG, WebP, SVG · Maks. 2 MB (otomatis dioptimalkan)"
+    : "PNG, JPG, WebP · Maks. 2 MB (SVG ditolak untuk keamanan)";
+
   const handleFile = async (file: File) => {
+    const isSvg =
+      file.type.toLowerCase() === "image/svg+xml" ||
+      file.name.toLowerCase().endsWith(".svg");
+    if (!allowsSvg && isSvg) {
+      setErrorMsg("Format SVG tidak didukung untuk keamanan. Gunakan PNG, JPG, atau WebP.");
+      setStatus("error");
+      return;
+    }
+
     setStatus("uploading");
     onUploadingChange?.(true);
     setErrorMsg("");
@@ -91,11 +105,6 @@ export const ImageUploadField = ({
     setStatus("idle");
     setErrorMsg("");
   };
-
-  const allowsSvg = accept.toLowerCase().includes("svg");
-  const formatHint = allowsSvg
-    ? "PNG, JPG, WebP, SVG · Maks. 2 MB (otomatis dioptimalkan)"
-    : "PNG, JPG, WebP · Maks. 2 MB (SVG tidak didukung)";
 
   return (
     <div className="space-y-2">
@@ -155,7 +164,7 @@ export const ImageUploadField = ({
               </div>
             )}
             {status === "success" && (
-              <div className="absolute top-2 right-2 bg-green-500/90 text-white rounded-full px-2 py-1 flex items-center gap-1.5 text-xs font-medium shadow-md">
+              <div className="absolute top-2 right-2 bg-sidebar-accent text-sidebar-accent-foreground border border-border rounded-full px-2.5 py-0.5 flex items-center gap-1.5 text-xs font-medium shadow-xs">
                 <CheckCircle2 className="w-3 h-3" />
                 Siap disimpan
               </div>

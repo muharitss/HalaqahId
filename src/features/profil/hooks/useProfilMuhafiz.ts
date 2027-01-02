@@ -100,14 +100,16 @@ export function useProfilMuhafiz() {
   const [isEditingPassword, setIsEditingPassword] = useState(false);
 
   // ── Actions: Profil ──────────────────────────────────────────────────────
-  const handleUpdateProfil = async (values: ProfilFormValues) => {
-    if (!user?.id_user) return;
+  const handleUpdateProfil = async (values: ProfilFormValues): Promise<boolean> => {
+    if (!user?.id_user) return false;
 
     try {
       await updateProfileMutation.mutateAsync(buildUpdateProfilePayload(values));
       setIsEditingProfil(false);
+      return true;
     } catch {
       // Error handled by mutation toast
+      return false;
     }
   };
 

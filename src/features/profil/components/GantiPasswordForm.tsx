@@ -169,39 +169,91 @@ export function GantiPasswordForm({
             )}
           </div>
 
-          {/* Password Baru */}
-          <div className="space-y-2">
-            <Label htmlFor="password-baru">Password Baru *</Label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-              <Input
-                id="password-baru"
-                type={showBaru ? "text" : "password"}
-                value={passwordBaru}
-                onChange={(e) => setPasswordBaru(e.target.value)}
-                placeholder="Minimal 8 karakter"
-                className="pl-9 pr-10 h-10"
-                disabled={isDisabled}
-                aria-invalid={Boolean(passwordBaruByteError || passwordSameError || validationErrors.password_baru)}
-                aria-describedby="password-baru-criteria"
-                required
-                minLength={8}
-              />
-              <button
-                type="button"
-                onClick={() => setShowBaru((v) => !v)}
-                disabled={isImpersonating}
-                aria-label={showBaru ? "Sembunyikan password baru" : "Tampilkan password baru"}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm cursor-pointer"
-              >
-                {showBaru ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
+          {/* Password Baru & Konfirmasi (2-col on desktop, Artboard 07) */}
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="password-baru">Password Baru *</Label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                  <Input
+                    id="password-baru"
+                    type={showBaru ? "text" : "password"}
+                    value={passwordBaru}
+                    onChange={(e) => setPasswordBaru(e.target.value)}
+                    placeholder="Minimal 8 karakter"
+                    className="pl-9 pr-10 h-10"
+                    disabled={isDisabled}
+                    aria-invalid={Boolean(passwordBaruByteError || passwordSameError || validationErrors.password_baru)}
+                    aria-describedby={
+                      passwordBaruByteError || passwordSameError || validationErrors.password_baru
+                        ? "password-baru-error password-baru-criteria"
+                        : "password-baru-criteria"
+                    }
+                    required
+                    minLength={8}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowBaru((v) => !v)}
+                    disabled={isImpersonating}
+                    aria-label={showBaru ? "Sembunyikan password baru" : "Tampilkan password baru"}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm cursor-pointer"
+                  >
+                    {showBaru ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                {(passwordBaruByteError || passwordSameError || validationErrors.password_baru) && (
+                  <p id="password-baru-error" className="text-xs text-destructive">
+                    {passwordBaruByteError || passwordSameError || validationErrors.password_baru}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="password-konfirmasi">Konfirmasi Password Baru *</Label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+                  <Input
+                    id="password-konfirmasi"
+                    type={showKonfirmasi ? "text" : "password"}
+                    value={konfirmasiPassword}
+                    onChange={(e) => setKonfirmasiPassword(e.target.value)}
+                    placeholder="Ulangi password baru"
+                    className={cn("pl-9 pr-10 h-10", isPasswordMismatch && "border-destructive")}
+                    disabled={isDisabled}
+                    aria-invalid={Boolean(isPasswordMismatch || validationErrors.konfirmasi_password)}
+                    aria-describedby={
+                      isPasswordMismatch || validationErrors.konfirmasi_password
+                        ? "password-konfirmasi-error"
+                        : undefined
+                    }
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowKonfirmasi((v) => !v)}
+                    disabled={isImpersonating}
+                    aria-label={
+                      showKonfirmasi ? "Sembunyikan konfirmasi password" : "Tampilkan konfirmasi password"
+                    }
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm cursor-pointer"
+                  >
+                    {showKonfirmasi ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+                {(isPasswordMismatch || validationErrors.konfirmasi_password) && (
+                  <p id="password-konfirmasi-error" className="text-xs text-destructive">
+                    {isPasswordMismatch ? "Password tidak cocok" : validationErrors.konfirmasi_password}
+                  </p>
+                )}
+              </div>
             </div>
 
             {/* Strength Meter */}
             {passwordBaru.length > 0 && (
               <div className="flex items-center gap-3 pt-1">
-                <div className="grid grid-cols-4 gap-1 flex-1" aria-hidden="true">
+                <div className="grid grid-cols-4 gap-1.5 flex-1" aria-hidden="true">
                   {[1, 2, 3, 4].map((step) => (
                     <div
                       key={step}
@@ -233,8 +285,8 @@ export function GantiPasswordForm({
               </div>
             )}
 
-            {/* Real-time Checklist */}
-            <ul id="password-baru-criteria" className="grid grid-cols-1 sm:grid-cols-2 gap-1 pt-1">
+            {/* Real-time 2x2 Checklist */}
+            <ul id="password-baru-criteria" className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-1">
               {[
                 { ok: strength.minOk, text: "Minimal 8 karakter, maks. 72 byte" },
                 { ok: strength.diffOk, text: "Berbeda dari password saat ini" },
@@ -255,47 +307,6 @@ export function GantiPasswordForm({
                 </li>
               ))}
             </ul>
-
-            {(passwordBaruByteError || passwordSameError || validationErrors.password_baru) && (
-              <p className="text-xs text-destructive">
-                {passwordBaruByteError || passwordSameError || validationErrors.password_baru}
-              </p>
-            )}
-          </div>
-
-          {/* Konfirmasi Password */}
-          <div className="space-y-2">
-            <Label htmlFor="password-konfirmasi">Konfirmasi Password Baru *</Label>
-            <div className="relative">
-              <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-              <Input
-                id="password-konfirmasi"
-                type={showKonfirmasi ? "text" : "password"}
-                value={konfirmasiPassword}
-                onChange={(e) => setKonfirmasiPassword(e.target.value)}
-                placeholder="Ulangi password baru"
-                className={cn("pl-9 pr-10 h-10", isPasswordMismatch && "border-destructive")}
-                disabled={isDisabled}
-                aria-invalid={Boolean(isPasswordMismatch || validationErrors.konfirmasi_password)}
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowKonfirmasi((v) => !v)}
-                disabled={isImpersonating}
-                aria-label={
-                  showKonfirmasi ? "Sembunyikan konfirmasi password" : "Tampilkan konfirmasi password"
-                }
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm cursor-pointer"
-              >
-                {showKonfirmasi ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </button>
-            </div>
-            {(isPasswordMismatch || validationErrors.konfirmasi_password) && (
-              <p className="text-xs text-destructive">
-                {isPasswordMismatch ? "Password tidak cocok" : validationErrors.konfirmasi_password}
-              </p>
-            )}
           </div>
 
           {/* Security Notice */}

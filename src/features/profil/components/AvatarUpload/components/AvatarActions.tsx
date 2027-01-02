@@ -26,10 +26,10 @@ export function AvatarActions({
         size="sm"
         onClick={onUploadClick}
         disabled={disabled || isUploading || isRemoving}
-        className="h-8 text-xs gap-1.5 rounded-full px-3.5 shadow-sm"
+        className="h-8 text-xs gap-1.5 rounded-md px-3 shadow-xs"
       >
         <Upload className="h-3.5 w-3.5 text-primary" />
-        Unggah Foto
+        Ubah Foto
       </Button>
 
       {hasPhoto && onRemoveClick && (
@@ -39,14 +39,16 @@ export function AvatarActions({
           size="sm"
           onClick={onRemoveClick}
           disabled={disabled || isUploading || isRemoving}
-          className="h-8 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 rounded-full px-2.5"
-          title="Hapus foto"
+          className="h-8 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 rounded-md px-2.5 gap-1"
+          aria-label="Hapus foto profil"
+          title="Hapus foto profil"
         >
           {isRemoving ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
           ) : (
             <Trash2 className="h-3.5 w-3.5" />
           )}
+          <span>Hapus</span>
         </Button>
       )}
     </div>

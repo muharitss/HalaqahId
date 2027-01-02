@@ -9,6 +9,9 @@ import {
   buildProfilSekolahDefaultValues,
   normalizeProfilSekolahPayload,
   validateCreateSekolahForm,
+  getSekolahProfilePermissions,
+  calculateSekolahCompleteness,
+  maskDisplayToken,
 } from "../utils/sekolah.utils";
 import type { Sekolah } from "@/types/domain/sekolah";
 
@@ -233,6 +236,86 @@ describe("Sekolah Management Utils & Service", () => {
 
       await sekolahService.restoreSekolah(1);
       expect(axiosClient.patch).toHaveBeenCalledWith("/sekolah/1/restore");
+    });
+  });
+
+  describe("getSekolahProfilePermissions", () => {
+    it("grants full access to ADMIN and SUPERADMIN", () => {
+      expect(getSekolahProfilePermissions("ADMIN")).toEqual({
+        canEditGeneralProfile: true,
+        canEditSensitiveFields: true,
+        isKoordinatorScoped: false,
+      });
+      expect(getSekolahProfilePermissions("SUPERADMIN")).toEqual({
+        canEditGeneralProfile: true,
+        canEditSensitiveFields: true,
+        isKoordinatorScoped: false,
+      });
+    });
+
+    it("scopes KOORDINATOR_TAHFIZ to general and operational fields only", () => {
+      expect(getSekolahProfilePermissions("KOORDINATOR_TAHFIZ")).toEqual({
+        canEditGeneralProfile: true,
+        canEditSensitiveFields: false,
+        isKoordinatorScoped: true,
+      });
+    });
+
+    it("restricts MUHAFIZ and unknown roles to read-only", () => {
+      expect(getSekolahProfilePermissions("MUHAFIZ")).toEqual({
+        canEditGeneralProfile: false,
+        canEditSensitiveFields: false,
+        isKoordinatorScoped: false,
+      });
+      expect(getSekolahProfilePermissions(undefined)).toEqual({
+        canEditGeneralProfile: false,
+        canEditSensitiveFields: false,
+        isKoordinatorScoped: false,
+      });
+    });
+  });
+
+  describe("calculateSekolahCompleteness & maskDisplayToken", () => {
+    it("computes percentage, missingLabels, and firstMissingTab accurately", () => {
+      const empty = calculateSekolahCompleteness({});
+      expect(empty.percentage).toBe(0);
+      expect(empty.filledCount).toBe(0);
+      expect(empty.totalCount).toBe(6);
+      expect(empty.firstMissingTab).toBe("identitas");
+      expect(empty.missingLabels.length).toBe(6);
+
+      const partial = calculateSekolahCompleteness({
+        logo_url: "https://cdn.example.com/logo.png",
+        email: "admin@darqu.id",
+        whatsapp: "+6281234567890",
+      });
+      expect(partial.filledCount).toBe(2);
+      expect(partial.percentage).toBe(33);
+      expect(partial.firstMissingTab).toBe("alamat-kontak");
+
+      const full = calculateSekolahCompleteness({
+        logo_url: "https://cdn.example.com/logo.png",
+        email: "admin@darqu.id",
+        no_telepon: "0224231900",
+        alamat: "Jl. Merdeka 10",
+        kota: "Bandung",
+        provinsi: "Jawa Barat",
+        kepala_sekolah: "KH. Ahmad",
+        jabatan_kepala: "Mudir",
+        visi: "Visi unggulan",
+        slug: "darul-quran",
+        timezone: "Asia/Jakarta",
+        default_mushaf_id: 1,
+      });
+      expect(full.percentage).toBe(100);
+      expect(full.missingLabels).toEqual([]);
+      expect(full.firstMissingTab).toBe("identitas");
+    });
+
+    it("masks display tokens while showing only last 8 characters for long tokens", () => {
+      expect(maskDisplayToken(null)).toBe("Belum tersedia");
+      expect(maskDisplayToken("short")).toBe("••••••••");
+      expect(maskDisplayToken("abcdef1234567890")).toBe("••••••••••••••••34567890");
     });
   });
 });

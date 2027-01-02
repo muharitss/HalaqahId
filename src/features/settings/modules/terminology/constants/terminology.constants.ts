@@ -36,3 +36,31 @@ export const ENTITY_CONFIGS: TerminologyConfigItem[] = [
     quickOptions: ["Pesantren", "Pondok", "Madrasah", "Yayasan"],
   },
 ];
+
+export interface TerminologyPreviewResult {
+  santri: string;
+  halaqah: string;
+  muhafiz: string;
+  sekolah: string;
+  sentence: string;
+}
+
+export function resolveTerminologyPreview(
+  customLabels: Record<string, string | undefined>
+): TerminologyPreviewResult {
+  const pick = (code: string, fallback: string) => {
+    const val = customLabels[code]?.trim();
+    return val || fallback;
+  };
+  const santri = pick("SANTRI", "Santri");
+  const halaqah = pick("HALAQAH", "Halaqah");
+  const muhafiz = pick("MUHAFIZ", "Muhafiz");
+  const sekolah = pick("SEKOLAH", "Sekolah");
+  return {
+    santri,
+    halaqah,
+    muhafiz,
+    sekolah,
+    sentence: `${muhafiz} Ahmad Fauzi membimbing 18 ${santri} di ${halaqah} Abu Bakar As-Siddiq — ${sekolah} Darul Quran.`,
+  };
+}

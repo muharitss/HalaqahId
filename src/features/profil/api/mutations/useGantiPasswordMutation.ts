@@ -1,4 +1,4 @@
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { profileService } from "../services/profile.service";
@@ -7,6 +7,7 @@ import type { GantiPasswordFormValues } from "../../types";
 
 export function useGantiPasswordMutation() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (values: GantiPasswordFormValues) => {
@@ -18,8 +19,9 @@ export function useGantiPasswordMutation() {
         password_baru: values.password_baru,
       });
     },
-    onSuccess: () => {
-      toast.success("Password berhasil diubah. Silakan login kembali.");
+    onSuccess: async () => {
+      await queryClient.cancelQueries();
+      toast.success("Password berhasil diubah. Silakan masuk kembali dengan password baru.");
       useAuthStore.getState().logout();
       navigate("/login?reason=password_changed", { replace: true });
     },

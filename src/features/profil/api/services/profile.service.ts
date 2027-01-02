@@ -137,7 +137,7 @@ export const profileService = {
    */
   gantiPassword: async (
     data: Omit<GantiPasswordFormValues, "konfirmasi_password">
-  ): Promise<GlobalResponse<null>> => {
+  ): Promise<GlobalResponse<{ relogin_required?: boolean } | null>> => {
     try {
       const response = await axiosClient.patch(
         "/halaqah/auth/me/password",

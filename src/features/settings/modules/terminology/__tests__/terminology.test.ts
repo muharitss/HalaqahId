@@ -10,6 +10,7 @@ import {
 import { tenantApi } from "@/lib/api/tenant.api";
 import { Role } from "@/types/domain/enums";
 import type { TenantTerminology } from "@/types";
+import { resolveTerminologyPreview } from "../constants/terminology.constants";
 
 vi.mock("@/lib/axiosClient", () => ({
   default: {
@@ -194,6 +195,38 @@ describe("Terminology Feature Frontend", () => {
       await tenantApi.updateTerminologyBatch(5, items);
 
       expect(axiosClient.put).toHaveBeenCalledWith("/tenant/5/terminology", { items });
+    });
+  });
+
+  describe("resolveTerminologyPreview", () => {
+    it("falls back to default labels when custom values are blank", () => {
+      const result = resolveTerminologyPreview({
+        SANTRI: "",
+        HALAQAH: "   ",
+      });
+      expect(result.santri).toBe("Santri");
+      expect(result.halaqah).toBe("Halaqah");
+      expect(result.muhafiz).toBe("Muhafiz");
+      expect(result.sekolah).toBe("Sekolah");
+      expect(result.sentence).toBe(
+        "Muhafiz Ahmad Fauzi membimbing 18 Santri di Halaqah Abu Bakar As-Siddiq — Sekolah Darul Quran."
+      );
+    });
+
+    it("interpolates trimmed custom terminology in real time", () => {
+      const result = resolveTerminologyPreview({
+        SANTRI: "  Tholib ",
+        HALAQAH: "Kelas",
+        MUHAFIZ: "Ustadz",
+        SEKOLAH: "Pesantren",
+      });
+      expect(result.santri).toBe("Tholib");
+      expect(result.halaqah).toBe("Kelas");
+      expect(result.muhafiz).toBe("Ustadz");
+      expect(result.sekolah).toBe("Pesantren");
+      expect(result.sentence).toBe(
+        "Ustadz Ahmad Fauzi membimbing 18 Tholib di Kelas Abu Bakar As-Siddiq — Pesantren Darul Quran."
+      );
     });
   });
 });

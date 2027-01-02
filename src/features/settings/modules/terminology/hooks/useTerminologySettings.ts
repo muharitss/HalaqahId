@@ -62,13 +62,15 @@ export function useTerminologySettings() {
     return merged;
   }, [draftLabels, savedLabels]);
 
-  const hasChanges = useMemo(() => {
-    return ENTITY_CONFIGS.some((item) => {
+  const changedCount = useMemo(() => {
+    return ENTITY_CONFIGS.filter((item) => {
       const nextVal = normalizeCustomValue(customLabels[item.code], item.defaultLabel);
       const savedVal = normalizeCustomValue(savedLabels[item.code], item.defaultLabel);
       return nextVal !== savedVal;
-    });
+    }).length;
   }, [customLabels, savedLabels]);
+
+  const hasChanges = changedCount > 0;
 
   const invalidateTerminologyQueries = useCallback(
     async (tenantId: number) => {
@@ -127,11 +129,11 @@ export function useTerminologySettings() {
   );
 
   const handleSaveAll = useCallback(
-    async (e?: React.FormEvent) => {
+    async (e?: React.FormEvent): Promise<boolean> => {
       if (e) e.preventDefault();
       if (!targetTenantId) {
         toast.error("Tenant aktif tidak ditemukan.");
-        return;
+        return false;
       }
 
       for (const item of ENTITY_CONFIGS) {
@@ -140,7 +142,7 @@ export function useTerminologySettings() {
           toast.error(
             `Label ${item.defaultLabel} maksimal ${MAX_TERMINOLOGY_LENGTH} karakter.`
           );
-          return;
+          return false;
         }
       }
 
@@ -155,10 +157,12 @@ export function useTerminologySettings() {
         setDraftLabels({});
         await invalidateTerminologyQueries(targetTenantId);
         toast.success("Semua perubahan terminologi berhasil disimpan!");
+        return true;
       } catch (err: unknown) {
         toast.error(
           getErrorMessage(err, "Gagal menyimpan perubahan terminologi")
         );
+        return false;
       } finally {
         setIsSavingAll(false);
       }
@@ -177,6 +181,7 @@ export function useTerminologySettings() {
     savedLabels,
     customLabels,
     hasChanges,
+    changedCount,
     savingKey,
     isSavingAll,
     handleLabelChange,

@@ -20,7 +20,15 @@ export const profileFormSchema = z.object({
     .or(z.literal("")),
   bio: z.string().max(500, "Bio maksimal 500 karakter").optional().or(z.literal("")),
   spesialisasi: z.string().max(150, "Spesialisasi maksimal 150 karakter").optional().or(z.literal("")),
-  no_ijazah: z.string().max(100, "Nomor ijazah maksimal 100 karakter").optional().or(z.literal("")),
+  no_ijazah: z
+    .string()
+    .max(100, "Nomor ijazah maksimal 100 karakter")
+    .refine(
+      (v) => !v.trim() || /^[a-zA-Z0-9\s./\-_]+$/.test(v.trim()),
+      "Hanya huruf, angka, spasi, titik, garis miring, dan tanda hubung"
+    )
+    .optional()
+    .or(z.literal("")),
   foto: z.string().nullable().optional(),
   foto_url: z.string().nullable().optional(),
 });

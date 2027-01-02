@@ -196,7 +196,7 @@ export function UserProfilePage() {
     }
 
     const values = form.getValues();
-    await handleUpdateProfil({
+    const saved = await handleUpdateProfil({
       name: values.name.trim(),
       nama_lengkap: values.name.trim(),
       nomor_telepon: (values.nomor_telepon ?? "").trim(),
@@ -208,6 +208,7 @@ export function UserProfilePage() {
           }
         : {}),
     });
+    if (!saved) return false;
     form.reset(values);
     return true;
   };
@@ -496,9 +497,12 @@ export function UserProfilePage() {
                     {...form.register("bio")}
                     placeholder="Tuliskan peran atau pengalaman mengajar Anda..."
                     aria-invalid={Boolean(errors.bio)}
+                    aria-describedby={errors.bio ? "profil-bio-error" : undefined}
                   />
                   {errors.bio && (
-                    <p className="text-xs text-destructive">{errors.bio.message}</p>
+                    <p id="profil-bio-error" className="text-xs text-destructive">
+                      {errors.bio.message}
+                    </p>
                   )}
                 </div>
               </CardContent>
@@ -524,6 +528,7 @@ export function UserProfilePage() {
                   {...form.register("spesialisasi")}
                   placeholder="Contoh: Tahfidz 30 Juz, Qira'at"
                   aria-invalid={Boolean(errors.spesialisasi)}
+                  aria-describedby={errors.spesialisasi ? "profil-spesialisasi-error" : undefined}
                   className="h-10"
                 />
                 <div className="flex flex-wrap gap-2">
@@ -550,7 +555,9 @@ export function UserProfilePage() {
                   })}
                 </div>
                 {errors.spesialisasi && (
-                  <p className="text-xs text-destructive">{errors.spesialisasi.message}</p>
+                  <p id="profil-spesialisasi-error" className="text-xs text-destructive">
+                    {errors.spesialisasi.message}
+                  </p>
                 )}
               </div>
 
@@ -561,12 +568,15 @@ export function UserProfilePage() {
                   {...form.register("no_ijazah")}
                   placeholder="Contoh: SANAD-2024-001"
                   aria-invalid={Boolean(errors.no_ijazah)}
+                  aria-describedby={errors.no_ijazah ? "profil-ijazah-error" : "profil-ijazah-helper"}
                   className="h-10"
                 />
                 {errors.no_ijazah ? (
-                  <p className="text-xs text-destructive">{errors.no_ijazah.message}</p>
+                  <p id="profil-ijazah-error" className="text-xs text-destructive">
+                    {errors.no_ijazah.message}
+                  </p>
                 ) : (
-                  <p className="text-xs text-muted-foreground">
+                  <p id="profil-ijazah-helper" className="text-xs text-muted-foreground max-w-[65ch]">
                     Huruf, angka, spasi, titik, garis miring, dan tanda hubung (maks. 100 karakter).
                   </p>
                 )}
@@ -652,7 +662,7 @@ export function UserProfilePage() {
                     Segera Hadir
                   </Badge>
                 </div>
-                <CardDescription>
+                <CardDescription className="max-w-[65ch]">
                   Perlindungan ekstra menggunakan kode aplikasi autentikator dan daftar sesi perangkat akan tersedia pada pembaruan berikutnya.
                 </CardDescription>
               </CardHeader>
@@ -666,7 +676,7 @@ export function UserProfilePage() {
                     <CardTitle className="text-base text-destructive">
                       Zona Bahaya — Nonaktifkan Akun
                     </CardTitle>
-                    <CardDescription>
+                    <CardDescription className="max-w-[65ch]">
                       Menonaktifkan akun akan menghentikan akses masuk. Anda wajib mengetik alamat email akun sebagai konfirmasi.
                     </CardDescription>
                   </div>
@@ -719,27 +729,53 @@ export function UserProfilePage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Deactivate Account Type-Email Confirmation Dialog */}
-      <AlertDialog open={isDeactivateOpen} onOpenChange={setIsDeactivateOpen}>
+      {/* Deactivate Account Type-Email Confirmation Dialog (Artboard 25 Modal 1) */}
+      <AlertDialog
+        open={isDeactivateOpen}
+        onOpenChange={(open) => {
+          setIsDeactivateOpen(open);
+          if (!open) setDeactivateConfirmEmail("");
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-destructive">
-              Nonaktifkan Akun Anda
-            </AlertDialogTitle>
+            <div className="flex flex-wrap items-center gap-2">
+              <AlertDialogTitle>Nonaktifkan Akun</AlertDialogTitle>
+              <Badge variant="destructive" className="text-xs font-medium">
+                Zona Bahaya
+              </Badge>
+            </div>
             <AlertDialogDescription>
-              Akses masuk Anda akan langsung ditutup. Ketik{" "}
-              <strong className="text-foreground">{user.email}</strong> untuk melanjutkan konfirmasi.
+              Akses Anda ke ruang kerja lembaga akan segera dicabut. Data setoran santri tetap aman tersimpan.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-2 py-2">
-            <Label htmlFor="deactivate-email-confirm">Konfirmasi Email</Label>
+            <Label htmlFor="deactivate-email-confirm">
+              Ketik <span className="font-semibold text-foreground">{user.email}</span> untuk konfirmasi
+            </Label>
             <Input
               id="deactivate-email-confirm"
               value={deactivateConfirmEmail}
               onChange={(e) => setDeactivateConfirmEmail(e.target.value)}
               placeholder={user.email}
               autoComplete="off"
+              aria-invalid={
+                deactivateConfirmEmail.length > 0 &&
+                deactivateConfirmEmail.trim().toLowerCase() !== user.email.toLowerCase()
+              }
+              aria-describedby={
+                deactivateConfirmEmail.length > 0 &&
+                deactivateConfirmEmail.trim().toLowerCase() !== user.email.toLowerCase()
+                  ? "deactivate-email-error"
+                  : undefined
+              }
             />
+            {deactivateConfirmEmail.length > 0 &&
+              deactivateConfirmEmail.trim().toLowerCase() !== user.email.toLowerCase() && (
+                <p id="deactivate-email-error" className="text-xs text-destructive">
+                  Alamat email belum cocok dengan akun Anda.
+                </p>
+              )}
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel
