@@ -58,11 +58,23 @@ export function SuperadminHubSections({
       title: "Pengaturan Umum & Sistem",
       description:
         "Identitas platform, registrasi tenant mandiri, dan mode maintenance global",
-      meta: platformHealth
-        ? platformHealth.isMaintenance
-          ? "Maintenance"
-          : "Normal"
-        : undefined,
+      badge: platformHealth ? (
+        platformHealth.isMaintenance ? (
+          <Badge
+            variant="outline"
+            className="text-[11px] font-medium px-2 py-0 border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-300"
+          >
+            Maintenance
+          </Badge>
+        ) : (
+          <Badge
+            variant="outline"
+            className="text-[11px] font-medium px-2 py-0 bg-muted text-foreground/80 border-border"
+          >
+            Normal
+          </Badge>
+        )
+      ) : undefined,
       onClick: () => onNavigate("/superadmin/settings/platform?tab=platform"),
       keywords:
         "pengaturan umum sistem platform maintenance registrasi tenant global",
@@ -92,10 +104,15 @@ export function SuperadminHubSections({
       title: "SEO & Redirect URL",
       description:
         "Metadata default, sitemap.xml, robots.txt, dan aturan pengalihan 301/302",
-      meta:
-        typeof redirectsCount === "number"
-          ? `${redirectsCount} aturan`
-          : undefined,
+      badge:
+        typeof redirectsCount === "number" ? (
+          <Badge
+            variant="outline"
+            className="text-[11px] font-medium px-2 py-0 bg-muted text-foreground/80 border-border tabular-nums"
+          >
+            {redirectsCount} aturan
+          </Badge>
+        ) : undefined,
       onClick: () => onNavigate("/superadmin/settings/platform?tab=seo"),
       keywords: "seo redirect url metadata sitemap robots 301 302 pengalihan",
     },
@@ -227,7 +244,7 @@ export function SuperadminHubSections({
           className="flex items-start gap-2.5 rounded-xl border bg-muted/60 px-4 py-3 text-xs text-foreground/80"
         >
           <Info className="h-4 w-4 shrink-0 text-muted-foreground mt-0.5" />
-          <p className="leading-relaxed">
+          <p className="max-w-[65ch] leading-relaxed">
             Pengaturan sistem global hanya tersedia untuk Platform Superadmin.
             Anda melihat pengaturan tingkat tenant Anda.
           </p>

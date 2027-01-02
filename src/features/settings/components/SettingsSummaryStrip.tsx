@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useTerminology } from "@/hooks/useTerminology";
 import { getInitials } from "@/features/profil/utils/format-initials";
 import { useProfilSekolahQuery } from "@/features/sekolah/api/queries/useProfilSekolahQuery";
@@ -45,8 +46,8 @@ const ROLE_SUBMETA: Record<SettingsHubRoleVariant, string> = {
   PLATFORM_SUPERADMIN: "Akses penuh konfigurasi global & multi-tenant",
   TENANT_SUPERADMIN: "Pengelola tata kelola tingkat tenant",
   ADMIN: "Peran utama koordinasi lembaga",
-  KOORDINATOR_TAHFIZ: "Pengelola kurikulum & standar penilaian",
-  MUHAFIZ: "Pengajar halaqah",
+  KOORDINATOR_TAHFIZ: "Pengelolaan kurikulum & halaqah",
+  MUHAFIZ: "Pengampu harian halaqah tahfidz",
 };
 
 export function SettingsSummaryStrip({
@@ -61,7 +62,7 @@ export function SettingsSummaryStrip({
   const labelSekolah = useTerminology("SEKOLAH");
   const isKepalaVariant =
     variant === "ADMIN" || variant === "KOORDINATOR_TAHFIZ";
-  const { data: sekolah } = useProfilSekolahQuery();
+  const { data: sekolah, isLoading: isLoadingSekolah } = useProfilSekolahQuery();
 
   const avatarUrl = user.foto_url || user.foto || user.avatarUrl || undefined;
   const profilePath =
@@ -237,7 +238,7 @@ export function SettingsSummaryStrip({
                       </Badge>
                     )}
                   </div>
-                  {completeness && (
+                  {completeness ? (
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                       <Progress
                         value={completeness.percentage}
@@ -250,7 +251,9 @@ export function SettingsSummaryStrip({
                           : " · Lengkap"}
                       </span>
                     </div>
-                  )}
+                  ) : isLoadingSekolah ? (
+                    <Skeleton className="h-3.5 w-44 rounded-md" />
+                  ) : null}
                 </div>
               </div>
 
@@ -298,7 +301,7 @@ export function SettingsSummaryStrip({
                       Akses Operasional
                     </Badge>
                   </div>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-muted-foreground max-w-[65ch] leading-relaxed">
                     Email resmi, slug publik &amp; rotasi Display Token dibatasi
                     untuk Admin
                   </p>
@@ -358,7 +361,7 @@ export function SettingsSummaryStrip({
                     </Badge>
                   )}
                 </div>
-                <p className="text-xs text-muted-foreground leading-relaxed">
+                <p className="text-xs text-muted-foreground max-w-[65ch] leading-relaxed">
                   {halaqahSummary.hasHalaqah
                     ? [
                         activeSekolahName,

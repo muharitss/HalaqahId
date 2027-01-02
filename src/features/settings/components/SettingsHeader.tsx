@@ -31,7 +31,7 @@ export function SettingsHeader({
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
           {title}
         </h1>
-        <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
+        <p className="text-sm text-muted-foreground mt-1 max-w-[65ch] leading-relaxed">
           {subtitle}
         </p>
       </div>

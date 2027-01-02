@@ -13,6 +13,8 @@ export interface SettingItemProps {
   meta?: string;
   stackedActionOnMobile?: boolean;
   destructive?: boolean;
+  disabled?: boolean;
+  className?: string;
 }
 
 export function SettingItem({
@@ -26,8 +28,10 @@ export function SettingItem({
   meta,
   stackedActionOnMobile = false,
   destructive = false,
+  disabled = false,
+  className,
 }: SettingItemProps) {
-  const isClickable = Boolean(onClick) && !action;
+  const isClickable = Boolean(onClick) && !action && !disabled;
   const trailingLabel = meta ?? actionLabel;
 
   const content = (
@@ -64,7 +68,7 @@ export function SettingItem({
             {badge}
           </div>
           {description && (
-            <p className="text-xs text-muted-foreground line-clamp-2 sm:truncate w-full mt-0.5 leading-relaxed">
+            <p className="text-xs text-muted-foreground line-clamp-2 sm:truncate w-full max-w-[65ch] mt-0.5 leading-relaxed">
               {description}
             </p>
           )}
@@ -97,12 +101,25 @@ export function SettingItem({
       <button
         type="button"
         onClick={onClick}
-        className="group w-full text-left transition-colors hover:bg-muted/50 cursor-pointer block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+        className={cn(
+          "group w-full text-left transition-colors hover:bg-muted/50 cursor-pointer block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary",
+          className
+        )}
       >
         {content}
       </button>
     );
   }
 
-  return <div className="w-full">{content}</div>;
+  return (
+    <div
+      className={cn(
+        "w-full",
+        disabled && "opacity-60 pointer-events-none",
+        className
+      )}
+    >
+      {content}
+    </div>
+  );
 }

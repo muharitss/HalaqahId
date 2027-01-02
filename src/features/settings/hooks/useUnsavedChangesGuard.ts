@@ -1,18 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { useBlocker } from "react-router-dom";
 
-interface UseUnsavedChangesGuardOptions {
+export interface UseUnsavedChangesGuardOptions {
   isDirty: boolean;
   onDiscard: () => void;
   onSave?: () => Promise<boolean>;
+  blockSearchParams?: boolean;
 }
 
 export function useUnsavedChangesGuard({
   isDirty,
   onDiscard,
   onSave,
+  blockSearchParams = false,
 }: UseUnsavedChangesGuardOptions) {
   const [pendingTab, setPendingTab] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Layer 1: Browser close / refresh guard
   useEffect(() => {
@@ -32,14 +35,23 @@ export function useUnsavedChangesGuard({
         currentLocation,
         nextLocation,
       }: {
-        currentLocation: { pathname: string };
-        nextLocation: { pathname: string };
-      }) => isDirty && currentLocation.pathname !== nextLocation.pathname,
-      [isDirty]
+        currentLocation: { pathname: string; search?: string };
+        nextLocation: { pathname: string; search?: string };
+      }) => {
+        if (!isDirty) return false;
+        if (currentLocation.pathname !== nextLocation.pathname) return true;
+        return (
+          blockSearchParams &&
+          (currentLocation.search ?? "") !== (nextLocation.search ?? "")
+        );
+      },
+      [isDirty, blockSearchParams]
     )
   );
 
   const isDialogOpen = blocker.state === "blocked" || pendingTab !== null;
+  const blockedReason: "route" | "tab" | null =
+    blocker.state === "blocked" ? "route" : pendingTab !== null ? "tab" : null;
 
   // Layer 3: Internal tab switch guard
   const requestTabChange = useCallback(
@@ -76,8 +88,14 @@ export function useUnsavedChangesGuard({
 
   const confirmSaveAndProceed = useCallback(
     async (applyTab?: (tab: string) => void) => {
-      if (!onSave) return;
-      const saved = await onSave();
+      if (!onSave || isSaving) return;
+      setIsSaving(true);
+      let saved = false;
+      try {
+        saved = await onSave();
+      } finally {
+        setIsSaving(false);
+      }
       if (!saved) return;
       const targetTab = pendingTab;
       setPendingTab(null);
@@ -87,12 +105,14 @@ export function useUnsavedChangesGuard({
         applyTab(targetTab);
       }
     },
-    [blocker, onSave, pendingTab]
+    [blocker, isSaving, onSave, pendingTab]
   );
 
   return {
     isDialogOpen,
     pendingTab,
+    isSaving,
+    blockedReason,
     requestTabChange,
     cancelLeave,
     confirmDiscard,

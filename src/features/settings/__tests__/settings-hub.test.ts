@@ -6,6 +6,8 @@ import {
   getMuhafizHalaqahSummary,
   getSettingsHeaderConfig,
   matchesSettingsSearch,
+  resolveImpersonationBackLabel,
+  resolveSettingsBasePath,
   resolveSettingsRoleVariant,
 } from "../utils/settings-hub.utils";
 
@@ -179,5 +181,51 @@ describe("settings-hub.utils", () => {
       primaryName: "Halaqah Umar",
       count: 2,
     });
+  });
+
+  it("resolves settings basePath per role cleanly", () => {
+    expect(resolveSettingsBasePath(makeUser({ role: Role.SUPERADMIN }))).toBe(
+      "/superadmin/settings"
+    );
+    expect(resolveSettingsBasePath(makeUser({ role: Role.ADMIN }))).toBe(
+      "/kepala-muhafidz/settings"
+    );
+    expect(
+      resolveSettingsBasePath(makeUser({ role: Role.KOORDINATOR_TAHFIZ }))
+    ).toBe("/kepala-muhafidz/settings");
+    expect(resolveSettingsBasePath(makeUser({ role: Role.MUHAFIZ }))).toBe(
+      "/muhafidz/settings"
+    );
+    expect(resolveSettingsBasePath(null)).toBe("/muhafidz/settings");
+  });
+
+  it("resolves impersonation back label from originalUser role", () => {
+    expect(
+      resolveImpersonationBackLabel(
+        makeUser({
+          role: Role.MUHAFIZ,
+          originalUser: {
+            id_user: 99,
+            name: "Root",
+            role: Role.SUPERADMIN,
+          },
+        })
+      )
+    ).toBe("Kembali ke Superadmin");
+
+    expect(
+      resolveImpersonationBackLabel(
+        makeUser({
+          role: Role.MUHAFIZ,
+          originalUser: {
+            id_user: 10,
+            name: "Kepala",
+            role: Role.ADMIN,
+          },
+        })
+      )
+    ).toBe("Kembali ke Admin");
+
+    expect(resolveImpersonationBackLabel(null)).toBe("Kembali ke Admin");
   });
 });

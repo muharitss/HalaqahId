@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Role } from "@/types/domain/enums";
 import { Separator } from "@/components/ui/separator";
 
 import { useSettingsPage } from "../hooks/useSettingsPage";
@@ -13,9 +12,14 @@ import {
   PreferensiSection,
   SesiSection,
   SettingsEmptyState,
+  SettingsHubSkeleton,
+  SettingsOfflineBanner,
   LogoutDialog,
 } from "../components";
-import { getSettingsHeaderConfig } from "../utils/settings-hub.utils";
+import {
+  getSettingsHeaderConfig,
+  resolveImpersonationBackLabel,
+} from "../utils/settings-hub.utils";
 
 export default function SettingsPage() {
   const {
@@ -23,6 +27,7 @@ export default function SettingsPage() {
     user,
     variant,
     isLoading,
+    isOnline,
     logout,
     isImpersonating,
     isKepala,
@@ -45,10 +50,7 @@ export default function SettingsPage() {
   const isSearching = headerConfig.showSearch && searchQuery.trim() !== "";
   const isSuperadmin =
     variant === "PLATFORM_SUPERADMIN" || variant === "TENANT_SUPERADMIN";
-  const backLabel =
-    user?.originalUser?.role === Role.SUPERADMIN
-      ? "Kembali ke Superadmin"
-      : "Kembali ke Admin";
+  const backLabel = resolveImpersonationBackLabel(user);
 
   useEffect(() => {
     const topCount = topSectionsRef.current?.children.length ?? 0;
@@ -57,14 +59,7 @@ export default function SettingsPage() {
   }, [searchQuery, user?.role, variant, isKepala, isImpersonating]);
 
   if (isLoading && !user) {
-    return (
-      <div className="w-full max-w-5xl mx-auto space-y-5 animate-pulse">
-        <div className="h-14 bg-muted rounded-xl" />
-        <div className="h-28 bg-muted rounded-xl" />
-        <div className="h-64 bg-muted rounded-xl" />
-        <div className="h-32 bg-muted rounded-xl" />
-      </div>
-    );
+    return <SettingsHubSkeleton />;
   }
 
   const handleAuditLogClick = headerConfig.auditLogPath
@@ -92,6 +87,8 @@ export default function SettingsPage() {
       />
 
       <Separator />
+
+      <SettingsOfflineBanner visible={!isOnline} />
 
       {!isSearching && user && (
         <SettingsSummaryStrip

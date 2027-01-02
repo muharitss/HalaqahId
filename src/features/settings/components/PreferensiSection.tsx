@@ -75,14 +75,23 @@ export function PreferensiSection({
     },
     MUHAFIZ_PANDUAN: {
       title: "Panduan & Kepatuhan",
+      showCount: true,
       items: [
         {
           id: "info-sop-muhafiz",
           icon: <Info className="h-4 w-4" />,
           title: "Informasi & SOP Ma'had",
           description: "Pedoman penggunaan dan tata tertib halaqah",
+          badge: (
+            <Badge
+              variant="outline"
+              className="text-[11px] font-medium px-2 py-0 bg-muted text-foreground/80 border-border"
+            >
+              Hanya Baca
+            </Badge>
+          ),
           onClick: () => onNavigate("/muhafidz/settings/info"),
-          keywords: "informasi sop panduan pedoman tata tertib halaqah",
+          keywords: "informasi sop panduan pedoman tata tertib halaqah hanya baca",
         },
         {
           id: "privasi-muhafiz",

@@ -11,24 +11,22 @@ import { seoService } from "@/features/landing/api";
 import { toast } from "sonner";
 import {
   extractPlatformHealthSummary,
+  resolveSettingsBasePath,
   resolveSettingsRoleVariant,
 } from "../utils/settings-hub.utils";
+import { useOnlineStatus } from "./useOnlineStatus";
 
 export function useSettingsPage() {
   const navigate = useNavigate();
   const { user, isLoading, logout, isImpersonating, activeSekolah, sekolahList } =
     useAuth();
   const handleBackToSuperadmin = useExitImpersonation();
+  const isOnline = useOnlineStatus();
 
   const variant = useMemo(() => resolveSettingsRoleVariant(user), [user]);
   const isKepala = user ? isKepalaRole(user.role) : false;
 
-  const basePath =
-    user?.role === Role.SUPERADMIN
-      ? "/superadmin/settings"
-      : isKepala
-        ? "/kepala-muhafidz/settings"
-        : "/muhafidz/settings";
+  const basePath = resolveSettingsBasePath(user);
   const dashboardPath =
     user?.role === Role.SUPERADMIN
       ? "/superadmin"
@@ -71,10 +69,20 @@ export function useSettingsPage() {
 
   const handleCopyPortalLink = async (): Promise<boolean> => {
     try {
-      const profile = await sekolahService.getProfile();
+      let slug: string | null | undefined;
+      try {
+        const profile = await sekolahService.getProfile();
+        slug = profile.data?.slug;
+      } catch (fetchError) {
+        if (!activeSekolah?.slug) {
+          throw fetchError;
+        }
+        slug = activeSekolah.slug;
+      }
+
       const portalLink = buildPublicPortalUrl(
         window.location.origin,
-        profile.data?.slug
+        slug ?? activeSekolah?.slug
       );
 
       if (!portalLink) {
@@ -100,6 +108,7 @@ export function useSettingsPage() {
     user,
     variant,
     isLoading,
+    isOnline,
     logout,
     isImpersonating,
     isKepala,

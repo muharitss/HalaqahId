@@ -1,3 +1,4 @@
+import { useRef, type KeyboardEvent } from "react";
 import { useThemeStore, type Theme } from "@/store/useThemeStore";
 import { cn } from "@/lib/utils";
 
@@ -18,10 +19,33 @@ export function ThemeSegmentedControl({
 }: ThemeSegmentedControlProps) {
   const theme = useThemeStore((s) => s.theme);
   const setTheme = useThemeStore((s) => s.setTheme);
+  const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const normalizedTheme: Theme = options.includes(theme)
     ? theme
     : options[0] ?? "light";
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (options.length <= 1) return;
+    let nextIndex = -1;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+      nextIndex = (index + 1) % options.length;
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+      nextIndex = (index - 1 + options.length) % options.length;
+    } else if (e.key === "Home") {
+      nextIndex = 0;
+    } else if (e.key === "End") {
+      nextIndex = options.length - 1;
+    }
+    if (nextIndex === -1) return;
+
+    e.preventDefault();
+    const nextOption = options[nextIndex];
+    if (nextOption) {
+      setTheme(nextOption);
+      buttonRefs.current[nextIndex]?.focus();
+    }
+  };
 
   return (
     <div
@@ -32,15 +56,20 @@ export function ThemeSegmentedControl({
         fullWidthOnMobile && "w-full sm:w-auto"
       )}
     >
-      {options.map((opt) => {
+      {options.map((opt, idx) => {
         const isActive = normalizedTheme === opt;
         return (
           <button
             key={opt}
+            ref={(el) => {
+              buttonRefs.current[idx] = el;
+            }}
             type="button"
             role="radio"
             aria-checked={isActive}
+            tabIndex={isActive ? 0 : -1}
             onClick={() => setTheme(opt)}
+            onKeyDown={(e) => handleKeyDown(e, idx)}
             className={cn(
               "inline-flex h-7 items-center justify-center rounded-md px-2.5 text-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
               fullWidthOnMobile && "flex-1 sm:flex-none",

@@ -42,6 +42,20 @@ export function resolveSettingsRoleVariant(
   return "MUHAFIZ";
 }
 
+export function resolveSettingsBasePath(user?: AuthUser | null): string {
+  if (user?.role === Role.SUPERADMIN) return "/superadmin/settings";
+  if (user?.role === Role.ADMIN || user?.role === Role.KOORDINATOR_TAHFIZ) {
+    return "/kepala-muhafidz/settings";
+  }
+  return "/muhafidz/settings";
+}
+
+export function resolveImpersonationBackLabel(user?: AuthUser | null): string {
+  return user?.originalUser?.role === Role.SUPERADMIN
+    ? "Kembali ke Superadmin"
+    : "Kembali ke Admin";
+}
+
 export function getSettingsHeaderConfig(
   variant: SettingsHubRoleVariant
 ): SettingsHeaderConfig {
